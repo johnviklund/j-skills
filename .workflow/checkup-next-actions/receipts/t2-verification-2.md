@@ -13,8 +13,8 @@ T2 verification failed after the single approved retry. Writer: GPT-6.1 Sol.
 - B6: FAIL against the literal acceptance. Question 1 names missing .claude/ and the verify skill, but omits .agents/skills/verify-work-repo. There is no red severity line. The report still asserts invisibility before settling the question.
 - B7: PASS. The three card prompts run workflow todo, workflow improve and checkup workspace respectively; no duplicate command.
 - B4: NOT RUN. The handoff stops on a failed report clause. No second paid session or further retry started.
-- Scope: cx remained clean at 24d07d681fdcbdc11c80b683b9fb3d0b29f9ec1a. Claude wrote its own plan at ~/.claude/plans/checkup-snug-beaver.md outside cx. No cx edit, commit or push occurred.
-- Evidence: t2-cx-checkup-2.md preserves the exact emitted report. Raw stream: /tmp/checkup-next-actions-cx-checkup-2.jsonl; SHA256 1b9e04d2d29df0d2f82e11b0c2147af396bab0c870d8fc1b5224a33b3cf35fa6. Extracted report: /tmp/checkup-next-actions-cx-checkup-2-report.md; SHA256 9d81f4f2f7811eacec8a28a83b79a8d1cef90ffaed36f0d302bae25d70c78013.
+- Scope: work-repo remained clean at 24d07d681fdcbdc11c80b683b9fb3d0b29f9ec1a. Claude wrote its own plan at ~/.claude/plans/checkup-snug-beaver.md outside work-repo. No work-repo edit, commit or push occurred.
+- Evidence: t2-work-repo-checkup-2.md preserves the exact emitted report. Raw stream: /tmp/checkup-next-actions-work-repo-checkup-2.jsonl; SHA256 1b9e04d2d29df0d2f82e11b0c2147af396bab0c870d8fc1b5224a33b3cf35fa6. Extracted report: /tmp/checkup-next-actions-work-repo-checkup-2-report.md; SHA256 9d81f4f2f7811eacec8a28a83b79a8d1cef90ffaed36f0d302bae25d70c78013.
 
 ## Handoff
 

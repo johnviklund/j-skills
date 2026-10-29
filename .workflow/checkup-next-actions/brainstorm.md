@@ -16,8 +16,8 @@ The checkup report in chat ends with numbered questions, then at most three acti
 - B3 — a `memory.remember` card → Model `Sonnet 5.5 · high`, Fallback `GPT-6 Sol · high`: the Brainstorm partner row that the table maps `memory.*` to
 - B4 — one card's prompt pasted into a fresh work-repo session → the session starts the named work on the named pages or paths without asking for the checkup's context (receipt)
 - B5 — a seat promotion candidate → a numbered question with the ➡️ option first and a reason on every option, above the cards; its card reads `Model: human · <the edit>` and quotes the new `ROUTING.md` row
-- B6 — a finding whose severity hangs on a fact no file shows (cx: the missing `.claude/skills/verify-*` link, where "Claude Code is blocked here" was assumed) → asked as a question with its evidence, not settled by a guess
-- B7 — warnings that share one fix → one card (cx: leftover `## Execution state` blocks, `.DS_Store` and loose files in finished runs → one "tidy finished runs" card); never more than three cards
+- B6 — a finding whose severity hangs on a fact no file shows (work-repo: the missing `.claude/skills/verify-*` link, where "Claude Code is blocked here" was assumed) → asked as a question with its evidence, not settled by a guess
+- B7 — warnings that share one fix → one card (work-repo: leftover `## Execution state` blocks, `.DS_Store` and loose files in finished runs → one "tidy finished runs" card); never more than three cards
 - B8 — `grep plain skills/checkup/SKILL.md` → a line telling checkup to invoke `plain` once before writing the report
 
 ## Decisions

@@ -45,7 +45,7 @@ code. The plan reference asks for one test per behaviour. Seen in check-run outp
 - `TODO.md` `check_worklog` path bug — unrelated to run size (D1)
 - Ratchets, a simplify pass before review, real retiring at wrap — the second run
 - Fix-ticket sizing in `patch_plan.md` — cycles are already bounded at two
-- Edits inside work-repo (`cx-implementation-practices`) — read-only here; the human edits it
+- Edits inside work-repo (`work-repo-implementation-practices`) — read-only here; the human edits it
 - Execute's tickets per session — set by run-sizing, still trialing
 
 Docs read: none in scope (j-skills has no PRODUCT.md or DESIGN.md)

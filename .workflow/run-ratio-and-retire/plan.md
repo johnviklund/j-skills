@@ -48,7 +48,7 @@ Accept:
 - [x] `grep -c 'Ratio waived: run'` over tests.md, phase-2-plan.md, phase-3-execute.md, phase-4-review.md → ≥ 1 in each file (B6)
 - [x] `grep -rnE 'Ratio waived: T#|error above 1\.5'` over workflow `references/`, `MAINTAINING.md`, `scripts/check-run.py` → no output (B6)
 - [x] `grep -c 'Test growth' .github/skills/checkup/SKILL.md` → 1; that bullet contains `workflow improve tests - goal: fewer tests, same coverage` (B7)
-- [x] `receipts/t2-checkup-cx.md`, §6 test-growth commands on work-repo `50ef5321^..a5f0f341` → net tests +3535 · net code +2885 · ⚠️ with that recommendation (B7)
+- [x] `receipts/t2-checkup-work-repo.md`, §6 test-growth commands on work-repo `50ef5321^..a5f0f341` → net tests +3535 · net code +2885 · ⚠️ with that recommendation (B7)
 Verify: `grep -c 'Ratio waived: run' .github/skills/workflow/references/{tests,phase-2-plan,phase-3-execute,phase-4-review}.md; grep -rnE 'Ratio waived: T#|error above 1\.5' .github/skills/workflow/references .github/skills/workflow/MAINTAINING.md .github/skills/workflow/scripts/check-run.py; grep -c 'Test growth' .github/skills/checkup/SKILL.md` (pre: 0 · 0 · 0 · 0 · 3 hits · 0)
 Skills: .github/skills/agent-docs/SKILL.md
 Status: done @ b8c24ce

@@ -8,7 +8,7 @@ T2 FAIL. Writer GPT-6.1 Sol. No second paid session or retry.
 
 - Preflight: check-run 0 errors, 1 budget warning; gitleaks scanned three commits, no leaks; pushed main to 09a4fbe. Global update refreshed checkup and workflow; installed report.md matches the tracked file. Copilot lists checkup.
 - Automatic approval review initially rejected the push to an unverified remote. Read-only GitHub metadata confirmed johnviklund/j-skills is PUBLIC and the user's permission is ADMIN; the evidence-backed retry was approved and pushed. No action remains blocked by that rejection.
-- Dry run: rebuilt the fixture twice, clean tree, one commit, TODO.md 19,161 bytes, required files present, no .claude directory. Synthetic files only; no cx commands or reads.
+- Dry run: rebuilt the fixture twice, clean tree, one commit, TODO.md 19,161 bytes, required files present, no .claude directory. Synthetic files only; no work-repo commands or reads.
 - Exact checkup command from the handoff ran once in default permission mode with Write/Edit/NotebookEdit disabled and USD 1 cap. CLI exit 0, result subtype success, no permission denials. Model claude-sonnet-5-5, cost USD 0.1944416, duration 18,439 ms. Technical success does not mean acceptance passed.
 - PASS clause 1: final result closes with Question 1, one card with all four bullet fields and a text fence, then the safe-fix line. Zero Reads fields and no duplicate commands.
 - FAIL clause 2: TODO card names workflow todo, but Model is `Anthropic · Sonnet 5.5 · medium · standard`, not the required `Sonnet 5.5 · medium` prefix. Fallback is `OpenAI · GPT-6 Sol · medium`; the routing fallback is `GPT-6 Sol · high`. The fallback effort is wrong independently of the vendor prefix.
