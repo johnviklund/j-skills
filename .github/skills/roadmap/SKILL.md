@@ -43,7 +43,7 @@ issue is an item, and its labels place it:
 
 | Column | Label | Holds |
 |---|---|---|
-| Next | `next` | At most five issues, the ones to start soonest |
+| Next | `next` | The batch to start soonest, as many issues as fit one theme |
 | In flight | `ready-for-agent`, `in-progress` or `needs-human` | Issues jflow has picked up |
 | Backlog | any other | Every other open issue |
 
@@ -54,6 +54,20 @@ reports a body without `Problem:` or `Solved when:`, and without `Serves:` when 
 exists. It also reports a `next` label left on an in-flight issue. Bare `roadmap` shows Next and
 Backlog and those findings.
 
+**Several repos, one board.** When one board spans several repos, list them as `OWNER/NAME`: pass
+`--repo OWNER/NAME` once per repo, or set each with
+`git config --local --add roadmap.repo OWNER/NAME`. A `--repo` flag replaces the setting. In GitHub
+mode `--repo` names a GitHub repo; in file mode it still names a local folder. `next`, `check` and
+`wiki` then read every listed repo through `gh -R` as one board. Output names each issue `NAME#N`,
+or `OWNER/NAME#N` when two listed repos share a `NAME`. An unset list reads the current repo and
+prints plain `#N`. A value that is not `OWNER/NAME`, or a `gh` call that fails on any repo, stops
+the script with one `error:` line before it prints anything.
+
+**Labels outside the roadmap.** Issues that are not roadmap items, such as `stage:idea` or
+`learning`, stay out of `next`, `check` and `wiki` when their label is listed: pass
+`--ignore-label LABEL` once per label, or set each with
+`git config --local --add roadmap.ignoreLabel LABEL`. A flag replaces the setting.
+
 **Confidence fields.** `jflow spec` starts from the card, so a card in Next also says who it helps,
 what it rests on and how sure it is. Backlog cards may leave these out. Group them after `Serves`,
 one short line each:
@@ -63,8 +77,8 @@ one short line each:
 - **Moves:** <the outcome or number it moves, and by how much>
 - **Grounded in:** <the sources, strongest first>
 - **Confidence:** <High | Medium | Low> · <the one reason>
-- **Order:** <1 to 5, the place in Next to start it>
-- **After:** <#issues it waits for | none>
+- **Order:** <1 to the size of Next, the place in Next to start it>
+- **After:** <issues it waits for, as #N, NAME#N or OWNER/NAME#N | none>
 ```
 
 `Grounded in` ranks its sources in three tiers. Own data comes first: a count, a log, a
@@ -79,15 +93,20 @@ A card that argues against `PRODUCT.md` writes `Challenges:` in place of `Moves:
 
 `check` reports a Next card that lacks `Helps`, `Moves` or `Challenges`, `Grounded in`,
 `Confidence` or `Order`; an empty field counts as missing. It also reports an `Order` that is not
-a whole number from 1 to 5, a `Confidence` other than `High`, `Medium` or `Low`, two Next cards
-with the same `Order`, and a card whose `After` issue Next starts later.
-`next` lists Next by `Order`, then by issue number.
+a whole number from 1 to the size of Next, or to 5 when Next is smaller, a `Confidence` other than
+`High`, `Medium` or `Low`, two Next cards with the same `Order`, and a card whose `After` issue Next
+starts later or that waits in Backlog. An `After` issue that is in flight or closed is fine.
+`next` lists Next by `Order`, then by repo and issue number. Next has no size cap in GitHub mode:
+its size is the batch `roadmap tidy` agrees with the human.
 
 In GitHub mode `roadmap tidy` can also scan a wiki folder, set by the repo-local
 `git config roadmap.wikiPath`, for pages changed since `git config roadmap.wikiLastScan`. It
 reads them against `PRODUCT.md` and the open issues and proposes at most three updates, preferring a
 scope note on an existing issue over a new Backlog issue. It moves `wikiLastScan` only after the
-human has answered. [references/tidy.md](references/tidy.md) has the steps.
+human has answered. One tidy pass also reads each listed repo's `TODO.md` and merges its lines
+into existing or new Backlog issues. It then proposes one conflict-free Next batch for a theme the
+human picks, and leaves the issues already in Next alone unless they are stale or conflict with it.
+[references/tidy.md](references/tidy.md) has the steps.
 
 Opening an issue, commenting and changing a label are public writes. Each waits for the human's
 explicit yes, like any change to the roadmap file.
@@ -182,15 +201,16 @@ The same item text works as a ticket body: the heading becomes the title.
 
 ```sh
 python3 <skill>/scripts/roadmap.py check [FILE] [--repo PATH ...] [--product PATH] [--github]
-python3 <skill>/scripts/roadmap.py next [FILE] [--github]
-python3 <skill>/scripts/roadmap.py wiki [--wiki PATH] [--since YYYY-MM-DD]
+python3 <skill>/scripts/roadmap.py next [FILE] [--github] [--repo OWNER/NAME ...] [--ignore-label LABEL ...]
+python3 <skill>/scripts/roadmap.py wiki [--wiki PATH] [--since YYYY-MM-DD] [--repo OWNER/NAME ...] [--ignore-label LABEL ...]
 ```
 
 `<skill>` is this skill's absolute folder; Python 3.9 or later, standard library only. `check`
 prints `error:` lines for format problems and exits 1, and `stale:` lines for freshness findings,
 which leave the exit at 0. Pass `--repo PATH` for each local repo that an item's `Run` names, so the
 script can see its jflow runs. `--product PATH` names the north star when it is not `PRODUCT.md`
-beside the roadmap. With `--github` both commands read open issues through `gh` and write nothing;
+beside the roadmap. With `--github` both commands read open issues through `gh` and write nothing,
+and `--repo` takes `OWNER/NAME` as *GitHub mode* says;
 a missing or logged-out `gh` stops them with one `error:` line. `wiki` lists the wiki pages that
 `roadmap tidy` should read: see [references/tidy.md](references/tidy.md).
 
