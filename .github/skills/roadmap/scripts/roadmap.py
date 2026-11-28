@@ -303,13 +303,29 @@ def repo_list(flags):
 
 
 def current_repo():
-    """OWNER/NAME of the origin remote, or None when there is none to read."""
+    """OWNER/NAME of the repo gh reads with no -R, found as gh finds it: GH_REPO, then the remote
+    `gh repo set-default` marked, then the remotes upstream, github and origin, then any other.
+    None when there is none to read."""
+    slug = lambda url: (re.search(r"([^/:]+/[^/]+?)(?:\.git)?/?$", url.strip()) or [None, None])[1]
+    if os.environ.get("GH_REPO"):
+        return slug(os.environ["GH_REPO"])
     try:
-        r = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+        r = subprocess.run(["git", "config", "--local", "--get-regexp", r"^remote\..*\.(url|gh-resolved)$"],
+                           capture_output=True, text=True)
     except FileNotFoundError:
         return None
-    m = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$", r.stdout.strip())
-    return m.group(1) if r.returncode == 0 and m else None
+    urls, chosen = {}, None
+    for line in r.stdout.splitlines():
+        name, _, value = line.partition(" ")
+        remote, field = name[len("remote."):].rsplit(".", 1)
+        if field == "url":
+            urls[remote] = value
+        else:
+            chosen = (remote, value)
+    if chosen:
+        return slug(urls.get(chosen[0], "")) if chosen[1] == "base" else slug(chosen[1])
+    ranked = [n for n in ("upstream", "github", "origin") if n in urls] + list(urls)
+    return slug(urls[ranked[0]]) if ranked else None
 
 
 def open_issues(repos, ignore, fields="number,title,labels,body"):
@@ -334,7 +350,7 @@ def key(issue):
 
 def after_keys(issue, repos, here):
     """The (repo, number) of each issue the After field names, when it is a repo this run reads.
-    With no repos listed, `here` is the current repo's OWNER/NAME; when that is unknown too, every
+    With no repos listed, `here` is the OWNER/NAME gh reads; when that is unknown too, every
     reference counts as the current repo's."""
     keys = []
     for owner, name, num in REF_RE.findall(field_value(issue.get("body"), "After") or ""):
