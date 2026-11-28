@@ -82,6 +82,8 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
      clause in an existing rule beats a new rule. State the net words the fix adds or removes.
 
    Keep the top three by cost × recurrence. Zero is a valid result: report "no fix worth making".
+   When the repo is connected to an `hq` instance (*Shared lessons*), mark each kept lesson
+   **repo-specific** or **cross-repo**.
 
 5. **Present** the kept fixes as decisions, one numbered item each, then the
    rest, and stop for the answer. A jflow run's report opens with one line of numbers from
@@ -93,6 +95,7 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
 
    **1. <the problem in one line>** <Category>.
    Cost: <number> · Seen: <count and where> · Evidence: <pointer>
+   Lesson: <repo-specific → memory.remember | cross-repo → hq learn>   (only for a lesson in a connected repo)
    - ➡️ a) <the change> → <destination> (<±N words>). <why it wins>
    - b) <alternative>. <why weaker>
 
@@ -102,7 +105,9 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
    ```
 
 6. **Route what was approved** through the owner in *Destinations*. Done when every approved
-   item is written by its owner and the receipt lists each with where it landed.
+   item is written by its owner and the receipt lists each with where it landed: a local
+   `memory/` page path for `memory.remember`, a `wiki/lessons/` path in the `hq-brain` checkout
+   for `hq learn`, or the error that stopped it.
 
 ## Categories
 
@@ -142,6 +147,7 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
 | Change | Owner | How |
 |---|---|---|
 | Lesson, judgement-call review rule, memory-page pointer | `memory.remember` | Hand it the approved items. A repeat bumps the page's occurrences. |
+| Cross-repo lesson in a repo connected to an `hq` instance | `hq learn` | *Shared lessons* below. |
 | Line added, moved or removed in repo `AGENTS.md` / `README.md` | `memory.remember` | Same routing; it owns canonical-doc edits. |
 | Guardrail (new or rewired check) | `jflow` | If the target repo uses GitHub mode (or has `.github/workflows/board.yml`), file an open GitHub issue (Backlog) with the rung, check, and `<sha>` it must fail on; otherwise add a `TODO.md` line `Guardrail: <rung> — <the check> · must fail on <sha>`. A matching memory page gets `Enforced by: pending — <issue URL or line>` via `memory.remember`. |
 | Overbuild still in the code | `jflow` | Same rule: file a GitHub issue (Backlog) on GitHub-mode/board repos, or a `TODO.md` line `Simplify: <what to delete or inline> · <evidence>` in file mode — behaviour unchanged, tests unchanged. |
@@ -150,6 +156,30 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
 | Trial evidence | `memory.remember` | Append the run and its for/against line to the trialing `SKILL-IMPACT.md` row. |
 | Global steering file edit | the human | Show the exact diff; global files sit outside every repo. |
 | Workspace hygiene noticed in passing | `checkup` | Name it and recommend `checkup <scope>`. |
+
+## Shared lessons
+
+A **cross-repo** lesson holds in any repo: a tool quirk, an agent habit, CI behaviour. A
+**repo-specific** lesson names this repo's files, commands or rules, and stays with
+`memory.remember`. Ask only when the repo is connected: `hq` is on `PATH` and `hq instance` exits 0
+in the repo. When `hq` is not on `PATH` or `hq instance` fails, the repo is not connected: every
+lesson goes to `memory.remember` as before, and the receipt names no error.
+
+For each approved cross-repo lesson, with `<root>` the path `hq instance` printed:
+
+1. Run `hq --root <root> learn search <keywords>` with two or three words from the lesson.
+2. A result that states the same lesson is a repeat: run
+   `hq --root <root> learn confirm <file> --source <ref>` rather than adding a duplicate file.
+3. Otherwise run `hq --root <root> learn new --title "<the problem>" --symptom ... --cause ...
+   --fix ... --source <ref> --by agent:retro`. `<ref>` is the run's issue or pull request URL, or
+   a `<project>:<path>` reference such as `j-skills:.jflow/<slug>/notes.md`. When `learn new`
+   stops with "likely duplicate of <file>", confirm that file instead.
+
+`hq learn` writes `wiki/lessons/`, `wiki/index.md` and `wiki/log.md` in the instance's `hq-brain`
+checkout. Leave those files uncommitted on the branch they are on: do not switch branches, commit,
+push or open a pull request there. The receipt lists each lesson's path. When `hq learn` fails,
+put the command and its error in the receipt and keep the lesson text there, so the human can
+route it.
 
 ## Reference
 
