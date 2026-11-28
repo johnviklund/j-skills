@@ -298,13 +298,24 @@ def repo_list(flags):
     for repo in repos:
         if not REPO_RE.match(repo):
             sys.exit(f"error: {source} {repo} is not OWNER/NAME")
-    return list(dict.fromkeys(repos))
+    # GitHub repo names ignore case, so A/Beta and a/beta are one repo; the first spelling stays.
+    return list({r.lower(): r for r in reversed(repos)}.values())[::-1]
+
+
+def current_repo():
+    """OWNER/NAME of the origin remote, or None when there is none to read."""
+    try:
+        r = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+    m = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$", r.stdout.strip())
+    return m.group(1) if r.returncode == 0 and m else None
 
 
 def open_issues(repos, ignore, fields="number,title,labels,body"):
     """Open issues of every repo, read before anything prints, each tagged with its repo and its name
     in output; issues with an ignored label are left out."""
-    names = [r.split("/")[1] for r in repos]
+    names = [r.split("/")[1].lower() for r in repos]
     issues = []
     for index, repo in enumerate(repos or [None]):
         args = ["issue", "list", "--state", "open", "--limit", "1000", "--json", fields]
@@ -312,7 +323,7 @@ def open_issues(repos, ignore, fields="number,title,labels,body"):
             if ignore & {l["name"] for l in issue.get("labels", [])}:
                 continue
             prefix = "" if repo is None else repo if names.count(names[index]) > 1 else names[index]
-            issue.update(_repo=repo, _index=index, _ref=f"{prefix}#{issue['number']}")
+            issue.update(_repo=repo and repo.lower(), _index=index, _ref=f"{prefix}#{issue['number']}")
             issues.append(issue)
     return issues
 
@@ -321,16 +332,20 @@ def key(issue):
     return issue["_repo"], issue["number"]
 
 
-def after_keys(issue, repos):
-    """The (repo, number) of each issue the After field names, when it is a repo this run reads."""
+def after_keys(issue, repos, here):
+    """The (repo, number) of each issue the After field names, when it is a repo this run reads.
+    With no repos listed, `here` is the current repo's OWNER/NAME; when that is unknown too, every
+    reference counts as the current repo's."""
     keys = []
     for owner, name, num in REF_RE.findall(field_value(issue.get("body"), "After") or ""):
-        if not name:
+        pool = [r.lower() for r in repos or ([here] if here else [])]
+        if not name or not pool:
             keys.append((issue["_repo"], int(num)))
             continue
-        found = [r for r in repos if r == f"{owner}/{name}" or (not owner and r.split("/")[1] == name)]
+        ref = f"{owner}/{name}".lower() if owner else name.lower()
+        found = [r for r in pool if r == ref or (not owner and r.split("/")[1] == ref)]
         if len(found) == 1:
-            keys.append((found[0], int(num)))
+            keys.append((found[0] if repos else None, int(num)))
     return keys
 
 
@@ -386,6 +401,7 @@ def next_findings(nxt, backlog, repos):
     ordered = next_order(nxt)
     position = {key(i): n for n, i in enumerate(ordered)}
     waiting = {key(i): i for i in backlog}
+    here = None if repos else current_repo()
     for issue in ordered:
         body, num = issue.get("body"), issue["_ref"]
         missing = []
@@ -403,9 +419,11 @@ def next_findings(nxt, backlog, repos):
             stale.append(f"{num}: Order '{field_value(body, 'Order')}' is not a whole number from 1 to {top}")
         elif rank in seen:
             stale.append(f"{num}: Order {rank} is also {seen[rank]}'s; give each Next issue its own")
+        elif rank is not None and rank > len(nxt):
+            stale.append(f"{num}: Order {rank} is past the {len(nxt)} issues in Next; number Next from 1")
         elif rank is not None:
             seen[rank] = num
-        for dep in after_keys(issue, repos):
+        for dep in after_keys(issue, repos, here):
             if position.get(dep, -1) > position[key(issue)]:
                 ref = ordered[position[dep]]["_ref"]
                 stale.append(f"{num}: After {ref}, but Next starts {ref} later; raise its Order")
