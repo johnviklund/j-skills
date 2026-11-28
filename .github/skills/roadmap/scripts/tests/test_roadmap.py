@@ -525,3 +525,17 @@ class MultiRepoTest(FakeGh):
             with self.subTest(after=after):
                 self.issues([issue(10, ["next"], body=card(1, f"- **After:** {after}\n")), later[0]])
                 self.assertEqual(len(self.run_cmd("check", "--github")[1]), want)
+
+    def test_check_2_current_repo_is_the_one_gh_reads(self):
+        # Defect 1: GH_REPO and `gh repo set-default` outrank origin, as in gh itself.
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/a/alpha.git"], check=True)
+        subprocess.run(["git", "remote", "add", "upstream", "git@github.com:a/gamma.git"], check=True)
+        self.issues([issue(10, ["next"], body=card(1, "- **After:** beta#20, gamma#20\n")),
+                     issue(20, ["next"], body=card(2))])
+        stale = lambda: len(self.run_cmd("check", "--github")[1])
+        self.assertEqual(stale(), 1)  # upstream outranks origin
+        self.git_config("remote.origin.gh-resolved", "base")
+        self.assertEqual(stale(), 0)  # set-default chose origin, a/alpha
+        os.environ["GH_REPO"] = "a/beta"
+        self.addCleanup(os.environ.pop, "GH_REPO")
+        self.assertEqual(stale(), 1)
