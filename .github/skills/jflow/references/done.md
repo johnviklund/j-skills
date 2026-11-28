@@ -84,8 +84,10 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
   these three headings and update it with `gh pr edit <number> --body-file F`:
   - **What changed**: two or three sentences.
   - **What was proved**: the proof count, any row accepted unproved, and the `Impact check` line.
-  - **What you need to do**: each Human check, Maybe and `[edge]` caveat as a step only a person
-    can do, or `Nothing for you to test.` when there is none.
+  - **What you need to do**: only what a person must judge or decide, such as UI/UX checks,
+    confirming guessed facts, or accepting an `[edge]` caveat, or `Nothing for you to test.` when
+    there is none. Never ask the human to run shell commands or repo chores: put any post-merge
+    action an agent can run on an `After merge, tell an agent:` line.
 
   End it with `Closes #<issue>`, then run `gh pr ready <number>`. Never merge. If the repo opts
   into `confirm_public_writes`, ask before public GitHub writes and pass `--confirmed`.

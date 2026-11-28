@@ -46,9 +46,11 @@ A row that grades a model's judgement runs on a fixed labelled case set the buil
 free. A `keep` row needs no paid call and no approval, and reads its values at check time.
 
 Read the claim where the user meets it. A fully mocked test proves no goal. **Human checks** hold
-what only a person can judge or do: taste, a trial with an outside tool, a doc that needs their
-approval. They never count as proof. Prefer a stronger answer key when one exists: the old system
-or saved good output beats a fresh description.
+what only a person can judge or do: taste, UI/UX, a trial with an outside tool, or a doc that needs
+their approval. Keep shell commands and post-merge repo chores out of Human checks; if an agent must
+run them after merge, write an `After merge, tell an agent:` line instead. They never count as proof.
+Prefer a stronger answer key when one exists: the old system or saved good output beats a fresh
+description.
 
 A row about a conclusion, such as a cause in a report, names the numbers that would disprove it:
 "written down" proves only that a file exists. Measured 2026-11-06: one such row passed while a
