@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-11-28 · #27 retro-shared-lessons · retro sends approved cross-repo lessons to the hq instance through hq learn · claude-opus-5-5
+- `retro/SKILL.md` adds a Shared lessons section. When `hq` is on `PATH` and `hq instance` succeeds, retro labels each kept lesson repo-specific or cross-repo. It searches for the lesson with `hq --root <root> learn search`, confirms a true repeat with `learn confirm`, and otherwise runs `learn new`, so shared lessons stop landing only in the current repo's `memory/`. A suggested duplicate is confirmed only when its cause and fix match. The `hq-brain` files stay uncommitted, and the receipt lists both destinations or the error.
+- Commits: 26f1521 38f61a4 and this done commit
+- jflow: 4 sessions · 2 fix rounds · 7 rows · 0 accepted · check 1 defects · net code +0 · tests +0 · docs +34
+
 ## 2026-11-28 · #28 roadmap-multi-repo-theme-tidy · roadmap reads several repos as one board and tidies them in one pass · claude-opus-5-5
 - `roadmap.py` `next`, `check` and `wiki` read every repo given with `--repo OWNER/NAME` or `roadmap.repo` and name issues `NAME#N`. GitHub mode drops the five-issue Next cap. `After` resolves across repos, and `--ignore-label` or `roadmap.ignoreLabel` leaves out labels that are not roadmap items. `tidy.md` adds TODO.md intake and one themed Next batch with no conflicts, so a board that spans several repos is tidied in one pass instead of once per repo.
 - Commits: 7dd374f 9d1e8e5 7ecf0ac 86cf714
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `next --json` adds `wait_point` (`approach`, `gate`, `done`, `edits`) only at a wait point, so conductor can stop reading blocker text. An unattended `done` writes `## Proposed edits` to `notes.md` and stops until `Yes: edits`; GitHub mode posts it as a note. Three re-spec edge cases are accepted and listed in `TODO.md`.
 - Commits: f0b82e2 489ea32 cfafa0a 6cb8938 d62ff93
 - jflow: 6 sessions · 3 fix rounds · 6 rows · 3 accepted · check 9 defects · net code +5 · tests +86 · docs +9
-
-## 2026-11-23 · jflow-issue-pr-mode · jflow runs on pull-request-gated GitHub repos through issue and pull request comments · claude-opus-5-5
-- `#42`, an issue URL, or `git config jflow.mode github` keeps the run in comments instead of `.jflow/` files. The spec and Accepted lines go on the issue; notes, receipts and records go on a draft pull request. The new `jflow_gh.py` rebuilds the comments as a temporary git history, so `jflow.py` makes the same decisions as in `.jflow/` mode. Each step reference ends with a short section on the mode.
-- Commits: b92c671 de709e7 6827ad7 86bd967 693c986
-- jflow: 6 sessions · 3 fix rounds · 9 rows · 0 accepted · check 9 defects · net code +294 · tests +458 · docs +115
