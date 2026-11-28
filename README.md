@@ -230,7 +230,7 @@ Design, Architecture, Tooling and Measurement.
   wrong group or missing its why. It asks you before changing anything, then moves done items to
   the archive.
 - `roadmap` shows Next up and the findings of the format check.
-- In a repo set to jflow's GitHub mode (`git config jflow.mode github`), the roadmap is the repo's open issues: the `next` label marks Next, and `roadmap item` opens an issue after your yes. `roadmap tidy` can also scan a wiki folder set in `git config roadmap.wikiPath` and propose at most three updates, preferring a scope note on an existing issue.
+- In a repo set to jflow's GitHub mode (`git config jflow.mode github`), the roadmap is the repo's open issues: the `next` label marks Next, and `roadmap item` opens an issue after your yes. `roadmap tidy` can also scan a wiki folder set in `git config roadmap.wikiPath` and propose at most three updates, preferring a scope note on an existing issue. For a board that spans several repos, add each with `git config --local --add roadmap.repo OWNER/NAME`; one `roadmap tidy` then reads them all, merges `TODO.md` lines into issues and proposes one Next batch for a theme you pick. In GitHub mode Next has no five-issue cap, and `roadmap.ignoreLabel` keeps labels such as `stage:idea` out of the roadmap.
 
 Each item names the `PRODUCT.md` outcome it moves on a `Serves:` line. The check flags an item that
 names no outcome, and an outcome that no open item moves.

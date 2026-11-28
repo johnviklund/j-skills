@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-11-28 · #28 roadmap-multi-repo-theme-tidy · roadmap reads several repos as one board and tidies them in one pass · claude-opus-5-5
+- `roadmap.py` `next`, `check` and `wiki` read every repo given with `--repo OWNER/NAME` or `roadmap.repo` and name issues `NAME#N`. GitHub mode drops the five-issue Next cap. `After` resolves across repos, and `--ignore-label` or `roadmap.ignoreLabel` leaves out labels that are not roadmap items. `tidy.md` adds TODO.md intake and one themed Next batch with no conflicts, so a board that spans several repos is tidied in one pass instead of once per repo.
+- Commits: 7dd374f 9d1e8e5 7ecf0ac 86cf714
+- jflow: 5 sessions · 2 fix rounds · 9 rows · 0 accepted · check 5 defects · net code +97 · tests +126 · docs +47
+
 ## 2026-11-28 · #23 jflow-check-convergence · check cap offers Step back; checker reports bug classes once and drops answered defects · claude-opus-5-5
 - The check-cap stop in `jflow.py` now lists `C. Step back`, which means pause fixing and agree a new plan or rerun `jflow spec`, and ends `Reply A, B or C.`; option letters now work for any count. `references/check.md` has the checker report a repeating pattern once as a class and drop earlier defects that were fixed or answered. This cuts review rounds that re-flag the same code.
 - Commits: da925ec
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `#42`, an issue URL, or `git config jflow.mode github` keeps the run in comments instead of `.jflow/` files. The spec and Accepted lines go on the issue; notes, receipts and records go on a draft pull request. The new `jflow_gh.py` rebuilds the comments as a temporary git history, so `jflow.py` makes the same decisions as in `.jflow/` mode. Each step reference ends with a short section on the mode.
 - Commits: b92c671 de709e7 6827ad7 86bd967 693c986
 - jflow: 6 sessions · 3 fix rounds · 9 rows · 0 accepted · check 9 defects · net code +294 · tests +458 · docs +115
-
-## 2026-11-22 · jflow-next-properties · property tests check jflow.py next on generated run folders · claude-opus-5-5
-- `test_next_properties.py` builds 50 seeded random run folders in real git repos, one of 8 stories per seed, and checks the step or human stop `next` picks against an oracle built from the generated run; every reintroduced past `next` bug fails it, and `jflow.py` is unchanged.
-- Commits: 0d8ab1c 43ee16a b782169
-- jflow: 5 sessions · 2 fix rounds · 7 rows · 1 accepted · check 9 defects · net code +0 · tests +184 · docs +0
