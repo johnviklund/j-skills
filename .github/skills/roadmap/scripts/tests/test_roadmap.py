@@ -504,3 +504,24 @@ class MultiRepoTest(FakeGh):
         self.assertEqual(self.run_cmd(*flags), (0, ["c.md"]))
         self.assertEqual(self.run_cmd(*flags, "--ignore-label", "stage:idea"), (0, ["c.md", "idea.md"]))
         self.assertEqual([c.split("-R ")[1] for c in self.gh_calls()], ["a/alpha", "a/beta"] * 2)
+
+    def test_check_1_defects(self):
+        # Defect 1: an Order past the size of Next.
+        self.repos(**{"a/alpha": [issue(1, ["next"], body=card(1))], "a/beta": [issue(2, ["next"], body=card(4))]})
+        self.assertEqual(self.run_cmd("check", "--github", "--repo", "a/alpha", "--repo", "a/beta"),
+                         (0, ["stale: beta#2: Order 4 is past the 2 issues in Next; number Next from 1"]))
+        # Defect 2: repo names ignore case, in --repo and in After.
+        later = [issue(20, ["next"], body=card(2))]
+        for after in ("A/Beta#20", "Beta#20"):
+            with self.subTest(after=after):
+                self.repos(**{"a/alpha": [issue(10, ["next"], body=card(1, f"- **After:** {after}\n"))],
+                              "a/beta": later})
+                self.assertEqual(self.run_cmd("check", "--github", "--repo", "a/alpha", "--repo", "a/beta",
+                                              "--repo", "A/Beta"),
+                                 (0, ["stale: alpha#10: After beta#20, but Next starts beta#20 later; raise its Order"]))
+        # Defect 3: with no repos listed, NAME#N and OWNER/NAME#N name the current repo from origin.
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/a/alpha.git"], check=True)
+        for after, want in (("alpha#20", 1), ("a/alpha#20", 1), ("other#20", 0)):
+            with self.subTest(after=after):
+                self.issues([issue(10, ["next"], body=card(1, f"- **After:** {after}\n")), later[0]])
+                self.assertEqual(len(self.run_cmd("check", "--github")[1]), want)

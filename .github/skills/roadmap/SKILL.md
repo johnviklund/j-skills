@@ -59,7 +59,7 @@ Backlog and those findings.
 `git config --local --add roadmap.repo OWNER/NAME`. A `--repo` flag replaces the setting. In GitHub
 mode `--repo` names a GitHub repo; in file mode it still names a local folder. `next`, `check` and
 `wiki` then read every listed repo through `gh -R` as one board. Output names each issue `NAME#N`,
-or `OWNER/NAME#N` when two listed repos share a `NAME`. An unset list reads the current repo and
+or `OWNER/NAME#N` when two listed repos share a `NAME`. Repo names ignore case, as on GitHub. An unset list reads the current repo and
 prints plain `#N`. A value that is not `OWNER/NAME`, or a `gh` call that fails on any repo, stops
 the script with one `error:` line before it prints anything.
 
@@ -93,7 +93,7 @@ A card that argues against `PRODUCT.md` writes `Challenges:` in place of `Moves:
 
 `check` reports a Next card that lacks `Helps`, `Moves` or `Challenges`, `Grounded in`,
 `Confidence` or `Order`; an empty field counts as missing. It also reports an `Order` that is not
-a whole number from 1 to the size of Next, or to 5 when Next is smaller, a `Confidence` other than
+a whole number from 1 to the size of Next, a `Confidence` other than
 `High`, `Medium` or `Low`, two Next cards with the same `Order`, and a card whose `After` issue Next
 starts later or that waits in Backlog. An `After` issue that is in flight or closed is fine.
 `next` lists Next by `Order`, then by repo and issue number. Next has no size cap in GitHub mode:
