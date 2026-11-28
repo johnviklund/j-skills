@@ -168,12 +168,14 @@ lesson goes to `memory.remember` as before, and the receipt names no error.
 For each approved cross-repo lesson, with `<root>` the path `hq instance` printed:
 
 1. Run `hq --root <root> learn search <keywords>` with two or three words from the lesson.
-2. A result that states the same lesson is a repeat: run
+2. Read each result's file. A lesson with the same cause and fix is a repeat: run
    `hq --root <root> learn confirm <file> --source <ref>` rather than adding a duplicate file.
+   A similar title is not enough.
 3. Otherwise run `hq --root <root> learn new --title "<the problem>" --symptom ... --cause ...
    --fix ... --source <ref> --by agent:retro`. `<ref>` is the run's issue or pull request URL, or
    a `<project>:<path>` reference such as `j-skills:.jflow/<slug>/notes.md`. When `learn new`
-   stops with "likely duplicate of <file>", confirm that file instead.
+   stops with "likely duplicate of <file>", read that file as in step 2: confirm it when it is a
+   repeat, or run the same `learn new` again with `--force` when its cause or fix differs.
 
 `hq learn` writes `wiki/lessons/`, `wiki/index.md` and `wiki/log.md` in the instance's `hq-brain`
 checkout. Leave those files uncommitted on the branch they are on: do not switch branches, commit,
