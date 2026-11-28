@@ -233,10 +233,11 @@ FAKE_GH = """\
 import os, sys
 with open(os.environ["FAKE_GH_LOG"], "a") as f:
     f.write(" ".join(sys.argv[1:]) + "\\n")
-if os.environ.get("FAKE_GH_FAIL"):
+repo = sys.argv[sys.argv.index("-R") + 1] if "-R" in sys.argv else ""
+if os.environ.get("FAKE_GH_FAIL") and repo in os.environ.get("FAKE_GH_FAIL_REPO", repo):
     sys.stderr.write(os.environ["FAKE_GH_FAIL"] + "\\nrun gh auth login\\n")
     sys.exit(4)
-sys.stdout.write(open(os.environ["FAKE_GH_JSON"]).read())
+sys.stdout.write(open(os.environ["FAKE_GH_JSON"] + (repo and "." + repo.replace("/", "_"))).read())
 """
 
 
@@ -251,8 +252,8 @@ def card(order, extra=""):
             f"- **Grounded in:** g\n- **Confidence:** High\n- **Order:** {order}\n{extra}")
 
 
-class GitHubTest(unittest.TestCase):
-    """GitHub mode and the wiki scan, against a fake gh on PATH in a temp git repo."""
+class FakeGh(unittest.TestCase):
+    """A fake gh on PATH in a temp git repo."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -294,6 +295,10 @@ class GitHubTest(unittest.TestCase):
         with open(self.log) as f:
             return f.read().splitlines()
 
+
+class GitHubTest(FakeGh):
+    """GitHub mode and the wiki scan of the current repo."""
+
     def test_board_next_and_check(self):
         with open("PRODUCT.md", "w") as f:
             f.write("# App\n")
@@ -306,13 +311,12 @@ class GitHubTest(unittest.TestCase):
         self.assertEqual(lines, ["Next:"] + [f"  #{n} · issue {n}" for n in range(1, 7)]
                          + ["Backlog:", "  #8 · issue 8"])
         code, lines = self.run_cmd("check")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)
         self.assertEqual(lines, [
-            "error: Next holds 6 issues labelled 'next'; at most 5",
             "stale: #7: in flight but still labelled 'next'; remove the label",
             "stale: #8: body has no 'Problem:', 'Solved when:', 'Serves:'",
         ])
-        self.assertTrue(all(c.startswith("issue list --state open") for c in self.gh_calls()))
+        self.assertTrue(all(c.startswith("issue list --state open") and "-R" not in c for c in self.gh_calls()))
         # A FILE named on the command line stays in file mode.
         with self.assertRaises(SystemExit) as cm:
             self.run_cmd("check", "ROADMAP.md")
@@ -413,3 +417,125 @@ class GitHubTest(unittest.TestCase):
             "https://github.com/o/r/blob/main/wiki/query.md?plain=1",
         ])])
         self.assertEqual(self.run_cmd("wiki", "--wiki", wiki), (0, ["beta/plan.md", "plan.md"]))
+
+
+class MultiRepoTest(FakeGh):
+    """GitHub mode across several OWNER/NAME repos: the fake gh answers each -R from its own file."""
+
+    def repos(self, **by_repo):
+        for repo, items in by_repo.items():
+            with open(self.fixture + "." + repo.replace("/", "_"), "w") as f:
+                json.dump(items, f)
+
+    def test_board_spans_repos_and_ignores_labels(self):
+        idea = issue(5, ["stage:idea"], body="An idea, see wiki/idea.md")
+        self.repos(**{"a/alpha": [issue(1, ["next"], body=card(2)), issue(3)],
+                      "a/beta": [issue(2, ["next"], body=card(1)), idea]})
+        want = ["Next:", "  beta#2 · issue 2", "  alpha#1 · issue 1",
+                "Backlog:", "  alpha#3 · issue 3", "  beta#5 · issue 5"]
+        flags = ("--repo", "a/alpha", "--repo", "a/beta")
+        self.assertEqual(self.run_cmd("next", "--github", *flags), (0, want))
+        calls = self.gh_calls()
+        self.assertEqual([c.split("-R ")[1] for c in calls], ["a/alpha", "a/beta"])
+        self.assertEqual(self.run_cmd("check", "--github", *flags)[1][-1], "stale: beta#5: body has no 'Problem:', 'Solved when:'")
+        self.git_config("roadmap.repo", "a/alpha")
+        subprocess.run(["git", "config", "--add", "roadmap.repo", "a/beta"], check=True)
+        self.git_config("roadmap.ignoreLabel", "stage:idea")
+        self.assertEqual(self.run_cmd("next", "--github"), (0, want[:-1]))
+        self.assertEqual(self.run_cmd("check", "--github"), (0, []))
+        self.assertEqual(self.run_cmd("next", "--github", "--ignore-label", "none")[1], want)
+        # Two listed repos with one NAME: output names the owner too.
+        self.repos(**{"b/alpha": [issue(9)]})
+        self.assertEqual(self.run_cmd("next", "--github", "--repo", "a/alpha", "--repo", "b/alpha")[1][-2:],
+                         ["  a/alpha#3 · issue 3", "  b/alpha#9 · issue 9"])
+
+    def test_next_has_no_cap_and_orders_across_repos(self):
+        self.repos(**{"a/alpha": [issue(n, ["next"], body=card(n)) for n in (1, 3, 5, 7)],
+                      "a/beta": [issue(n, ["next"], body=card(n)) for n in (2, 4, 6, 8)]})
+        flags = ("check", "--github", "--repo", "a/alpha", "--repo", "a/beta")
+        self.assertEqual(self.run_cmd(*flags), (0, []))
+        self.repos(**{"a/alpha": [issue(1, ["next"], body=card(1)), issue(2, ["next"], body=card(7))],
+                      "a/beta": [issue(1, ["next"], body=card(1))]})
+        self.assertEqual(self.run_cmd(*flags), (0, [
+            "stale: beta#1: Order 1 is also alpha#1's; give each Next issue its own",
+            "stale: alpha#2: Order '7' is not a whole number from 1 to 5"]))
+
+    def test_after_names_issues_across_repos(self):
+        waits = issue(10, ["next"], body=card(1, "- **After:** beta#20\n"))
+        stale = "stale: alpha#10: After beta#20"
+        cases = [
+            ("later in Next", [issue(20, ["next"], body=card(2))],
+             [f"{stale}, but Next starts beta#20 later; raise its Order"]),
+            ("open in Backlog", [issue(20)],
+             [f"{stale}, which waits in Backlog; promote it to Next or move alpha#10 out"]),
+            ("earlier in Next", [issue(20, ["next"], body=card(1))], None),
+            ("in flight", [issue(20, ["in-progress"])], []),
+            ("closed", [], []),
+        ]
+        for name, beta, want in cases:
+            with self.subTest(name):
+                body = card(2, "- **After:** a/beta#20\n") if want is None else waits["body"]
+                self.repos(**{"a/alpha": [dict(waits, body=body)], "a/beta": beta})
+                self.assertEqual(self.run_cmd("check", "--github", "--repo", "a/alpha", "--repo", "a/beta"),
+                                 (0, want or []))
+
+    def test_bad_repo_or_failing_gh_stops_before_output(self):
+        self.repos(**{"a/ok": [issue(1, ["next"], body=card(1))]})
+        os.environ.update(FAKE_GH_FAIL="HTTP 404: Not Found", FAKE_GH_FAIL_REPO="a/bad")
+        self.addCleanup(os.environ.pop, "FAKE_GH_FAIL_REPO")
+        for args, cause in ((("--repo", "not-a-slug"), "error: --repo not-a-slug is not OWNER/NAME"),
+                            (("--repo", "a/ok", "--repo", "a/bad"), "error: gh failed on a/bad: HTTP 404: Not Found")):
+            for cmd in ("check", "next"):
+                with self.subTest(cmd=cmd, cause=cause):
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as cm:
+                        roadmap.main([cmd, "--github", *args])
+                    self.assertEqual((cm.exception.code, out.getvalue()), (cause, ""))
+
+    def test_wiki_reads_every_repo_once(self):
+        wiki = os.path.join(self.dir, "wiki")
+        os.mkdir(wiki)
+        for name in ("a.md", "b.md", "c.md", "idea.md"):
+            with open(os.path.join(wiki, name), "w") as f:
+                f.write("page\n")
+        self.repos(**{"a/alpha": [issue(1, comments=["see wiki/a.md"])],
+                      "a/beta": [issue(2, body="see wiki/b.md"), issue(5, ["stage:idea"], body="see wiki/idea.md")]})
+        flags = ("wiki", "--wiki", wiki, "--repo", "a/alpha", "--repo", "a/beta")
+        self.assertEqual(self.run_cmd(*flags), (0, ["c.md"]))
+        self.assertEqual(self.run_cmd(*flags, "--ignore-label", "stage:idea"), (0, ["c.md", "idea.md"]))
+        self.assertEqual([c.split("-R ")[1] for c in self.gh_calls()], ["a/alpha", "a/beta"] * 2)
+
+    def test_check_1_defects(self):
+        # Defect 1: an Order past the size of Next.
+        self.repos(**{"a/alpha": [issue(1, ["next"], body=card(1))], "a/beta": [issue(2, ["next"], body=card(4))]})
+        self.assertEqual(self.run_cmd("check", "--github", "--repo", "a/alpha", "--repo", "a/beta"),
+                         (0, ["stale: beta#2: Order 4 is past the 2 issues in Next; number Next from 1"]))
+        # Defect 2: repo names ignore case, in --repo and in After.
+        later = [issue(20, ["next"], body=card(2))]
+        for after in ("A/Beta#20", "Beta#20"):
+            with self.subTest(after=after):
+                self.repos(**{"a/alpha": [issue(10, ["next"], body=card(1, f"- **After:** {after}\n"))],
+                              "a/beta": later})
+                self.assertEqual(self.run_cmd("check", "--github", "--repo", "a/alpha", "--repo", "a/beta",
+                                              "--repo", "A/Beta"),
+                                 (0, ["stale: alpha#10: After beta#20, but Next starts beta#20 later; raise its Order"]))
+        # Defect 3: with no repos listed, NAME#N and OWNER/NAME#N name the current repo from origin.
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/a/alpha.git"], check=True)
+        for after, want in (("alpha#20", 1), ("a/alpha#20", 1), ("other#20", 0)):
+            with self.subTest(after=after):
+                self.issues([issue(10, ["next"], body=card(1, f"- **After:** {after}\n")), later[0]])
+                self.assertEqual(len(self.run_cmd("check", "--github")[1]), want)
+
+    def test_check_2_current_repo_is_the_one_gh_reads(self):
+        # Defect 1: GH_REPO and `gh repo set-default` outrank origin, as in gh itself.
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/a/alpha.git"], check=True)
+        subprocess.run(["git", "remote", "add", "upstream", "git@github.com:a/gamma.git"], check=True)
+        self.issues([issue(10, ["next"], body=card(1, "- **After:** beta#20, gamma#20\n")),
+                     issue(20, ["next"], body=card(2))])
+        stale = lambda: len(self.run_cmd("check", "--github")[1])
+        self.assertEqual(stale(), 1)  # upstream outranks origin
+        self.git_config("remote.origin.gh-resolved", "base")
+        self.assertEqual(stale(), 0)  # set-default chose origin, a/alpha
+        os.environ["GH_REPO"] = "a/beta"
+        self.addCleanup(os.environ.pop, "GH_REPO")
+        self.assertEqual(stale(), 1)

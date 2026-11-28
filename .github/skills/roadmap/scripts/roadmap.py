@@ -3,8 +3,8 @@
 
 Usage:
     roadmap.py check [FILE] [--repo PATH ...] [--product PATH] [--github]
-    roadmap.py next [FILE] [--github]
-    roadmap.py wiki [--wiki PATH] [--since YYYY-MM-DD]
+    roadmap.py next [FILE] [--github] [--repo OWNER/NAME ...] [--ignore-label LABEL ...]
+    roadmap.py wiki [--wiki PATH] [--since YYYY-MM-DD] [--repo OWNER/NAME ...] [--ignore-label LABEL ...]
 
 `check` prints one line per finding and exits 1 when any `error:` line was printed, 0 otherwise.
 `error:` lines are format problems a script reading the file would trip on. `stale:` lines are
@@ -19,14 +19,19 @@ every item's `Serves:` must name one of its headings, and each `###` outcome und
 GitHub mode, on `--github`, or on `git config jflow.mode github` when no FILE is named, reads the
 open issues of the current repo through `gh` instead of a file. An issue labelled `next` is in Next, one labelled
 ready-for-agent, in-progress or needs-human is in flight, every other open issue is in Backlog.
-`next` lists Next in `Order:` order, then Backlog; `check` fails when Next holds more than five
-issues and reports loose issue bodies, a Next issue without its confidence fields or a valid,
-unique `Order:`, an `After:` that Next starts later, and a `next` label on an in-flight issue as
-`stale:`. It never writes.
+`next` lists Next in `Order:` order, then Backlog; `check` reports loose issue bodies, a Next issue
+without its confidence fields or a valid, unique `Order:`, an `After:` issue that Next starts later
+or that waits in Backlog, and a `next` label on an in-flight issue as `stale:`. It never writes.
+In GitHub mode `--repo OWNER/NAME`, repeated, or else `git config --local --get-all roadmap.repo`,
+reads those repos through `gh -R` as one board, and output names each issue `NAME#N`, or
+`OWNER/NAME#N` when two listed repos share a NAME. An `After:` may name `#N`, `NAME#N` or
+`OWNER/NAME#N`. `--ignore-label LABEL`, repeated, or else `git config --local --get-all
+roadmap.ignoreLabel`, leaves out every issue that carries one of those labels.
 
 `wiki` lists Markdown pages in the wiki folder (`--wiki` or `git config roadmap.wikiPath`) changed
 since `--since`, `git config roadmap.wikiLastScan` or seven days ago, leaving out pages that an open
-issue or its comments already name by its path inside the wiki. With no wiki folder set it prints nothing.
+issue or its comments already name by its path inside the wiki, in every listed repo. With no wiki
+folder set it prints nothing.
 
 Python 3.9 or later, standard library only.
 """
@@ -257,12 +262,25 @@ NEXT_FIELDS = ("Helps", ("Moves", "Challenges"), "Grounded in", "Confidence", "O
 CONFIDENCE_RE = re.compile(r"(?i)^(high|medium|low)\b")
 
 
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# An After reference: "#12", "beta#12" or "owner/beta#12".
+REF_RE = re.compile(r"(?:([A-Za-z0-9_.-]+)/)?([A-Za-z0-9_.-]+)?#(\d+)")
+
+
 def git_config(key):
     r = subprocess.run(["git", "config", "--local", "--get", key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def gh_json(args):
+def git_config_all(key):
+    try:
+        r = subprocess.run(["git", "config", "--local", "--get-all", key], capture_output=True, text=True)
+    except FileNotFoundError:  # no git means no repo-local setting
+        return []
+    return [v.strip() for v in r.stdout.splitlines() if v.strip()] if r.returncode == 0 else []
+
+
+def gh_json(args, repo=None):
     """Parsed JSON from a read-only gh call; exits with one line naming the cause when gh fails."""
     try:
         r = subprocess.run(["gh", *args], capture_output=True, text=True)
@@ -270,18 +288,87 @@ def gh_json(args):
         sys.exit("error: gh is not installed or not on PATH")
     if r.returncode != 0:
         first = next((l.strip() for l in r.stderr.splitlines() if l.strip()), f"exit {r.returncode}")
-        sys.exit(f"error: gh failed: {first}")
+        sys.exit(f"error: gh failed{' on ' + repo if repo else ''}: {first}")
     return json.loads(r.stdout)
 
 
-def open_issues(fields="number,title,labels,body"):
-    return gh_json(["issue", "list", "--state", "open", "--limit", "1000", "--json", fields])
+def repo_list(flags):
+    """The OWNER/NAME repos to read: the --repo flags, else roadmap.repo; [] means the current repo."""
+    repos, source = (flags, "--repo") if flags else (git_config_all("roadmap.repo"), "roadmap.repo")
+    for repo in repos:
+        if not REPO_RE.match(repo):
+            sys.exit(f"error: {source} {repo} is not OWNER/NAME")
+    # GitHub repo names ignore case, so A/Beta and a/beta are one repo; the first spelling stays.
+    return list({r.lower(): r for r in reversed(repos)}.values())[::-1]
+
+
+def current_repo():
+    """OWNER/NAME of the repo gh reads with no -R, found as gh finds it: GH_REPO, then the remote
+    `gh repo set-default` marked, then the remotes upstream, github and origin, then any other.
+    None when there is none to read."""
+    slug = lambda url: (re.search(r"([^/:]+/[^/]+?)(?:\.git)?/?$", url.strip()) or [None, None])[1]
+    if os.environ.get("GH_REPO"):
+        return slug(os.environ["GH_REPO"])
+    try:
+        r = subprocess.run(["git", "config", "--local", "--get-regexp", r"^remote\..*\.(url|gh-resolved)$"],
+                           capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+    urls, chosen = {}, None
+    for line in r.stdout.splitlines():
+        name, _, value = line.partition(" ")
+        remote, field = name[len("remote."):].rsplit(".", 1)
+        if field == "url":
+            urls[remote] = value
+        else:
+            chosen = (remote, value)
+    if chosen:
+        return slug(urls.get(chosen[0], "")) if chosen[1] == "base" else slug(chosen[1])
+    ranked = [n for n in ("upstream", "github", "origin") if n in urls] + list(urls)
+    return slug(urls[ranked[0]]) if ranked else None
+
+
+def open_issues(repos, ignore, fields="number,title,labels,body"):
+    """Open issues of every repo, read before anything prints, each tagged with its repo and its name
+    in output; issues with an ignored label are left out."""
+    names = [r.split("/")[1].lower() for r in repos]
+    issues = []
+    for index, repo in enumerate(repos or [None]):
+        args = ["issue", "list", "--state", "open", "--limit", "1000", "--json", fields]
+        for issue in gh_json(args + (["-R", repo] if repo else []), repo):
+            if ignore & {l["name"] for l in issue.get("labels", [])}:
+                continue
+            prefix = "" if repo is None else repo if names.count(names[index]) > 1 else names[index]
+            issue.update(_repo=repo and repo.lower(), _index=index, _ref=f"{prefix}#{issue['number']}")
+            issues.append(issue)
+    return issues
+
+
+def key(issue):
+    return issue["_repo"], issue["number"]
+
+
+def after_keys(issue, repos, here):
+    """The (repo, number) of each issue the After field names, when it is a repo this run reads.
+    With no repos listed, `here` is the OWNER/NAME gh reads; when that is unknown too, every
+    reference counts as the current repo's."""
+    keys = []
+    for owner, name, num in REF_RE.findall(field_value(issue.get("body"), "After") or ""):
+        pool = [r.lower() for r in repos or ([here] if here else [])]
+        if not name or not pool:
+            keys.append((issue["_repo"], int(num)))
+            continue
+        ref = f"{owner}/{name}".lower() if owner else name.lower()
+        found = [r for r in pool if r == ref or (not owner and r.split("/")[1] == ref)]
+        if len(found) == 1:
+            keys.append((found[0] if repos else None, int(num)))
+    return keys
 
 
 def board(issues):
-    """(Next, In flight, Backlog) lists of issues, by label, lowest number first."""
+    """(Next, In flight, Backlog) lists of issues, by label, by repo, lowest number first."""
     nxt, flight, backlog = [], [], []
-    for issue in sorted(issues, key=lambda i: i["number"]):
+    for issue in sorted(issues, key=lambda i: (i["_index"], i["number"])):
         labels = {l["name"] for l in issue.get("labels", [])}
         if labels & set(IN_FLIGHT):
             flight.append(issue)
@@ -320,37 +407,45 @@ def order(issue, top=NEXT_MAX):
 
 def next_order(nxt):
     """Next issues in the order to start them: by Order, then issue number; unordered ones last."""
-    # An overfull Next already fails check, so its extra cards may count past NEXT_MAX.
+    # GitHub mode has no cap on Next, so a batch past NEXT_MAX numbers up to its own size.
     top = max(NEXT_MAX, len(nxt))
-    return sorted(nxt, key=lambda i: (order(i, top) is None, order(i, top) or 0, i["number"]))
+    return sorted(nxt, key=lambda i: (order(i, top) is None, order(i, top) or 0, i["_index"], i["number"]))
 
 
-def next_findings(nxt):
+def next_findings(nxt, backlog, repos):
     stale, seen, top = [], {}, max(NEXT_MAX, len(nxt))
     ordered = next_order(nxt)
-    position = {i["number"]: n for n, i in enumerate(ordered)}
+    position = {key(i): n for n, i in enumerate(ordered)}
+    waiting = {key(i): i for i in backlog}
+    here = None if repos else current_repo()
     for issue in ordered:
-        body, num = issue.get("body"), issue["number"]
+        body, num = issue.get("body"), issue["_ref"]
         missing = []
         for f in NEXT_FIELDS:
             alts = f if isinstance(f, tuple) else (f,)
             if not any(field_value(body, a) for a in alts):  # an empty field counts as missing
                 missing.append(" or ".join(repr(a + ":") for a in alts))
         if missing:
-            stale.append(f"#{num}: in Next but body has no {', '.join(missing)}")
+            stale.append(f"{num}: in Next but body has no {', '.join(missing)}")
         conf = field_value(body, "Confidence")
         if conf and not CONFIDENCE_RE.match(conf):
-            stale.append(f"#{num}: Confidence '{conf}' is not High, Medium or Low")
+            stale.append(f"{num}: Confidence '{conf}' is not High, Medium or Low")
         rank = order(issue, top)
         if rank is None and field_value(body, "Order"):
-            stale.append(f"#{num}: Order '{field_value(body, 'Order')}' is not a whole number from 1 to {top}")
+            stale.append(f"{num}: Order '{field_value(body, 'Order')}' is not a whole number from 1 to {top}")
         elif rank in seen:
-            stale.append(f"#{num}: Order {rank} is also #{seen[rank]}'s; give each Next issue its own")
+            stale.append(f"{num}: Order {rank} is also {seen[rank]}'s; give each Next issue its own")
+        elif rank is not None and rank > len(nxt):
+            stale.append(f"{num}: Order {rank} is past the {len(nxt)} issues in Next; number Next from 1")
         elif rank is not None:
             seen[rank] = num
-        for dep in re.findall(r"#(\d+)", field_value(body, "After") or ""):
-            if int(dep) in position and position[int(dep)] > position[num]:
-                stale.append(f"#{num}: After #{dep}, but Next starts #{dep} later; raise its Order")
+        for dep in after_keys(issue, repos, here):
+            if position.get(dep, -1) > position[key(issue)]:
+                ref = ordered[position[dep]]["_ref"]
+                stale.append(f"{num}: After {ref}, but Next starts {ref} later; raise its Order")
+            elif dep in waiting:
+                ref = waiting[dep]["_ref"]
+                stale.append(f"{num}: After {ref}, which waits in Backlog; promote it to Next or move {num} out")
     return stale
 
 
@@ -362,18 +457,16 @@ def github_next(issues):
         if not group:
             print("  none")
         for issue in group:
-            print(f"  #{issue['number']} · {issue['title']}")
+            print(f"  {issue['_ref']} · {issue['title']}")
     return 0
 
 
-def github_check(issues, product):
+def github_check(issues, product, repos):
     nxt, flight, backlog = board(issues)
-    errors, stale = [], []
-    if len(nxt) > NEXT_MAX:
-        errors.append(f"Next holds {len(nxt)} issues labelled 'next'; at most {NEXT_MAX}")
+    stale = []
     for issue in flight:
         if "next" in {l["name"] for l in issue.get("labels", [])}:
-            stale.append(f"#{issue['number']}: in flight but still labelled 'next'; remove the label")
+            stale.append(f"{issue['_ref']}: in flight but still labelled 'next'; remove the label")
     has_product = os.path.exists(product)
     for issue in nxt + backlog:
         # A card that challenges PRODUCT.md is evidence for `bootstrap update`, so it serves no outcome.
@@ -382,13 +475,11 @@ def github_check(issues, product):
         fields = ISSUE_FIELDS + (("Serves",) if has_product and not challenges else ())
         missing = [f for f in fields if not has_field(issue.get("body"), f)]
         if missing:
-            stale.append(f"#{issue['number']}: body has no {', '.join(repr(f + ':') for f in missing)}")
-    stale += next_findings(nxt)
-    for line in errors:
-        print(f"error: {line}")
+            stale.append(f"{issue['_ref']}: body has no {', '.join(repr(f + ':') for f in missing)}")
+    stale += next_findings(nxt, backlog, repos)
     for line in stale:
         print(f"stale: {line}")
-    return 1 if errors else 0
+    return 0
 
 
 def wiki_refs(text):
@@ -401,7 +492,7 @@ def wiki_refs(text):
     return {re.split(r"[?#]", urllib.parse.unquote(r))[0].strip().removeprefix("./") for r in raw}
 
 
-def wiki_scan(path, since):
+def wiki_scan(path, since, repos, ignore):
     path = path or git_config("roadmap.wikiPath")
     if not path:
         return 0
@@ -422,7 +513,7 @@ def wiki_scan(path, since):
     if not pages:
         return 0
     texts = []
-    for issue in open_issues("number,body,comments"):
+    for issue in open_issues(repos, ignore, "number,labels,body,comments"):
         texts += [issue.get("body") or ""] + [c.get("body") or "" for c in issue.get("comments", [])]
     refs = set()
     for text in texts:
@@ -457,15 +548,21 @@ def main(argv=None):
     w = sub.add_parser("wiki")
     w.add_argument("--wiki")
     w.add_argument("--since")
+    for p in (c, nx, w):
+        p.add_argument("--ignore-label", action="append", default=[])
+    for p in (nx, w):
+        p.add_argument("--repo", action="append", default=[])
     args = ap.parse_args(argv)
+    ignore = set(args.ignore_label or git_config_all("roadmap.ignoreLabel"))
 
     if args.cmd == "wiki":
-        return wiki_scan(args.wiki, args.since)
+        return wiki_scan(args.wiki, args.since, repo_list(args.repo), ignore)
     # A FILE named on the command line always means file mode, unless --github overrides it.
     if args.github or (args.file is None and git_config("jflow.mode") == "github"):
+        repos = repo_list(args.repo)  # in GitHub mode --repo names OWNER/NAME, not a local folder
         if args.cmd == "next":
-            return github_next(open_issues())
-        return github_check(open_issues(), args.product or "PRODUCT.md")
+            return github_next(open_issues(repos, ignore))
+        return github_check(open_issues(repos, ignore), args.product or "PRODUCT.md", repos)
 
     args.file = args.file or "ROADMAP.md"
     rm = parse(load(args.file))
