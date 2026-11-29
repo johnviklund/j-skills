@@ -2,6 +2,8 @@
 
 Hub replays the marked comments, in posting order, into a temporary git repo whose history
 mirrors that order on top of the real code trees, so jflow.py's rules run unchanged.
+With JFLOW_GH_LOCAL=1 (jflow_local.py) it reads a snapshot that "stage" saved under
+<git-dir>/jflow/<id>/ and queues its writes there for "sync": the step never runs gh or git push.
 Standard library, Python 3.9+.
 """
 import atexit
@@ -14,6 +16,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+import jflow_local
 
 URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)/?")
 MARK = re.compile(r"<!-- jflow:(spec|accepted|notes|receipt|record) v1((?: [a-z]+=[\w.#-]+)*) -->\n?")
@@ -98,18 +102,23 @@ def confirm_public_writes(a, repo):
     return val in ("1", "true", "yes")
 
 
+COMMENTS_ONLY = ("show", "note", "pr", "stage", "sync")
+
+
 def add_args(sub, rec, summ, val):
-    """GitHub mode's note and show commands and options."""
+    """GitHub mode's note, show, pr, stage and sync commands and options."""
     note = sub.add_parser("note", help="GitHub mode: post a builder note to the pull request")
     show = sub.add_parser("show", help="GitHub mode: print a run's spec, notes, receipts and records, read-only")
+    show.add_argument("--spec", action="store_true", help="only the spec and its Accepted lines")
+    extra = jflow_local.add_args(sub)
     for p in (note, show):
         p.add_argument("slug")
         p.add_argument("--repo", default=".")
     for p in (rec, val, note):
         p.add_argument("--file", help="GitHub mode: the spec, receipt, Accepted lines or note to post")
-    for p in (rec, note):
+    for p in (rec, note, *extra):
         p.add_argument("--confirmed", action="store_true", help="GitHub mode: the human approved a public write")
-    for p in (rec, summ, val, note, show):
+    for p in (rec, summ, val, note, show, *extra):
         p.add_argument("--config")
 
 
@@ -121,10 +130,11 @@ class Hub:
         if not m and not slug.fullmatch(a.slug):
             raise SystemExit(f"bad slug: {a.slug!r}")  # repr: a newline in it stays on one line
         if not m and not github_mode(a, real):
-            if a.cmd in ("note", "show"):
+            if a.cmd in COMMENTS_ONLY:
                 raise SystemExit(f"{a.cmd} works only in issue and pull request mode")
             return None
         try:
+            jflow_local.guard(a, real, m[2] if m and m.re is URL else m[1] if m else a.slug)
             return cls(a, real, m)
         except subprocess.CalledProcessError as error:
             raise SystemExit("git failed: " + ((error.stderr or "").strip().splitlines() or ["?"])[0])
@@ -133,30 +143,45 @@ class Hub:
 
     def __init__(self, a, real, m):
         self.real, self.head = real, git(real, "rev-parse", "HEAD")
-        info = self.api("repos/" + (m[1] if m and m.re is URL else "{owner}/{repo}"))
-        self.nwo, public = info.get("full_name"), info.get("private") is False
+        self.box = jflow_local.Box(real, m[2] if m and m.re is URL else m[1] if m else a.slug)
+        self.trust, self.me = {}, None
+        if self.box.local:
+            snap = self.box.snapshot()
+            self.nwo, self.public, self.default = snap["nwo"], snap["public"], snap.get("default_branch")
+            self.issue, self.pr, raw = snap["issue"], snap["pr"], snap["comments"]
+            raw = raw + self.box.comments(raw)
+            self.pr = self.pr or (jflow_local.PENDING if self.box.pending_pr() else None)
+        else:
+            info = self.api("repos/" + (m[1] if m and m.re is URL else "{owner}/{repo}"))
+            self.nwo, self.public = info.get("full_name"), info.get("private") is False
+            self.default = info.get("default_branch")
+            self.issue = int(m[2] if m.re is URL else m[1]) if m else self.find(a.slug)
+            raw = []
         step = getattr(a, "step", None)
-        if a.cmd in ("record", "note") and public and confirm_public_writes(a, real) and not a.confirmed:
-            raise SystemExit(f"{self.nwo} is public: ask the human before this GitHub write, then pass --confirmed")
-        self.issue = int(m[2] if m.re is URL else m[1]) if m else self.find(a.slug)
+        if a.cmd in ("record", "note", "pr") and not self.box.local:
+            self.confirm(a)
         self.slug = f"#{self.issue}" if m else a.slug
-        if a.cmd == "show" and not (self.issue and self.api(f"repos/{self.nwo}/issues/{self.issue}", missing=True)):
+        if a.cmd == "show" and not (self.issue and (self.box.local or
+                                                    self.api(f"repos/{self.nwo}/issues/{self.issue}", missing=True))):
             raise SystemExit(f"no jflow issue for {self.slug} in {self.nwo}")
-        self.pr = self.issue and self.find_pr()
-        events, self.trust, self.me = [], {}, None
-        for number in filter(None, (self.issue, self.pr)):
-            for c in self.api(f"repos/{self.nwo}/issues/{number}/comments?per_page=100"):
-                body = (c.get("body") or "").replace("\r\n", "\n")
-                mark = MARK.match(body)
-                if mark and self.trusted((c.get("user") or {}).get("login")):
-                    attrs = dict(x.split("=", 1) for x in mark[2].split())
-                    events.append((c["created_at"], c["id"], mark[1], attrs, body[mark.end():], body))
+        if not self.box.local:
+            self.pr = self.issue and self.find_pr()
+            for number in filter(None, (self.issue, self.pr)) if a.cmd not in ("pr", "sync") else ():
+                raw += [c for c in self.api(f"repos/{self.nwo}/issues/{number}/comments?per_page=100")
+                        if MARK.match((c.get("body") or "").replace("\r\n", "\n"))
+                        and self.trusted((c.get("user") or {}).get("login"))]
+        self.raw, events = raw, []
+        for c in raw:
+            body = (c.get("body") or "").replace("\r\n", "\n")
+            mark = MARK.match(body)
+            attrs = dict(x.split("=", 1) for x in mark[2].split())
+            events.append((c["created_at"], c["id"], mark[1], attrs, body[mark.end():], body))
         events.sort(key=lambda e: e[:2])
         nopr = (f"no linked pull request: open a draft PR from branch jflow/{self.issue or '<issue>'}"
-                f" with Closes #{self.issue or '<issue>'} in its body")
-        # show and note need only the comments: no lock, branch or replay, so a merged run whose
-        # commits were pruned still reads, and memory.remember can still post its routing note.
-        if a.cmd in ("show", "note"):
+                f" with Closes #{self.issue or '<issue>'} in its body (jflow.py pr {self.slug} create)")
+        # show, note, pr, stage and sync need only the comments: no lock, branch or replay, so a merged
+        # run whose commits were pruned still reads, and memory.remember can still post its routing note.
+        if a.cmd in COMMENTS_ONLY:
             if a.cmd == "note" and not self.pr:
                 raise SystemExit(nopr)
             self.events, self.repo, self.run = events, None, None
@@ -194,6 +219,23 @@ class Hub:
 
     def api(self, path, body=None, missing=False, method=None):
         return api(path, body, cwd=self.real, missing=missing, method=method)
+
+    def write(self, path, body=None, missing=False, method=None):
+        """A GitHub write: queued in the outbox in local-only mode, sent now otherwise."""
+        if self.box.local:
+            self.box.queue({"op": "api", "path": path, "body": body, "missing": missing, "method": method})
+            return body or {}
+        return self.api(path, body, missing=missing, method=method)
+
+    def confirm(self, a):
+        if self.public and confirm_public_writes(a, self.real) and not a.confirmed:
+            raise SystemExit(f"{self.nwo} is public: ask the human before this GitHub write, then pass --confirmed")
+
+    def dispatch(self, a):
+        """note, show, pr, stage or sync."""
+        if a.cmd in ("pr", "stage", "sync"):
+            return getattr(jflow_local, a.cmd)(self, a)
+        return getattr(self, a.cmd)(a)
 
     def trusted(self, login):
         if login and login not in self.trust:
@@ -291,12 +333,14 @@ class Hub:
 
     def comment(self, number, kind, body, **attrs):
         attrs = "".join(f" {k}={v}" for k, v in dict(attrs, sha=self.head).items())
-        return self.api(f"repos/{self.nwo}/issues/{number}/comments", {"body": f"<!-- jflow:{kind} v1{attrs} -->\n{body}"})
+        return self.write(f"repos/{self.nwo}/issues/{number}/comments", {"body": f"<!-- jflow:{kind} v1{attrs} -->\n{body}"})
 
     def post(self, step, entry):
         """Post the step's spec, receipt or Accepted lines, then its record."""
         entry["sha"] = self.head
         if step == "spec" and not self.issue:
+            if self.box.local:
+                raise SystemExit(f"no issue for {self.slug}: record spec once without JFLOW_GH_LOCAL to open it")
             self.issue = self.api(f"repos/{self.nwo}/issues", {
                 "title": f"jflow: {self.slug}",
                 "body": f"jflow run `{self.slug}`: the spec and its Accepted lines are in the comments."})["number"]
@@ -309,12 +353,12 @@ class Hub:
         self.comment(self.issue if step in ("spec", "accept") else self.pr, "record",
                      "```json\n" + json.dumps(entry) + "\n```")
         if step == "spec":
-            self.api(f"repos/{self.nwo}/issues/{self.issue}/labels", {"labels": ["ready-for-agent"]}, missing=True)
-            self.api(f"repos/{self.nwo}/issues/{self.issue}/labels/next", missing=True, method="DELETE")
+            self.write(f"repos/{self.nwo}/issues/{self.issue}/labels", {"labels": ["ready-for-agent"]}, missing=True)
+            self.write(f"repos/{self.nwo}/issues/{self.issue}/labels/next", missing=True, method="DELETE")
 
     def note(self, a):
         self.comment(self.pr, "notes", Path(a.file).read_text("utf-8"))
-        print(f"posted a jflow note on PR #{self.pr}")
+        print(f"{'queued' if self.box.local else 'posted'} a jflow note for {self.slug}")
 
     def show(self, a):
         """The run's trusted comments as the .jflow/ files they stand for, in posting order."""
@@ -324,6 +368,8 @@ class Hub:
                 receipts[f"receipts/check-{e[3].get('n', '0')}.md"] = e[4]
         accepted = [l for e in ev if e[2] == "accepted" for l in e[4].splitlines() if l.startswith("- ")]
         spec = ([e[4].rstrip("\n") for e in ev if e[2] == "spec"] or ["(no spec comment)"])[-1]
+        if a.spec:  # check reads the answer key before any builder note or receipt
+            return print(spec + "\n\n## Accepted\n" * bool(accepted) + "\n".join(accepted))
         print(f"jflow {self.slug}: issue #{self.issue}, " + (f"PR #{self.pr}" if self.pr else "no pull request"))
         files = {"spec.md": spec + "\n\n## Accepted\n" * bool(accepted) + "\n".join(accepted),
                  "notes.md": "\n".join(e[4].rstrip("\n") for e in ev if e[2] == "notes"), **receipts,
@@ -333,8 +379,9 @@ class Hub:
 
     def tidy(self, n):
         """Point a next decision at comments instead of files."""
+        pr = "the queued pull request" if self.pr == jflow_local.PENDING else f"PR #{self.pr}"
         for k in ("command", "blocker", "why"):
             if n[k]:
-                n[k] = re.sub(r"\.jflow/\S+/receipts/(check-\d+)\.md", rf"the \1 receipt comment on PR #{self.pr}",
-                              n[k]).replace("notes.md", f"the jflow notes on PR #{self.pr}").replace("spec.md", "the spec")
+                n[k] = re.sub(r"\.jflow/\S+/receipts/(check-\d+)\.md", rf"the \1 receipt comment on {pr}",
+                              n[k]).replace("notes.md", f"the jflow notes on {pr}").replace("spec.md", "the spec")
         return n
