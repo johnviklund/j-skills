@@ -21,8 +21,10 @@ def save_exit(out):
 if args[:2] == ["pr", "ready"]:
     next(p for p in s["pulls"] if str(p["number"]) == args[2])["draft"] = False
     save_exit({})
+lose = False  # GitHub saves the comment, and the reply never arrives
 if "--input" in args and args[1].endswith("/comments"):
     s["posts"] = s.get("posts", 0) + 1
+    lose = s["posts"] == s.get("lose_post")
     if s["posts"] == s.get("fail_post"):
         json.dump(s, open(state_path, "w"))
         sys.exit(print("gh: HTTP 502", file=sys.stderr) or 1)
@@ -30,7 +32,7 @@ if re.fullmatch(r"repos/o/r/pulls(/\d+)?", args[1]) and "--input" in args:
     body = json.loads(sys.stdin.read())
     if args[1].endswith("/pulls"):
         pushed = subprocess.run(["git", "--git-dir", os.environ["STUB_REMOTE"], "rev-parse", "-q", "--verify",
-                                 "refs/heads/" + body["head"]], capture_output=True, text=True).stdout.strip()
+                                 "refs/heads/" + body["head"].split(":")[-1]], capture_output=True, text=True).stdout.strip()
         pull = dict(body, number=max([p["number"] for p in s["pulls"]] + [6]) + 1, owner="o", pushed=pushed)
         s["pulls"].append(pull)
         save_exit(pull)
@@ -38,7 +40,8 @@ if re.fullmatch(r"repos/o/r/pulls(/\d+)?", args[1]) and "--input" in args:
     pull.update(body)
     save_exit(pull)
 '''
-STUB = tg.STUB.replace("import json, os, re, sys", "import json, os, re, subprocess, sys").replace(
+STUB = tg.STUB[:tg.STUB.rindex("print(json.dumps(out))")] + "print(json.dumps(out))\nsys.exit(int(lose))\n"
+STUB = STUB.replace("import json, os, re, sys", "import json, os, re, subprocess, sys").replace(
     "args = sys.argv[1:]\n", "args = sys.argv[1:]\n" + PRELUDE, 1)
 
 
@@ -172,8 +175,14 @@ class LocalMode(unittest.TestCase):
         self.ok("sync", "#32")
         self.assertEqual(self.comments(7), ["jflow:notes"])
 
-    # Row 5
+    # Row 5, and check-1 defect 1: a post GitHub saved but whose reply was lost is not sent again.
     def test_sync_retry_finishes_without_duplicates(self):
+        for fault in ("fail_post", "lose_post"):
+            with self.subTest(fault=fault):
+                fault == "lose_post" and self.setUp()  # a fresh repo and stub
+                self.retry_after(fault)
+
+    def retry_after(self, fault):
         self.stage_and_branch()
         self.ok("pr", "#32", "create", "--title", "t", local=True)
         for text in ("first note\n", "second note\n"):
@@ -182,14 +191,22 @@ class LocalMode(unittest.TestCase):
         self.ok("record", "#32", "build", "--model", "m", "--effort", "high", local=True)
         self.dead(False)
         s = self.load()
-        s["posts"], s["fail_post"] = 0, 2
+        s["posts"], s[fault] = 0, 2
         self.save(s)
-        self.assertIn("502", self.fails("sync", "#32"))
+        self.fails("sync", "#32")
         self.ok("sync", "#32")
         s = self.load()
         self.assertEqual([p["number"] for p in s["pulls"]], [7])
         self.assertEqual([c["body"].splitlines()[1] for c in s["comments"]["7"][:2]], ["first note", "second note"])
         self.assertEqual(self.comments(7), ["jflow:notes", "jflow:notes", "jflow:record"])
+
+    # check-1 defect 2: from a fork, the pull request's head names the fork's owner.
+    def test_pr_create_from_fork_qualifies_head(self):
+        self.git(self.repo, "remote", "set-url", "origin", "https://github.com/fork/r.git")
+        self.git(self.repo, "remote", "set-url", "--push", "origin", str(self.remote))
+        self.ok("pr", "#32", "create", "--title", "t")
+        [pull] = self.load()["pulls"]
+        self.assertEqual((pull["head"], pull["pushed"]), ("fork:jflow/32", self.head()))
 
     # Row 6
     def test_sync_scans_with_gitleaks_before_push(self):
