@@ -80,8 +80,9 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact
   check` line with `jflow.py note`, and repeat it in the pull request description.
 - Step 6: delete `drive.py` from `.git/jflow/<issue>/`.
-- Step 8: push the branch. Invoke the `plain` skill, then write the pull request description with
-  these three headings and update it with `gh pr edit <number> --body-file F`:
+- Step 8: push with `jflow.py pr <slug> push`. Invoke the `plain` skill, then write the pull
+  request description with these three headings and update it with
+  `jflow.py pr <slug> edit --body-file F`:
   - **What changed**: two or three sentences.
   - **What was proved**: the proof count, any row accepted unproved, and the `Impact check` line.
   - **What you need to do**: only what a person must judge or decide, such as UI/UX checks,
@@ -89,7 +90,7 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
     there is none. Never ask the human to run shell commands or repo chores: put any post-merge
     action an agent can run on an `After merge, tell an agent:` line.
 
-  End it with `Closes #<issue>`, then run `gh pr ready <number>`. Never merge. If the repo opts
+  End it with `Closes #<issue>`, then run `jflow.py pr <slug> ready`. Never merge. If the repo opts
   into `confirm_public_writes`, ask before public GitHub writes and pass `--confirmed`.
 
 Done when the pull request is ready for review.

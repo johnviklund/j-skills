@@ -113,6 +113,5 @@ WAITING rows left, say the change is clear to pass the gate.
 
 ## Issue and pull request mode
 
-On `jflow/<issue>`, read the spec in the issue's comments and no pull request comment until your
-findings are drafted. `next` refuses a changed spec: skip the
-key check. Keep `drive.py` in `.git/jflow/<issue>/`. Post the receipt: `record <slug> check --file F`.
+On `jflow/<issue>`, read the spec with `jflow.py show <slug> --spec` and no pull request comment
+until your findings are drafted. `next` refuses a changed spec: skip the key check. Keep `drive.py` in `.git/jflow/<issue>/`. Post the receipt: `record <slug> check --file F`.
