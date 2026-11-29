@@ -9,6 +9,7 @@ Standard library, Python 3.9+.
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -82,9 +83,10 @@ class Box:
         with self.outbox.open("a", encoding="utf-8") as f:
             f.write(json.dumps(item) + "\n")
 
-    def drop(self):
-        """Remove the first item once it has reached GitHub, so a retry starts at the next one."""
-        rest = self.items()[1:]
+    def drop(self, first=()):
+        """Remove the first item once it has reached GitHub, so a retry starts at the next one,
+        or with first, replace it."""
+        rest = [*first, *self.items()[1:]]
         tmp = self.outbox.with_suffix(".tmp")
         tmp.write_text("".join(json.dumps(it) + "\n" for it in rest), "utf-8")
         os.replace(tmp, self.outbox)
@@ -142,6 +144,15 @@ def send(hub, item):
             if not hub.pr:
                 raise SystemExit("a queued comment is for a pull request that does not exist yet")
             path = path.replace(PENDING, str(hub.pr))
+        if path.endswith("/comments"):
+            # GitHub may save a comment and the reply still get lost: count the copies before the
+            # first try, so a retry that finds one more knows the comment is already there.
+            text = item["body"]["body"]
+            have = sum((c.get("body") or "").replace("\r\n", "\n") == text
+                       for c in hub.api(path + "?per_page=100"))
+            if "seen" in item and have > item["seen"]:
+                return
+            hub.box.drop([dict(item, seen=item.get("seen", have))])
         return hub.api(path, item["body"], missing=item["missing"], method=item["method"])
     do = item["do"]
     if do in ("push", "create", "ready"):
@@ -149,8 +160,11 @@ def send(hub, item):
     if do == "create":
         if hub.pr and hub.api(f"repos/{hub.nwo}/pulls/{hub.pr}").get("state") == "open":
             return  # a retried sync, or a PR opened by hand: reuse it
+        # From a fork, GitHub needs the head as owner:branch.
+        fork = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", git(hub.real, "remote", "get-url", "origin"))
+        owner = f"{fork[1]}:" if fork and f"{fork[1]}/{fork[2]}".lower() != hub.nwo.lower() else ""
         hub.pr = hub.api(f"repos/{hub.nwo}/pulls", {
-            "title": item["title"], "head": f"jflow/{hub.issue}", "base": hub.default,
+            "title": item["title"], "head": f"{owner}jflow/{hub.issue}", "base": hub.default,
             "body": f"Closes #{hub.issue}", "draft": True})["number"]
     elif do == "edit":
         hub.api(f"repos/{hub.nwo}/pulls/{hub.pr}", {"body": item["body"]}, method="PATCH")
