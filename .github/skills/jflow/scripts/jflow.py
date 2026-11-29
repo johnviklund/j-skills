@@ -464,8 +464,8 @@ def main(argv=None):
         return jflow_checklist.run(repo, a.base)
     hub = jflow_gh.Hub.of(a, repo, SLUG)
     repo, run = (hub.repo, hub.run) if hub else (repo, repo / ".jflow" / a.slug)
-    if a.cmd in ("note", "show"):
-        return getattr(hub, a.cmd)(a) or 0
+    if a.cmd in jflow_gh.COMMENTS_ONLY:
+        return hub.dispatch(a) or 0
     if a.cmd == "checklist":
         if not (run / "spec.md").is_file():
             raise SystemExit(f"no {run / 'spec.md'}")

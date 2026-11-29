@@ -56,9 +56,12 @@ command and its output and leave the code as it is. Record the step as `fix`, co
 ## Issue and pull request mode
 
 Nothing goes in `.jflow/`. First create branch `jflow/<issue>` from `Base` with an empty commit,
-push it, and open a draft pull request with `Closes #<issue>` in its body (`gh pr create --draft`).
+then run `jflow.py pr <slug> create --title T`: it pushes the branch and opens a draft pull request
+with `Closes #<issue>` in its body.
 Write each note, `## Approach`, `Yes:`, `Checks allowed:` or `Live done:` line to a temporary file
 outside the repo and post it with `jflow.py note <slug> --file F`. Accepted lines go through
-`record <slug> accept --file F`; other records post themselves. Receipts are on the pull request
-(`gh pr view <number> --comments`). Later pushes wait for done. If the repo opts into
+`record <slug> accept --file F`; other records post themselves. `jflow.py show <slug>` prints the
+receipts. Later pushes wait for done. If the repo opts into
 `confirm_public_writes`, ask the human before each public GitHub write and pass `--confirmed`.
+Never run `gh` or `git push` yourself: under `JFLOW_GH_LOCAL=1` these commands queue, and
+[github.md](github.md) says how.

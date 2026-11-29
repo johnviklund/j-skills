@@ -55,16 +55,17 @@ to Ready. For a plain slug, `record spec` opens the issue first. Set `Base:` to 
 
 ## Build
 
-Create branch `jflow/<issue>` from `Base`. Make an empty first commit, push it, and open a draft
-pull request with `Closes #<issue>` in its body (`gh pr create --draft`). Do this before anything else,
+Create branch `jflow/<issue>` from `Base` and make an empty first commit. Then run
+`jflow.py pr <slug> create --title T`: it pushes the branch and opens a draft pull request with
+`Closes #<issue>` in its body. Do this before anything else,
 because notes, including an `## Approach` for **Ask first**, go on that pull request. Later pushes
 wait for done, as in `.jflow/` mode.
 
 ## Check
 
-Work on branch `jflow/<issue>`. Read the spec and its Accepted lines in the issue's comments
-(`gh issue view <issue> --comments`). The builder's notes are on the pull request: read no pull
-request comment until your findings are drafted. The key check is done for you: `validate` and
+Work on branch `jflow/<issue>`. Read the spec and its Accepted lines with `jflow.py show <slug> --spec`:
+it prints nothing from the pull request. The builder's notes are on the pull request: read no pull
+request comment, and no full `jflow.py show <slug>`, until your findings are drafted. The key check is done for you: `validate` and
 `next` refuse a spec comment that was edited, or added without `record spec`. Keep `drive.py` at
 the path in the table: later checks in the same clone reuse it, and git never tracks it. Post the
 receipt with `record check --file`.
@@ -75,10 +76,10 @@ Follow [done.md](done.md) and its last section. `next` sends a run to done witho
 `[edge]`-only defects, Human checks, Maybes or proposed edits: the pull request is the review gate.
 Doc and `TODO.md` edits go straight into the pull request diff, and unfixed `[edge]` defects become
 caveats. Leave the spec comment as it is: `record done` marks the run done. Delete `drive.py` from
-`.git/jflow/<issue>/`. Push the branch and write the pull request description with the `plain`
+`.git/jflow/<issue>/`. Push with `jflow.py pr <slug> push` and write the pull request description with the `plain`
 skill under **What changed**, **What was proved** and **What you need to do**. The last one says
-`Nothing for you to test.` when no step needs a person. End it with `Closes #<issue>`, then run
-`gh pr ready <number>`. Never merge it: the repo's own review does that. The step ends when the
+`Nothing for you to test.` when no step needs a person. Update it with `jflow.py pr <slug> edit --body-file F`, ending it with
+`Closes #<issue>`, then run `jflow.py pr <slug> ready`. Never merge it: the repo's own review does that. The step ends when the
 pull request is ready for review.
 
 ## Public repos
@@ -88,6 +89,29 @@ extra confirmation prompt (merging the PR remains the human review gate). An ins
 wants per-write confirmation on public repos can opt in with `"confirm_public_writes": true` in its
 config or `git config jflow.confirmPublicWrites true`; when enabled, ask the human before each
 GitHub write and pass `--confirmed`.
+
+## Under an outer host
+
+A host such as `conductor` runs each step in a sandbox that holds no GitHub login. The step then
+reads and writes only `<git-dir>/jflow/<id>/`, where `<id>` is the issue number, or the slug for a
+plain slug. The handshake has three parts:
+
+1. Before the step, the host runs `jflow.py stage <slug>` with live access. It saves the repo
+   facts, the issue and pull request numbers and the trusted jflow comments to `snapshot.json`.
+2. The step runs with `JFLOW_GH_LOCAL=1`. `show`, `next`, `validate`, `summary`, `checklist`,
+   `note`, `record` and `pr` read the snapshot plus the queued writes, append new writes to
+   `outbox.jsonl`, and never run `gh` or `git push`. A `pr create` counts as the linked pull
+   request until GitHub numbers it. Without a snapshot they stop and name `stage`.
+3. After the step, the host runs `jflow.py sync <slug>` with live access. It sends the queued
+   writes in order and drops each one once GitHub has it, so a retry after a failure sends only
+   the rest. It pushes `HEAD` to `jflow/<issue>` before it opens or readies the pull request and
+   for each `pr push`. With no executable `pre-push` hook, `gitleaks` scans the unpushed commits
+   first; a finding or a missing `gitleaks` stops the push. `sync` asks for `--confirmed` when the
+   repo opts into `confirm_public_writes`. It then deletes the snapshot, so the next step stages again.
+
+`stage` and `sync` refuse to run under `JFLOW_GH_LOCAL=1`. Without it, `next` and `stage` refuse
+while the outbox holds writes, and tell you to run `sync` first. `record spec` for a plain slug
+with no issue yet needs live access, because it opens the issue.
 
 ## When gh fails
 
