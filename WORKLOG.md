@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-11-29 · #32 github-mode-outer-host-sync · jflow GitHub mode runs a step with no GitHub login: stage, JFLOW_GH_LOCAL=1, sync · claude-opus-5-5
+- New `jflow.py stage` saves a run's issue, PR and trusted comments under `.git/jflow/<id>/`. With `JFLOW_GH_LOCAL=1`, jflow's read and write commands use that copy and queue writes in an outbox instead of running `gh` or `git push`. `jflow.py sync` then sends the queue in order: it pushes first, scans with gitleaks when there is no pre-push hook, and on a retry skips writes GitHub already has. `show --spec` and `pr create|edit|ready|push` replace raw `gh` calls in the step references. Conductor can now keep the GitHub login out of sandboxed steps (wiring it is conductor#16). The code is in `scripts/jflow_local.py`.
+- Commits: efd4f10 5d1ab22 and this done commit
+- jflow: 4 sessions · 1 fix rounds · 9 rows · 0 accepted · check 2 defects · net code +237 · tests +228 · docs +27
+
 ## 2026-11-28 · #27 retro-shared-lessons · retro sends approved cross-repo lessons to the hq instance through hq learn · claude-opus-5-5
 - `retro/SKILL.md` adds a Shared lessons section. When `hq` is on `PATH` and `hq instance` succeeds, retro labels each kept lesson repo-specific or cross-repo. It searches for the lesson with `hq --root <root> learn search`, confirms a true repeat with `learn confirm`, and otherwise runs `learn new`, so shared lessons stop landing only in the current repo's `memory/`. A suggested duplicate is confirmed only when its cause and fix match. The `hq-brain` files stay uncommitted, and the receipt lists both destinations or the error.
 - Commits: 26f1521 38f61a4 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - What other skills still needed moved out: the gitleaks pre-push hook to `jflow/scripts/hooks.py`, which upgrades old stubs; `SKILL-IMPACT.md` to checkup; seat and run readers to `jflow.py seat` and `.jflow/`. The README leads with jflow. Row 1's 91 history lines in SKILL-IMPACT are accepted.
 - Commits: 4f5cf0f 8610b41 9e9120b
 - jflow: 5 sessions · 2 fix rounds · 7 rows · 1 accepted · check 3 defects · net code -1632 · tests -1839 · docs -2485
-
-## 2026-11-24 · headless-done-wait-point · jflow next types its wait points and stops at an `edits` point for an unattended done · claude-opus-5-5
-- `next --json` adds `wait_point` (`approach`, `gate`, `done`, `edits`) only at a wait point, so conductor can stop reading blocker text. An unattended `done` writes `## Proposed edits` to `notes.md` and stops until `Yes: edits`; GitHub mode posts it as a note. Three re-spec edge cases are accepted and listed in `TODO.md`.
-- Commits: f0b82e2 489ea32 cfafa0a 6cb8938 d62ff93
-- jflow: 6 sessions · 3 fix rounds · 6 rows · 3 accepted · check 9 defects · net code +5 · tests +86 · docs +9
