@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-11-30 · #29 github-mode-todos-as-issues · in GitHub mode, follow-ups go to `todo`-labelled Backlog issues instead of TODO.md · claude-opus-5-5
+- In a repo with `jflow.mode github`, jflow done, bootstrap, memory.remember, verify maintain, understand, retro and roadmap now route undecided ideas and follow-ups to open Backlog issues labelled `todo`. GitHub-mode done proposes them under `After merge, tell an agent:`. `roadmap.py check --github` stops flagging missing item fields on a `todo` Backlog issue until it gains `next`. The goal is one queue on the board instead of a `TODO.md` the board never shows. File mode keeps `TODO.md`.
+- Commits: 006ef72 84436b8 and this done commit
+- jflow: 3 sessions · 0 fix rounds · 9 rows · 0 accepted · check clean · net code +3 · tests +8 · docs +28
+
 ## 2026-11-29 · #32 github-mode-outer-host-sync · jflow GitHub mode runs a step with no GitHub login: stage, JFLOW_GH_LOCAL=1, sync · claude-opus-5-5
 - New `jflow.py stage` saves a run's issue, PR and trusted comments under `.git/jflow/<id>/`. With `JFLOW_GH_LOCAL=1`, jflow's read and write commands use that copy and queue writes in an outbox instead of running `gh` or `git push`. `jflow.py sync` then sends the queue in order: it pushes first, scans with gitleaks when there is no pre-push hook, and on a retry skips writes GitHub already has. `show --spec` and `pr create|edit|ready|push` replace raw `gh` calls in the step references. Conductor can now keep the GitHub login out of sandboxed steps (wiring it is conductor#16). The code is in `scripts/jflow_local.py`.
 - Commits: efd4f10 5d1ab22 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `jflow.py escaped <slug> "<one line>" [--ref R]` appends a `"step": "escaped"` line to `.jflow/<slug>/run.jsonl`, `summary --json` counts non-zero escaped bugs without changing session or fix counts, and accepted defects stay in `## Accepted`. One check-5 `[edge]` URL qualifier defect is accepted and logged in `TODO.md`.
 - Commits: 5d516ca 1fd7a03 edcc27d 99423d8 cb5e063
 - jflow: 8 sessions · 4 fix rounds · 6 rows · 2 accepted · check 12 defects · net code +122 · tests +172 · docs -6
-
-## 2026-11-25 · delete-workflow · the workflow skill is deleted; jflow is the one dev loop · claude-opus-5-5
-- What other skills still needed moved out: the gitleaks pre-push hook to `jflow/scripts/hooks.py`, which upgrades old stubs; `SKILL-IMPACT.md` to checkup; seat and run readers to `jflow.py seat` and `.jflow/`. The README leads with jflow. Row 1's 91 history lines in SKILL-IMPACT are accepted.
-- Commits: 4f5cf0f 8610b41 9e9120b
-- jflow: 5 sessions · 2 fix rounds · 7 rows · 1 accepted · check 3 defects · net code -1632 · tests -1839 · docs -2485

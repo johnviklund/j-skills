@@ -23,6 +23,10 @@ has one home, because when the same sentence sits in two docs, one of them is wr
 | `ROADMAP.md` | The order of the steps toward the desired state, in the `roadmap` skill's format; every item `Serves` an outcome in `PRODUCT.md` | Open items only |
 | `TODO.md` | Ideas not yet decided, one short line each | Small; never a roadmap |
 
+**GitHub mode.** In a repo with `git config jflow.mode github`, undecided ideas live on GitHub as
+open Backlog issues labelled `todo`, one short idea each, so the board shows them. Do not create
+`TODO.md` there, and use the GitHub-mode pointer block below. Every other repo keeps `TODO.md`.
+
 `PRODUCT.md` describes where the repo is going, in words a person reads in five minutes. **It
 keeps what, and drops how.** Everything about the users stays: who they are, what they do today,
 what they need, and what each outcome lets them do, with the examples and requirements in their
@@ -52,7 +56,7 @@ message. A question carries one decision, lettered options and a ➡️ recommen
 2. **Ask about identity, in one round.** Ask only what the source leaves open about the desired
    state: who it is for, which outcomes matter, what is the first implementation rather than the
    goal, the non-goals, and whether there is a UI. Order and sizing of work can wait.
-3. **Draft** the four docs from the templates below, in the working tree, uncommitted. Every claim
+3. **Draft** the four docs, three in GitHub mode, from the templates below, in the working tree, uncommitted. Every claim
    traces to the source or to a human answer; a claim with no source becomes a question, never a
    line. A roadmap conversion follows the `roadmap` skill's `tidy` reference, and each item gets
    `Serves`. Keep existing docs' content by moving it, never by rewriting what it says or
@@ -71,7 +75,7 @@ message. A question carries one decision, lettered options and a ➡️ recommen
    one-paragraph pointer, or is deleted when the human says so. Commit in one commit, or open a PR
    when the repo's `main` takes changes only through PRs.
 
-Done when the four docs are committed, `check` passes, and every part of the source has a home or
+Done when the four docs (three in GitHub mode) are committed, `check` passes, and every part of the source has a home or
 was dropped with the human's yes. On a repo whose steering docs already exist and keep to their
 sizes, say so and offer `bootstrap update` or `roadmap tidy` instead.
 
@@ -148,4 +152,15 @@ The `AGENTS.md` pointer block is **exact**:
 `PRODUCT.md` is the north star, `DESIGN.md` says how it is built, `ROADMAP.md` orders the next steps
 and `TODO.md` holds undecided ideas. Specs and roadmap items stay inside them; a change to
 `PRODUCT.md` or `DESIGN.md` waits for the human's yes.
+```
+
+In GitHub mode the block is, also exactly:
+
+```markdown
+## Steering docs
+
+`PRODUCT.md` is the north star, `DESIGN.md` says how it is built and the roadmap orders the next
+steps. Undecided ideas go to GitHub as open Backlog issues labelled `todo`, never to a `TODO.md`.
+Specs and roadmap items stay inside them; a change to `PRODUCT.md` or `DESIGN.md` waits for the
+human's yes.
 ```

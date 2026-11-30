@@ -107,7 +107,7 @@ video question in advance. `<skill>` below is this skill's folder.
      then a table of Proof row → verdict → commit cite.
    - **Decisions** — from the spec, `notes.md`, check receipts and PR discussion: the choice, why,
      the rejected alternative.
-   - **Open questions & risks** — `## Accepted` lines, Maybes, related `TODO.md` lines, out-of-scope items,
+   - **Open questions & risks** — `## Accepted` lines, Maybes, related `TODO.md` lines (in GitHub mode, related open Backlog issues, `todo` ones included), out-of-scope items,
      known fragility, any claim you could not verify, and any doc statement the code contradicts.
    - **Glossary** — every repo term the page uses, `PRODUCT.md` vocabulary first.
    - **Sources** — every artifact and doc read.
@@ -165,9 +165,10 @@ Keep the template's palette, type and spacing; add no CSS beyond small layout tw
 
 ## Boundaries
 
-- Writes only its output folder. Run artifacts, the run's `screens/`, product docs, `memory/` and
-  `TODO.md` stay untouched: a contradiction goes to Open questions and the receipt, and the human
-  decides who fixes it (`memory.remember`, a `TODO.md` line, a doc edit).
+- Writes only its output folder. Run artifacts, the run's `screens/`, product docs, `memory/`,
+  `TODO.md` and GitHub issues stay untouched: a contradiction goes to Open questions and the
+  receipt, and the human decides who fixes it (`memory.remember`, a `TODO.md` line or, in GitHub
+  mode, a Backlog issue labelled `todo`, a doc edit).
 - Budget: page ~150 KB, each screenshot ≤ ~400 KB, a video ≤ ~25 MB; one explainer per run or
   topic.
 - Narration text leaves the machine only for ElevenLabs, and only after the human chose a voiced

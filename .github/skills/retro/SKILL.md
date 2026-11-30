@@ -115,7 +115,8 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
   that review or the human later cut, a helper with one caller, a wrapper that adds nothing,
   tests far over the ticket's Budget, a design the human had to ask to simplify. The fix is the
   rule or check that would have stopped it at spec or build; overbuild still in the code is a
-  `TODO.md` line `Simplify:` naming what to delete.
+  `Simplify:` follow-up naming what to delete: a `TODO.md` line, or a `todo` Backlog issue in GitHub
+  mode (*Destinations*).
 - **Navigation** — finding the right file took several searches, or a hidden dependency between
   files surprised the agent. Fix: a **navigation pointer** where the agent was when it needed it.
 - **Guardrails** — the agent made a mistake a deterministic check would catch (lint, types, tests,
@@ -149,8 +150,8 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
 | Lesson, judgement-call review rule, memory-page pointer | `memory.remember` | Hand it the approved items. A repeat bumps the page's occurrences. |
 | Cross-repo lesson in a repo connected to an `hq` instance | `hq learn` | *Shared lessons* below. |
 | Line added, moved or removed in repo `AGENTS.md` / `README.md` | `memory.remember` | Same routing; it owns canonical-doc edits. |
-| Guardrail (new or rewired check) | `jflow` | If the target repo uses GitHub mode (or has `.github/workflows/board.yml`), file an open GitHub issue (Backlog) with the rung, check, and `<sha>` it must fail on; otherwise add a `TODO.md` line `Guardrail: <rung> — <the check> · must fail on <sha>`. A matching memory page gets `Enforced by: pending — <issue URL or line>` via `memory.remember`. |
-| Overbuild still in the code | `jflow` | Same rule: file a GitHub issue (Backlog) on GitHub-mode/board repos, or a `TODO.md` line `Simplify: <what to delete or inline> · <evidence>` in file mode — behaviour unchanged, tests unchanged. |
+| Guardrail (new or rewired check) | `jflow` | If the target repo uses GitHub mode (or has `.github/workflows/board.yml`), file an open GitHub issue (Backlog) labelled `todo` with the rung, check, and `<sha>` it must fail on; otherwise add a `TODO.md` line `Guardrail: <rung> — <the check> · must fail on <sha>`. A matching memory page gets `Enforced by: pending — <issue URL or line>` via `memory.remember`. |
+| Overbuild still in the code | `jflow` | Same rule: file a GitHub issue (Backlog) labelled `todo` on GitHub-mode/board repos, or a `TODO.md` line `Simplify: <what to delete or inline> · <evidence>` in file mode — behaviour unchanged, tests unchanged. |
 | Checker missed a P0/P1 | `evals` | Show the human the miss and its sha; with their yes, add it to the exam set as a `missed` case. |
 | Skill change | `memory.remember` | Applied in its own commit, logged in `SKILL-IMPACT.md`, trialed. On a machine with no push-able `j-skills` clone it comes back as a skill-edit prompt for the human (`memory.remember` *Scope*); the receipt carries the prompt. |
 | Trial evidence | `memory.remember` | Append the run and its for/against line to the trialing `SKILL-IMPACT.md` row. |
