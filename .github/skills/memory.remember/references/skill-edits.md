@@ -10,7 +10,7 @@ are snapshots and do not count. With no clone, hand each approved skill edit to 
 **skill-edit prompt**, pasted into a session on the skills server, and leave `j-skills` itself
 alone: no clone into `/tmp`, no borrowed token, no push, no edit to the installed copy. A work
 machine's git identity cannot push to `j-skills`, and a borrowed token publishes under the wrong
-author. Repo-local fixes (`TODO.md`, `memory/` pages, the repo's own skills) still land in this
+author. Repo-local fixes (`TODO.md`, or a `todo`-labelled Backlog issue in GitHub mode, `memory/` pages, the repo's own skills) still land in this
 repo. The prompt (default shape) goes in your report:
 
 ```text
