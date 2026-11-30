@@ -80,12 +80,11 @@ label that marks an issue as not a roadmap item. `SKILL.md`, *GitHub mode*, has 
    wiki folder is set. Read each listed page against `PRODUCT.md` and the open issues, and keep only
    what bears on an outcome. Keep the wiki path out of every committed file, because it is private
    to this machine.
-4. **TODO.md intake.** Read the `TODO.md` of the current repo, and of each listed repo whose clone
-   sits beside it; name any clone you cannot find as unread. For each line, find the open issue
-   that covers the same problem. When one does, propose a scope note on that issue and removing the
-   line. When none does and the line is roadmap-sized, propose a new Backlog issue, written as
-   `roadmap item` would, and removing the line. Leave a line that is a small fix or not roadmap work
-   where it is.
+4. **`todo` triage.** Read the open Backlog issues labelled `todo` in every listed repo, through
+   `gh`; no clone needs to be on disk. For each, find the other open issue that covers the same
+   problem. When one does, propose a scope note on that issue and closing the `todo` one. When none
+   does and the idea is roadmap-sized, propose rewriting its body as `roadmap item` would and
+   removing the `todo` label. Leave an idea that is a small fix or not roadmap work as it is.
 5. **Pick a theme and a batch.** Ask the human for the theme of the next batch, or propose one from
    the review with its evidence. Then propose the issues to add to Next for that theme, from every
    listed repo. The batch has no fixed size: it holds as many issues as the theme needs and the team
@@ -100,18 +99,18 @@ label that marks an issue as not a roadmap item. `SKILL.md`, *GitHub mode*, has 
    batch says what to do and why now. It never says how to build an issue: that belongs to
    `jflow spec`.
 6. **Propose at most three updates from the wiki**, the ones with the strongest evidence, besides
-   the review's findings, the TODO.md intake and the batch. Prefer a scope note on an existing issue,
+   the review's findings, the `todo` triage and the batch. Prefer a scope note on an existing issue,
    a comment that says what the page changes about it, over a new Backlog issue. Propose a new issue
    only when no open issue covers the problem, and write it as `roadmap item` would.
    Ask as *3. Propose* says: facts as one question, then one question per scope note, new issue,
-   TODO.md line, added `next` label or removed `next` label. The batch may go as one question when
+   `todo` issue, added `next` label or removed `next` label. The batch may go as one question when
    it changes no issue already in Next.
 7. **Apply** only what the human said yes to, in each repo it concerns: `gh issue comment N -R
    OWNER/NAME --body-file F` for a scope note, `gh issue create -R OWNER/NAME` for a new issue,
    `gh issue edit N -R OWNER/NAME --add-label next` or `--remove-label next` for Next, and the
    `Order:` line in each Next body. Leave out `-R` when no repos are listed. Each is a public write,
-   so none runs before that yes. Remove the agreed `TODO.md` lines and commit each repo's `TODO.md`
-   alone. Once the human has answered, whatever they chose, record the scan with
+   so none runs before that yes. Close or relabel each agreed `todo` issue with `gh issue close` or
+   `gh issue edit --remove-label todo`. Once the human has answered, whatever they chose, record the scan with
    `git config roadmap.wikiLastScan <today as YYYY-MM-DD>`. That setting lives in `.git/config`, so
    nothing tracked changes. The final message lists what changed, what the human declined and what
    is still open, then `next --github`. Done when every yes is applied and `check --github` prints

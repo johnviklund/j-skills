@@ -47,11 +47,14 @@ issue is an item, and its labels place it:
 | In flight | `ready-for-agent`, `in-progress` or `needs-human` | Issues jflow has picked up |
 | Backlog | any other | Every other open issue |
 
+A Backlog issue labelled `todo` is an undecided idea, a short line or two: GitHub mode's `TODO.md`,
+which it replaces there. Skills that would add a `TODO.md` line open one of these instead.
+
 The repo's `.github/workflows/board.yml` moves each card to its Kanban column from these labels, so
 the skill changes labels and never touches the project board. An issue body holds the item's
 fields as in *The file*, without `Status`: the issue's state and labels are its status. `check`
 reports a body without `Problem:` or `Solved when:`, and without `Serves:` when a `PRODUCT.md`
-exists. It also reports a `next` label left on an in-flight issue. Bare `roadmap` shows Next and
+exists, except on a `todo` Backlog issue; one that gains `next` needs every field. It also reports a `next` label left on an in-flight issue. Bare `roadmap` shows Next and
 Backlog and those findings.
 
 **Several repos, one board.** When one board spans several repos, list them as `OWNER/NAME`: pass
@@ -103,8 +106,8 @@ In GitHub mode `roadmap tidy` can also scan a wiki folder, set by the repo-local
 `git config roadmap.wikiPath`, for pages changed since `git config roadmap.wikiLastScan`. It
 reads them against `PRODUCT.md` and the open issues and proposes at most three updates, preferring a
 scope note on an existing issue over a new Backlog issue. It moves `wikiLastScan` only after the
-human has answered. One tidy pass also reads each listed repo's `TODO.md` and merges its lines
-into existing or new Backlog issues. It then proposes one conflict-free Next batch for a theme the
+human has answered. One tidy pass also triages each listed repo's `todo` Backlog issues: it
+merges each into an existing issue, writes it up as a full item, or leaves it. It then proposes one conflict-free Next batch for a theme the
 human picks, and leaves the issues already in Next alone unless they are stale or conflict with it.
 [references/tidy.md](references/tidy.md) has the steps.
 

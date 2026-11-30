@@ -74,9 +74,11 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
 
 - Step 1: unfixed `[edge]` defects may stay open. Each one becomes a caveat in the pull request
   description; it needs no `## Accepted` line.
-- Step 2: ask nothing and wait for no one. Make each `PRODUCT.md`, `DESIGN.md` or `TODO.md` edit
-  directly in the pull request diff and commit it, so the reviewer sees it there. Human checks and
-  Maybes go under **What you need to do**.
+- Step 2: ask nothing and wait for no one. Make each `PRODUCT.md` or `DESIGN.md` edit directly in
+  the pull request diff and commit it, so the reviewer sees it there. Human checks and Maybes go
+  under **What you need to do**.
+- Steps 5 and 6: never edit `TODO.md`. Each kept open item or reusable `drive.py` verb becomes a
+  proposed Backlog issue labelled `todo`, one line each under `After merge, tell an agent:`.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact
   check` line with `jflow.py note`, and repeat it in the pull request description.
 - Step 6: delete `drive.py` from `.git/jflow/<issue>/`.

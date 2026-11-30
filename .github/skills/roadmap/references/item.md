@@ -56,7 +56,9 @@ that it waits. Wait for an explicit yes. Then write it, and finish as `SKILL.md`
 says under *Changing the file*. Done when the item is committed and `check` prints no `error:` line.
 
 **In GitHub mode** the item becomes an issue. Ground on `next --github` and `check --github`, the
-open issues and the closed issues' titles instead of the roadmap and its archive. Play back the
+open issues, `todo` Backlog issues included, and the closed issues' titles instead of the roadmap,
+its archive and `TODO.md`, which a GitHub-mode repo does not keep. An idea that comes from a `todo`
+issue becomes that issue: rewrite its body and drop the `todo` label rather than open a second one. Play back the
 title, which is the slug and the outcome as in an item heading, and the body, which holds the
 fields without `Status`. Propose whether the issue goes into Next with the `next` label: Next holds
 at most five issues. A Next card also holds the confidence fields from `SKILL.md`, with an `Order`

@@ -49,7 +49,8 @@ before it ships. Tear down after the last drive.
 - **Harness gap:** the app works but the CLI cannot drive it. Fix `scripts/control`, and show
   the new command in `SKILL.md`.
 - **Product gap:** the app is actually broken. Keep it out of this commit; report it to the
-  human as a lettered decision with ➡️ "add a line to `TODO.md`".
+  human as a lettered decision with ➡️ "add a line to `TODO.md`", or in GitHub mode
+  (`git config jflow.mode github`) ➡️ "open a Backlog issue labelled `todo`".
 
 **6. Ship or stop.** Re-read every changed file, update the stamp to
 `Last maintained: TODAY @ HEAD-SHA`, and commit as `verify.maintain: <what changed>`. A clean pass

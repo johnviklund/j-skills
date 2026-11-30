@@ -65,7 +65,7 @@ Root cause: <why it happens — one or two lines>
 Fix: <what to do — concrete, with paths or commands where they exist>
 Evidence: <run slug or sha> · <run slug or sha>          ← one entry per occurrence
 Occurrences: N · Last confirmed: YYYY-MM-DD · Status: active | superseded by <slug> | retired
-Enforced by: judgement | pending — <TODO line> | <the check, type or structure, and its command>
+Enforced by: judgement | pending — <TODO line or issue URL> | <the check, type or structure, and its command>
 Promoted to: <skill name>                                 ← only once promoted
 ```
 
@@ -117,7 +117,10 @@ prose.
   4. **A test** of the behaviour — one that would fail if the code returned nothing.
 
   Add a `TODO.md` line `Guardrail: <rung> — <the check> · must fail on <Evidence sha> · memory/<slug>.md`
-  and set `Enforced by: pending — <that TODO line>`. The jflow run that builds it proves the check goes red on the
+  and set `Enforced by: pending — <that TODO line>`. In GitHub mode (`git config jflow.mode github`)
+  open a Backlog issue labelled `todo` with that line as its body instead, creating the `todo`
+  label first if the repo lacks it; ask first only when the repo enables `confirm_public_writes`.
+  Then set `Enforced by: pending — <issue URL>`. The jflow run that builds it proves the check goes red on the
   real past mistake and green on HEAD; a check never seen failing proves nothing. When that run
   routes its learnings, set `Enforced by:` to the check and `Status: retired`.
 - **Judgement** — no tool can decide it (cross-file consistency, naming fit, product tone). Set
