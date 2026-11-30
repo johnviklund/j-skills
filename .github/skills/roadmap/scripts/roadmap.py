@@ -19,7 +19,8 @@ every item's `Serves:` must name one of its headings, and each `###` outcome und
 GitHub mode, on `--github`, or on `git config jflow.mode github` when no FILE is named, reads the
 open issues of the current repo through `gh` instead of a file. An issue labelled `next` is in Next, one labelled
 ready-for-agent, in-progress or needs-human is in flight, every other open issue is in Backlog.
-`next` lists Next in `Order:` order, then Backlog; `check` reports loose issue bodies, a Next issue
+`next` lists Next in `Order:` order, then Backlog; `check` reports loose issue bodies, except on a
+Backlog issue labelled `todo`, a Next issue
 without its confidence fields or a valid, unique `Order:`, an `After:` issue that Next starts later
 or that waits in Backlog, and a `next` label on an in-flight issue as `stale:`. It never writes.
 In GitHub mode `--repo OWNER/NAME`, repeated, or else `git config --local --get-all roadmap.repo`,
@@ -468,7 +469,9 @@ def github_check(issues, product, repos):
         if "next" in {l["name"] for l in issue.get("labels", [])}:
             stale.append(f"{issue['_ref']}: in flight but still labelled 'next'; remove the label")
     has_product = os.path.exists(product)
-    for issue in nxt + backlog:
+    # A `todo` Backlog issue is a one-line scratchpad idea, so it needs no item fields until it joins Next.
+    rough = [i for i in backlog if "todo" not in {l["name"] for l in i.get("labels", [])}]
+    for issue in nxt + rough:
         # A card that challenges PRODUCT.md is evidence for `bootstrap update`, so it serves no outcome.
         challenges = ("challenges" in {l["name"] for l in issue.get("labels", [])}
                       and has_field(issue.get("body"), "Challenges"))

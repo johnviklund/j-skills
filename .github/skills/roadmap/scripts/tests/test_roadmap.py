@@ -348,6 +348,12 @@ class GitHubTest(FakeGh):
                   "stale: #10: After #20, but Next starts #20 later; raise its Order",
                   "stale: #20: Order 1 is also #10's; give each Next issue its own"])),
             ("Backlog may stay rough", [issue(1, body=bare)], False, (0, [])),
+            ("a todo Backlog issue needs no item fields", [issue(8, ["todo"], body="Fix flaky retry.")], True, (0, [])),
+            ("a todo issue in Next needs every field",
+             [issue(9, ["next", "todo"], body="Rough idea.")], True,
+             (0, ["stale: #9: body has no 'Problem:', 'Solved when:', 'Serves:'",
+                  "stale: #9: in Next but body has no 'Helps:', 'Moves:' or 'Challenges:', "
+                  "'Grounded in:', 'Confidence:', 'Order:'"])),
             ("empty fields count as missing",
              [issue(1, ["next"], body=bare + "- **Helps:**\n- **Moves:** \n- **Grounded in:**\n"
                     "- **Confidence:**\n- **Order:** 1\n")], False,
@@ -364,6 +370,8 @@ class GitHubTest(FakeGh):
                      issue(5, ["next"], body=card("?")), issue(30, body=bare)])
         self.assertEqual(self.run_cmd("next", "--github")[1],
                          ["Next:", "  #20 · issue 20", "  #10 · issue 10", "  #5 · issue 5", "Backlog:", "  #30 · issue 30"])
+        self.issues([dict(issue(8, ["todo"], body="Fix flaky retry."), title="Fix retry")])
+        self.assertEqual(self.run_cmd("next", "--github"), (0, ["Next:", "  none", "Backlog:", "  #8 · Fix retry"]))
 
     def test_gh_missing_or_unauthenticated_fails_in_one_line(self):
         empty = os.path.join(self.dir, "empty")
