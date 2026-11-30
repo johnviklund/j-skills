@@ -352,6 +352,8 @@ def next_step(repo, run, a, pr=0):
             options = [("Accept", add),
                        ("Override and fix", "I fix them" + " and raise the check limit" * (counted >= allowed) + ".")]
             why = f"{name} has defects carried unchanged across two checks"
+        elif stuck and yes(f"supply {name}"):
+            step, n, why = "check", next_n, f"{name} missing input supplied; rerun BLOCKED rows"
         elif stuck:
             blocker, details = f"{name} could not prove {len(stuck)} row{'s' * (len(stuck) > 1)}, and no fix can", stuck
             options = [("Supply what is missing", "give me what the rows above lack" + (

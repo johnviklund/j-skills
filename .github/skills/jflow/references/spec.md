@@ -59,8 +59,7 @@ fresh run contradicted its claim.
 **Live steps.** When the change writes to real data or spends real money, find the **gate**: the
 first live step that cannot be undone, or that removes a row's starting state. Name it under
 Constraints. Everything before the gate gets checked first, because after it a bug has no way
-back. A row that only a step from the gate on can satisfy gets
-Kind `live`; every other row must be provable before the gate. Measured 2026-11-06: a check run
+back. Any row whose Check sends a paid call, triggers the gate, or depends on gated output (including UI flows hitting a gated endpoint) gets Kind `live` unless checked against a local stub; every other row must be provable before the gate. Measured 2026-11-06: a check run
 after the live steps could not prove a guard, because the gap it refuses no longer existed.
 
 When a row needs a surface the agent cannot drive, say what is missing. A repo with a user surface

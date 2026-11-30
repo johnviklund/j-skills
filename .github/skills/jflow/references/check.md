@@ -28,7 +28,7 @@ against its pass signal:
   repair. Its evidence names only what is missing. Writing a driver is your job, so an unwritten
   driver is never BLOCKED.
 - **UNREACHABLE**: the row's starting state is one the app never creates, so the code never runs.
-- **WAITING**: Kind `live`, and the gate is not passed yet.
+- **WAITING**: Kind `live` or stopped only by an unopened `Gate:`, before `Live done:`.
 - **ACCEPTED**: listed under `## Accepted`, and you saw the miss that line describes. A row listed
   there that now passes is PROVED, and any other result is BROKEN.
 

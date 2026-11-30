@@ -604,5 +604,39 @@ class RunRecord(unittest.TestCase):
         self.commit("accept row 2")
         self.assertEqual(self.next()["step"], "done")
 
+    def test_next_routes_blocked_check_to_rerun_only_with_matching_yes_supply(self):
+        notes = self.run_dir / "notes.md"
+        (self.repo / "app.py").write_text("a = 2\n")
+        self.commit("code 1")
+        sha1 = self.git("rev-parse", "HEAD")
+        self.receipt(1, "BLOCKED", "- none", sha1)
+        self.commit("check-1")
+        self.assertEqual(self.next()["step"], "human")
+        # An unrelated notes.md commit stays stopped on the BLOCKED question.
+        notes.write_text("Checks allowed: 1\nStarted local service.\n")
+        self.commit("unrelated note")
+        n = self.next()
+        self.assertEqual(n["step"], "human")
+        self.assertIn("could not prove", n["blocker"])
+        # Supplying Yes: supply check-1 routes to check-2 with no code change and without tripping the check cap.
+        with notes.open("a") as f:
+            f.write('Yes: supply check-1 · "token set" · 2026-11-30\n')
+        self.commit("supply check-1")
+        n = self.next()
+        self.assertEqual((n["step"], n["n"], n["blocker"]), ("check", 2, None))
+        # A subsequent BLOCKED check-2 does not match Yes: supply check-1.
+        self.receipt(2, "BLOCKED", "- none", sha1)
+        self.commit("check-2")
+        self.assertEqual(self.next()["step"], "human")
+        # Word boundary: Yes: supply check-10 does not match check-1, and check-1 does not match check-10.
+        self.receipt(10, "BLOCKED", "- none", sha1)
+        self.commit("check-10")
+        self.assertEqual(self.next()["step"], "human")
+        with notes.open("a") as f:
+            f.write('Yes: supply check-10 · "env fixed" · 2026-11-30\n')
+        self.commit("supply check-10")
+        n = self.next()
+        self.assertEqual((n["step"], n["n"], n["blocker"]), ("check", 4, None))
+
 if __name__ == "__main__":
     unittest.main()
