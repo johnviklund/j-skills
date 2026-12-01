@@ -24,7 +24,7 @@ ls -d evals/strict-reviewer 2>/dev/null                                # old per
 - **Pending skill proposals.** `find . ~/.agents -name 'SKILL.md.proposed' 2>/dev/null` and any
   `SKILL-IMPACT.md` row with outcome `proposed`: ⚠️ "awaiting your accept/reject — `mv` to accept,
   delete and mark `rejected` to decline". Never accept or reject on the human's behalf.
-- **Skill trials.** Run `python3 <checkup skill folder>/scripts/skill-trials.py [REPO ...]`.
+- **Skill trials.** Run `python3 <checkup skill folder>/scripts/skill-trials.py [--github] [REPO ...]`.
   Pass every repo whose worklog and `.jflow/*/notes.md` save tags supply trial evidence; no
   arguments means this repo. Python 3 is the only dependency; the impact table defaults to this
   skill's own `SKILL-IMPACT.md`.
@@ -32,7 +32,10 @@ ls -d evals/strict-reviewer 2>/dev/null                                # old per
   The script compares the first N later runs against the last N earlier runs for the row's skills.
   Dates define the window, so same-day changes share numbers; the comparison does not attribute gains to one rule.
   Other trial units require a manual count. A removal candidate becomes a `TODO.md` line naming
-  the rule; confirm with the human before removing a rule. A From note `insurance: <incident>`
+  the rule in file mode, or an open Backlog issue labelled `todo` in GitHub mode (`git config
+  jflow.mode github`). The script reads `jflow.mode` of the first repo argument; pass `--github`
+  when this checkup runs in GitHub mode but the first evidence repo is in file mode. Confirm with
+  the human before removing a rule. A From note `insurance: <incident>`
   protects it.
 - **Corrections.** Run `python3 <checkup skill folder>/scripts/corrections.py` from the repo, using Python 3 and git.
   Report the first 5 lines under `repeats:` or say there are none; copy no redirect line into a file, because transcripts are private.
@@ -47,7 +50,8 @@ ls -d evals/strict-reviewer 2>/dev/null                                # old per
   the directory that grew most (`git diff --dirstat=lines <oldest run's Base> HEAD -- .
   ':(exclude).jflow'`). When none of those runs shrank the code: ⚠️ ten runs with no pay-down,
   recommend a `TODO.md` line "simplify <that directory>, same behaviour". When net tests exceed
-  net code: ⚠️ recommend a `TODO.md` line "fewer tests, same coverage".
+  net code: ⚠️ recommend a `TODO.md` line "fewer tests, same coverage". In GitHub mode, both
+  recommendations are open Backlog issues labelled `todo` with the same titles, not `TODO.md` lines.
 - **Missing evidence.** A run with `Status: done` in `spec.md` but no `jflow:` line: ⚠️ the done
   step is being skipped -- nothing can be judged until it isn't.
 - **Reviewer exam set.** It lives in the private `j-skills-evals` repo, cloned at `~/.agents/j-skills-evals`;

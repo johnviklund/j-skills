@@ -1,4 +1,5 @@
 """Trial reports through the CLI, with isolated fixture repositories."""
+import os
 import pathlib
 import subprocess
 import sys
@@ -211,6 +212,30 @@ class SkillTrialsTests(unittest.TestCase):
         self.rows(self.row(skill="design (new) · jflow"))
         self.worklog()
         self.assertTrue(self.scan()[0].endswith("removal candidate → TODO.md: remove from design"))
+
+    def test_removal_candidate_routing_by_mode(self):
+        gh, plain = "removal candidate → todo Backlog issue: remove from jflow", "removal candidate → TODO.md: remove from jflow"
+        self.rows(self.row())
+        self.worklog()
+        self.worklog(repo=self.b)
+        subprocess.run(["git", "init", "-q", str(self.a)], check=True)
+        subprocess.run(["git", "-C", str(self.a), "config", "--local", "jflow.mode", "github"], check=True)
+        neutral, no_path = self.root / "neutral", {**os.environ, "PATH": ""}
+        neutral.mkdir()
+        for name, cwd, args, env, expected in [
+            ("cwd is github repo", self.a, [], None, gh),
+            ("first repo github, second file mode", neutral, [self.a, self.b], None, gh),
+            ("file-mode first repo from github cwd", self.a, [self.b], None, plain),
+            ("--github overrides file-mode first repo", self.a, ["--github", self.b], None, gh),
+            ("no git on PATH", self.a, [self.b], no_path, plain),
+            ("sweep unchanged", self.a, ["--sweep", self.b], None,
+             "candidate · 2026-11-01 · jflow · 0 saves · push guard · numbers not better (before 4.0 → after 4.0)")]:
+            with self.subTest(name):
+                result = subprocess.run([sys.executable, str(SCRIPT), "--impact", str(self.impact), *map(str, args)],
+                                        cwd=cwd, env=env, capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                self.assertEqual(result.stdout.splitlines()[0].split(" · ")[-1] if "sweep" not in name
+                                 else result.stdout.splitlines()[0], expected)
 
     def test_change_at_six_word_boundary(self):
         self.rows(self.row("one two three four five six"))
