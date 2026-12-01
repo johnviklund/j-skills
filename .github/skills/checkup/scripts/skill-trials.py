@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import re
+import subprocess
 
 
 def rows(path, trialing=True):
@@ -60,7 +61,7 @@ def worklogs(repos):
     return sorted(entries, key=lambda entry: entry[0])
 
 
-def report(row, sweep, entries):
+def report(row, sweep, entries, todo):
     count, unit = row["trial"].split(" · ")[0].split(maxsplit=1)
     runs = [e for e in entries if set(row["names"]).intersection(e[1])]
     before = [e[2] for e in runs if e[0] < row["date"]][-int(count):]
@@ -83,9 +84,19 @@ def report(row, sweep, entries):
         reason = row["source"] if insurance else saves if row["saves"] else numbers
         verdict = f"kept · {reason}" + (f" · {numbers}" if insurance or row["saves"] else "")
         if label == "candidate":
-            verdict = f"0 saves · {numbers} · removal candidate → TODO.md: remove from {row['names'][0]}"
+            verdict = f"0 saves · {numbers} · removal candidate → {todo}: remove from {row['names'][0]}"
         print(f'{"⚠️" if label == "candidate" else "✅"} {row["date"]} {row["skill"]} · {change} · trial complete · {verdict}')
 
+
+
+def github_mode(repo):
+    """True when the repo's local git config sets jflow.mode to github."""
+    try:
+        result = subprocess.run(["git", "-C", str(repo), "config", "--local", "--get", "jflow.mode"],
+                                capture_output=True, text=True)
+    except OSError:
+        return False
+    return result.stdout.strip() == "github"
 
 
 def main():
@@ -93,6 +104,8 @@ def main():
     parser.add_argument("--sweep", action="store_true", help="label every trialing row")
     parser.add_argument("--impact", type=Path,
                         default=Path(__file__).resolve().parents[1] / "SKILL-IMPACT.md")
+    parser.add_argument("--github", action="store_true",
+                        help="route removal candidates to todo Backlog issues; default: jflow.mode of the first repo")
     parser.add_argument("repos", nargs="*", type=Path, help="evidence repos, default: current directory")
     args = parser.parse_args()
     repos = list(dict.fromkeys(p.resolve() for p in (args.repos or [Path(".")])))
@@ -107,8 +120,9 @@ def main():
             all_rows += rows(archive, trialing=False)
         count_saves(trials, repos, all_rows)
         entries = worklogs(repos)
+        todo = "todo Backlog issue" if args.github or github_mode(repos[0]) else "TODO.md"
         for row in trials:
-            report(row, args.sweep, entries)
+            report(row, args.sweep, entries, todo)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
