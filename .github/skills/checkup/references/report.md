@@ -39,7 +39,7 @@ action.
 
 A finding with a stated cost earns a card even when its fix needs a human call.
 Its prompt tells the agent to propose the change and wait for approval.
-For example, `TODO.md` over ~15 KB gets a card that proposes what to move to `TODO_ARCHIVE.md`.
+For example, in file mode, `TODO.md` over ~15 KB gets a card that proposes what to move to `TODO_ARCHIVE.md`.
 Say "No action earns a card" only when no ⚠️/🔴 finding names a cost.
 
 Group warnings that share one fix into one card and one prompt. For example, leftover
@@ -73,7 +73,7 @@ resolved. This table selects the step:
 
 | Skill or command | Step |
 |---|---|
-| `memory.*`, `roadmap`, `bootstrap`, a `TODO.md` edit | `spec` |
+| `memory.*`, `roadmap`, `bootstrap`, a `TODO.md` edit, a `todo` Backlog issue | `spec` |
 | `evals.run reviewer` | `check` |
 | `verify.maintain`, `verify.create`, any code change | `build` |
 | A jflow run | Its next step: `jflow.py next <slug> --json` gives the model and any `blocker` |

@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-01 · #35 checkup-github-mode-todos · checkup routes follow-ups to `todo` Backlog issues in GitHub mode · claude-opus-5-5
+- `skill-trials.py` gains `--github` and reads `jflow.mode` of the first evidence repo, printing `removal candidate → todo Backlog issue` in GitHub mode. The memory, seats, workspace and report references split file mode from GitHub mode: pending tickets are checked with read-only `gh issue view`, pay-down items become `todo` issues, and `TODO.md` checks are skipped. This finishes the one-queue move #29 started. File mode keeps `TODO.md`.
+- Commits: 610c291 and this done commit
+- jflow: 3 sessions · 0 fix rounds · 8 rows · 0 accepted · check clean · net code +14 · tests +25 · docs +10
+
 ## 2026-11-30 · #29 github-mode-todos-as-issues · in GitHub mode, follow-ups go to `todo`-labelled Backlog issues instead of TODO.md · claude-opus-5-5
 - In a repo with `jflow.mode github`, jflow done, bootstrap, memory.remember, verify maintain, understand, retro and roadmap now route undecided ideas and follow-ups to open Backlog issues labelled `todo`. GitHub-mode done proposes them under `After merge, tell an agent:`. `roadmap.py check --github` stops flagging missing item fields on a `todo` Backlog issue until it gains `next`. The goal is one queue on the board instead of a `TODO.md` the board never shows. File mode keeps `TODO.md`.
 - Commits: 006ef72 84436b8 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - The new read-only `jflow.py show <#N|issue URL|slug>` prints a GitHub-mode run's trusted comments under the `.jflow/` file names. It also works on a merged run whose commits were pruned, and on a run with a spec and no PR. `retro #N` reads a run through it. `memory.remember` uses `#N` as Evidence and posts its routing summary with `jflow.py note`, which also no longer needs old commits.
 - Commits: 6f5998b 34d32d6 64d9e8d
 - jflow: 4 sessions · 1 fix rounds · 6 rows · 0 accepted · check 2 defects · net code +27 · tests +59 · docs +13
-
-## 2026-11-25 · escaped-defects · `jflow.py escaped` records post-done bugs in `run.jsonl` · claude-opus-5-5 / gemini-4-neon
-- `jflow.py escaped <slug> "<one line>" [--ref R]` appends a `"step": "escaped"` line to `.jflow/<slug>/run.jsonl`, `summary --json` counts non-zero escaped bugs without changing session or fix counts, and accepted defects stay in `## Accepted`. One check-5 `[edge]` URL qualifier defect is accepted and logged in `TODO.md`.
-- Commits: 5d516ca 1fd7a03 edcc27d 99423d8 cb5e063
-- jflow: 8 sessions · 4 fix rounds · 6 rows · 2 accepted · check 12 defects · net code +122 · tests +172 · docs -6
