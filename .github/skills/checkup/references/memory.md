@@ -14,8 +14,12 @@ ls -d MEMORY.proposed.md memory.proposed MEMORY_ARCHIVE.proposed.md skill-promot
 - **Page shape.** A page missing `Applies when` / `Root cause` / `Fix` / `Occurrences` is ⚠️ --
   it can't be matched on repeat.
 - **Unenforced repeat.** A page with `Occurrences: 2` or more and no `Enforced by:` line is ⚠️ --
-  classify it (`memory.remember`, *Repeats escalate to enforcement*). `Enforced by: pending` whose
-  TODO line is gone from `TODO.md` and `TODO_ARCHIVE.md` is ⚠️ -- the ticket was dropped.
+  classify it (`memory.remember`, *Repeats escalate to enforcement*). In file mode, `Enforced by:
+  pending` whose TODO line is gone from `TODO.md` and `TODO_ARCHIVE.md` is ⚠️ -- the ticket was
+  dropped. In GitHub mode (`git config jflow.mode github`), `Enforced by: pending — <issue URL>`
+  does not expect `TODO.md`: read the issue with `gh issue view <issue URL> --json state`, read-only.
+  A closed or missing issue while the page is still `Status: active` is ⚠️ -- the ticket was
+  dropped or closed without enforcement. Without a working, logged-in `gh`, mark the check `n/a`.
 - **Enforced but still active.** `Enforced by: <check>` with `Status: active` is ⚠️ -- retire it.
   Confirm the named check still exists (grep its config or command); a missing one is 🔴, since
   the page claims a protection the repo lost.

@@ -17,11 +17,13 @@ git ls-files | grep -Ei '(^|/)\.DS_Store$|(^|/)\.env$|/node_modules/|/\.venv|\.p
   `done` runs are ✅, counted not listed. A `done` run still holding `drive.py` is ⚠️ (done
   did not clean up). A run folder missing `spec.md` is ⚠️. A gitignored `.jflow/` is 🔴 -- runs
   are the repo's history.
-- **One home per idea.** A `TODO.md` item naming the same thing as an open run is ⚠️ -- archive
-  the TODO line with a pointer to the run.
-- **Context weight.** `TODO.md` over ~15 KB or `ROADMAP.md` over ~12 KB, a run's `notes.md` over
-  ~150 lines, or `SKILL.md` over ~10 KB (`wc -c`) is ⚠️ -- grounding cost repeats every step;
-  propose what to archive or move, never delete.
+- **One home per idea.** In file mode, a `TODO.md` item naming the same thing as an open run is
+  ⚠️ -- archive the TODO line with a pointer to the run. In GitHub mode (`git config jflow.mode
+  github`), skip `TODO.md` and do not warn on a leftover one; `roadmap tidy` triages `todo` issues.
+- **Context weight.** `TODO.md` over ~15 KB in file mode, `ROADMAP.md` over ~12 KB, a run's
+  `notes.md` over ~150 lines, or `SKILL.md` over ~10 KB (`wc -c`) is ⚠️ -- grounding cost repeats
+  every step; propose what to archive or move, never delete. In GitHub mode, skip `TODO.md` size;
+  `roadmap tidy` owns `todo` issue triage.
 - **Tracked junk / secrets.** A committed `.DS_Store`, `.env`, virtualenv, build output, or `.pyc`
   is 🔴 (secrets) or ⚠️ (junk). A tracked `.env` is always 🔴 -- flag loudly.
 - **Uncommitted or unpushed work.** If the repo treats push as its archive/safety net, unpushed
