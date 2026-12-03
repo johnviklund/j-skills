@@ -32,7 +32,7 @@ def stamp():
     return s["clock"], "2026-01-01T%02d:%02d:00Z" % divmod(s["clock"], 60)
 out = None
 if not m[2]:
-    out = {"full_name": s["nwo"], "private": s["private"]}
+    out = {"full_name": s["nwo"], "private": s["private"], "default_branch": s.get("default_branch", "main")}
 elif m[2] == "/collaborators":
     out = {"permission": s.get("perms", {}).get(m[3], "read")}
 elif m[2] == "/pulls" and m[3]:
@@ -614,6 +614,65 @@ class GitHubMode(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("--confirmed", out.stderr)
         self.record("spec", "--file", spec_file, "--confirmed")
+
+    def add_origin_default(self, branch="main"):
+        remote = self.tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        self.git(self.repo, "remote", "add", "origin", str(remote))
+        self.git(self.repo, "checkout", "-qB", branch)
+        self.git(self.repo, "push", "-q", "origin", branch)
+        return remote
+
+    def test_respec_forward_onto_pulled_default_branch_skips_coded_guard(self):
+        self.add_origin_default()
+        old_base = self.head()
+        self.record("spec", "--file", self.file("spec1.md", SPEC.format(base=old_base, ask="none", gate="none", human="- none")))
+        # Pulling origin/main moves local main past the old spec's Base:.
+        self.code(text="x = 1\n")
+        new_base = self.code(text="x = 2\n")
+        self.git(self.repo, "push", "-q", "origin", "main")
+        # next still enforces the wrong-branch guard until the spec moves forward.
+        out = self.run_jflow("next", "#42")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("commits past Base", out.stderr)
+        spec2 = self.file("spec2.md", SPEC.format(base=new_base, ask="none", gate="none", human="- none"))
+        self.ok("validate", "#42", "spec", "--file", spec2)
+        self.record("spec", "--file", spec2)
+        self.assertEqual(self.next()["step"], "build")
+
+    def test_record_spec_stops_when_origin_default_is_ahead_of_base(self):
+        self.add_origin_default()
+        old_base = self.head()
+        self.code(text="x = 1\n")
+        new_base = self.code(text="x = 2\n")
+        self.git(self.repo, "push", "-q", "origin", "main")
+        self.git(self.repo, "reset", "--hard", "-q", old_base)
+        stale = self.file("stale.md", SPEC.format(base=old_base, ask="none", gate="none", human="- none"))
+        out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", stale)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("origin/main is 2 commits ahead of Base:", out.stderr)
+        self.assertEqual(len(out.stderr.strip().splitlines()), 1, out.stderr)
+        self.assertEqual(self.load()["comments"].get("42", []), [])
+        self.assertEqual(self.load().get("labels", {}), {})
+        # Pulling main and updating Base: lets record spec succeed.
+        self.git(self.repo, "merge", "--ff-only", "-q", "origin/main")
+        # Even on pulled HEAD, a spec file still naming the old Base: is refused.
+        out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", stale)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("origin/main is 2 commits ahead of Base:", out.stderr)
+        fresh = self.file("fresh.md", SPEC.format(base=new_base, ask="none", gate="none", human="- none"))
+        self.record("spec", "--file", fresh)
+        # Mid-run re-spec on an open PR keeping the PR's Base: still works after origin/main moves ahead.
+        self.open_pr()
+        self.git(self.repo, "checkout", "-q", "main")
+        self.code(text="x = 3\n")
+        self.git(self.repo, "push", "-q", "origin", "main")
+        self.git(self.repo, "checkout", "-q", "jflow/42")
+        self.record("spec", "--file", self.file("fresh2.md", SPEC.format(base=new_base, ask="none", gate="none", human="- none").replace("| 1 | a |", "| 1 | harder |")))
+        # Changing Base: to a different stale commit on an open PR is still refused.
+        out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", stale)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("origin/main is 3 commits ahead of Base:", out.stderr)
 
 
 if __name__ == "__main__":

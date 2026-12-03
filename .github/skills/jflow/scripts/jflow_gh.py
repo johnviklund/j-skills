@@ -197,7 +197,8 @@ class Hub:
                  + "\n" + (git(real, "diff", "--name-only", f"{base}..HEAD", "--", ".jflow") if base else "")).split()
         if stray:
             raise SystemExit(f"issue and pull request mode keeps no .jflow/ files on the branch: remove {stray[0]}")
-        coded = base and git(real, "diff", "--name-only", f"{base}..HEAD", "--", ".", ":(exclude).jflow")
+        respec = a.cmd in ("validate", "record") and step == "spec"
+        coded = base and not respec and git(real, "diff", "--name-only", f"{base}..HEAD", "--", ".", ":(exclude).jflow")
         if not self.pr and (coded or a.cmd == "record" and step not in ("spec", "accept")):
             # Code past Base on another branch is a wrong checkout, not a missing pull request.
             want = f"jflow/{self.issue or '<issue>'}"
@@ -215,6 +216,19 @@ class Hub:
             events.append(("9", 0, POSTS[step], {"sha": self.head, "n": n[1] if n else "0"}, self.text, self.text))
         elif a.cmd == "record" and step in POSTS:
             raise SystemExit(f"record {step} in issue and pull request mode needs --file")
+        if a.cmd == "record" and step == "spec" and self.default:
+            spec_base = re.search(r"^Base:\s*(\S+)", self.text, re.M)
+            spec_base = spec_base[1] if spec_base and SHA.fullmatch(spec_base[1]) else None
+            if spec_base and not (self.pr and spec_base == base):
+                behind = subprocess.run(
+                    ["git", "-C", str(real), "rev-list", "--count",
+                     f"{spec_base}..refs/remotes/origin/{self.default}"],
+                    capture_output=True, text=True)
+                if behind.returncode == 0 and int(behind.stdout.strip() or 0) > 0:
+                    ahead = int(behind.stdout.strip())
+                    raise SystemExit(
+                        f"origin/{self.default} is {ahead} commit{'' if ahead == 1 else 's'} ahead of Base: "
+                        f"{spec_base}: pull {self.default}, update Base: to HEAD, and rerun record spec")
         self.repo, self.run = self.replay(events)
 
     def api(self, path, body=None, missing=False, method=None):

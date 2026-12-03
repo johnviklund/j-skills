@@ -51,7 +51,8 @@ check, so every row runs again.
 Never edit the issue body. On an existing issue, post the spec as a comment with `record spec`; it
 also adds the `ready-for-agent` label (and removes `next` if present) so the board moves the issue
 to Ready. For a plain slug, `record spec` opens the issue first. Set `Base:` to the default branch's
-`HEAD`.
+`HEAD`. `record spec` stops when local `HEAD` is behind `origin`'s default branch and allows
+re-speccing forward onto a pulled default branch.
 
 ## Build
 
