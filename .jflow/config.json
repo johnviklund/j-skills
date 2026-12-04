@@ -5,7 +5,12 @@
       "model": "gemini-4-neon",
       "vendor": "google",
       "effort": "high",
-      "fallback": null
+      "fallback": {
+        "model": "claude-opus-5-5",
+        "vendor": "anthropic",
+        "effort": "high",
+        "fallback": null
+      }
     },
     "build": {
       "model": "claude-opus-5-5",
@@ -29,5 +34,12 @@
         "fallback": null
       }
     }
+  },
+  "knowledge": {
+    "command": [
+      "hq",
+      "brain",
+      "recall"
+    ]
   }
 }
