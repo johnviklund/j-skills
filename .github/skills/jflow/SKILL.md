@@ -27,8 +27,9 @@ copy its assignment into each card.
 Use only named fallbacks; null means stop.
 
 **Config.** Merge defaults, `.jflow/config.json`, then `--config FILE` or `$JFLOW_CONFIG`,
-seat by seat. The flag replaces the env file. Files have `"schema_version": 1` and `"seats"`
-keyed by step. Overrides supply `model`, `vendor`, `effort` and `fallback`, null or a complete
+seat by seat. The flag replaces the env file. Files have `"schema_version": 1`, `"seats"`
+keyed by step, and optionally `knowledge`: a lookup spec, build, check and fix run first through
+`jflow.py recall`. Overrides supply `model`, `vendor`, `effort` and `fallback`, null or a complete
 seat. Fix, live and accept inherit build.
 
 **Independence.** Top-level `different_vendors` defaults true; matching build/check vendors
@@ -40,14 +41,6 @@ Its check card uses `--builder-vendor V`.
 `public_paid_needs_human` gates public/paid actions on the human; `checker_read_only`
 forbids product edits by checkers; `no_secrets` rejects key-like
 config and arguments without echoing them.
-
-**Knowledge.** An optional top-level `knowledge` names a provider of stored lessons, memory pages,
-preferences and research: `{"command": [...], "person": P, "budgets": {"spec": N}}`; null turns
-it off. Spec, build, check and fix each start with
-`jflow.py recall <slug> --step <step> --query "<the change in a few words>"` and read what it
-prints. Code sets the scope: spec gets preferences first, then lessons, memory and research, in
-4,000 tokens; build, check and fix get only lessons and memory, in 1,500. Each lookup logs a
-`retrieval` record to `run.jsonl`. Without `knowledge`, recall prints nothing and writes nothing.
 
 A receipt's own commit moves `HEAD`, so "changed" always means code: `.jflow/` files do not count.
 
@@ -75,9 +68,8 @@ every row then runs again.
 **Accepted.** When the human accepts a missed bar, unproved row or defect explicitly,
 the builder adds a line under `## Accepted` at the end of `spec.md` in its own
 commit `jflow accept <slug>`; no row reruns and the bar stays as written. Accepted defects stay
-there. `jflow.py escaped <slug> "<line>"` logs a post-done bug to `run.jsonl`,
-`jflow.py learn <slug> --event fix|accepted|correction|inline` a lesson as it happens, none on a
-clean run. Commit them.
+there. `jflow.py escaped <slug> "<line>"` logs a post-done bug to `run.jsonl`, and the builder's
+`jflow.py learn` a lesson as it happens; commit them.
 
 ```markdown
 ## Accepted
@@ -92,8 +84,7 @@ the human.
 ## The next step
 
 `python3 <skill>/scripts/jflow.py next <slug>` reads the run folder and git and prints the closing
-card (or bare `jflow <slug>`). `--json` prints `step`, `n`, `role`, `model`, `command`, `session`,
-`blocker` and `why`. A human stop has `role: "human"` and a `blocker`. Pass `--builder-vendor V` as for `seat`.
+card (or bare `jflow <slug>`); `--json` prints its fields. A human stop has `role: "human"` and a `blocker`. Pass `--builder-vendor V` as for `seat`.
 
 **Check cap.** A loop that has not converged needs a person, so a change gets three checks; one
 that only reruns BLOCKED or WAITING rows does not count. At the cap, stop and give the
@@ -108,8 +99,8 @@ omit. PR mode keeps only the first two. The session the human answered commits
 only that point. A mid-run `jflow spec` resets the check cap and voids earlier `## Proposed edits` and `Yes:` lines.
 
 **Decisions happen in the builder session.** Another session's card for a stop
-sends the human there with `jflow <slug>`. The builder session prints `next <slug> --ask`: the
-question, ending "Reply A or B." or "Reply A, B or C." On the reply it writes the line the option stands for (a `Yes:`
+sends the human there with `jflow <slug>`. The builder session prints `next <slug> --ask`, the
+question. On the reply it writes the line the option stands for (a `Yes:`
 line, `Yes: supply check-N` for a `BLOCKED` rerun, `Checks allowed: <used + 1>` or `## Accepted` lines), commits, does what the option says,
 then prints the next card. `Step back` at the check cap writes no line: stop fixing and agree a
 new plan with the human, or run `jflow spec` again. The human never edits run files.
@@ -122,8 +113,7 @@ add no options, questions or prompts of your own. A question asked mid-step ends
 instead. A step ends at its card: never run the step it names, `done` included. Text to paste sits
 alone in its own code block.
 
-In Codex, run check with `-c sandbox_workspace_write.network_access=true`; Codex 0.166's default sandbox
-hangs local test clients.
+In Codex, run check with `-c sandbox_workspace_write.network_access=true`, or local test clients hang.
 
 `record` validates spec, check and accept steps; fix problems first.
 Before the commit, record the step from `flow.json`:
