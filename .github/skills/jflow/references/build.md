@@ -5,7 +5,9 @@ behind the code, so fixes stay with you.
 
 ## Build
 
-Read `spec.md` and `AGENTS.md`, then the code. Plan in your head, not in a file. Go straight to the
+Read `spec.md` and `AGENTS.md`, then the code. When the config has `knowledge` (`command`,
+optional `person` and `budgets`), run `jflow.py recall <slug> --step build --query "<what the change
+touches>"`: up to 1,500 tokens of lessons and memory pages, never research. Plan in your head, not in a file. Go straight to the
 work, except for an **Ask first** item: write your approach in about ten lines under `## Approach`
 in `notes.md`, commit only that, and stop. `next` waits for a `Yes: approach` line, then sends
 `build` back to this session.
@@ -48,7 +50,8 @@ Run `jflow.py next <slug> --ask` and print its output.
 
 ## Fix
 
-A receipt comes back with BROKEN rows or defects. Fix the cause, in one design when several
+A receipt comes back with BROKEN rows or defects. With `knowledge` configured, first run
+`jflow.py recall <slug> --step fix --query "<the defect in a few words>"`, same scope as build. Fix the cause, in one design when several
 items share it. Then rerun the row or the failing input, and run the fast static checks as in
 Build. Reporting a wrong finding is part of the job: when the input does not fail, answer with the
 command and its output and leave the code as it is. For each defect you resolved, save its lesson
