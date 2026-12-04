@@ -479,6 +479,16 @@ class GitHubMode(unittest.TestCase):
                     self.assertIn(".jflow/", out.stderr)
             self.git(self.repo, "commit", "-qm", "run files") if state == "staged" else None
 
+    def test_jflow_config_json_on_the_branch_is_allowed(self):
+        self.post(42, "spec", self.spec())
+        self.open_pr()
+        (self.repo / ".jflow").mkdir(parents=True, exist_ok=True)
+        (self.repo / ".jflow/config.json").write_text('{"schema_version": 1}\n')
+        self.git(self.repo, "add", ".jflow/config.json")
+        self.assertEqual(self.next("#42")["step"], "build")
+        self.git(self.repo, "commit", "-qm", "sync jflow config")
+        self.assertEqual(self.next("#42")["step"], "check")
+
     # Row 5
     def test_spec_comment_edited_after_record_spec_is_refused(self):
         self.record("spec", "--file", self.file("spec.md", self.spec()))
