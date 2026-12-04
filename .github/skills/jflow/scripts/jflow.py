@@ -43,7 +43,8 @@ def section(text, heading):
 
 def changed(repo, a, b):
     try:
-        return bool(git(repo, "diff", "--name-only", f"{a}..{b}", "--", ".", ":(exclude).jflow"))
+        return any(f and (not f.startswith(".jflow/") or f == ".jflow/config.json")
+                   for f in git(repo, "diff", "--name-only", f"{a}..{b}").splitlines())
     except subprocess.CalledProcessError:
         return None
 
@@ -164,7 +165,7 @@ def validate(repo, run, step):
                 need(False, 1, f"cannot read {rs[-2].stem}")
             except subprocess.CalledProcessError:
                 pass
-            need(any(f and (not f.startswith(b".jflow/") or f in (rel + b"/notes.md", rel + b"/spec.md")) for f in files),
+            need(any(f and (not f.startswith(b".jflow/") or f in (b".jflow/config.json", rel + b"/notes.md", rel + b"/spec.md")) for f in files),
                  1, f"no new input since {rs[-2].stem}: commit code, notes.md or spec.md first")
         need(re.findall(r"^## (.+)$", text, re.M) == ["Defects", "Maybes"], 1, "missing or extra section: Defects, Maybes")
         defs = set()

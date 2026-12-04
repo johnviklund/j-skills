@@ -193,12 +193,15 @@ class Hub:
             raise SystemExit(f"the spec comment on #{self.issue} changed after record spec; only jflow spec changes it")
         base = re.search(r"^Base:\s*(\S+)", specs[-1][4], re.M) if specs else None
         base = base[1] if base and SHA.fullmatch(base[1]) else None
-        stray = (git(real, "diff", "--cached", "--name-only", "--", ".jflow")
-                 + "\n" + (git(real, "diff", "--name-only", f"{base}..HEAD", "--", ".jflow") if base else "")).split()
+        stray = [f for f in (git(real, "diff", "--cached", "--name-only", "--", ".jflow")
+                             + "\n" + (git(real, "diff", "--name-only", f"{base}..HEAD", "--", ".jflow") if base else "")).splitlines()
+                 if f and f != ".jflow/config.json"]
         if stray:
             raise SystemExit(f"issue and pull request mode keeps no .jflow/ files on the branch: remove {stray[0]}")
         respec = a.cmd in ("validate", "record") and step == "spec"
-        coded = base and not respec and git(real, "diff", "--name-only", f"{base}..HEAD", "--", ".", ":(exclude).jflow")
+        coded = base and not respec and any(
+            f and (not f.startswith(".jflow/") or f == ".jflow/config.json")
+            for f in git(real, "diff", "--name-only", f"{base}..HEAD").splitlines())
         if not self.pr and (coded or a.cmd == "record" and step not in ("spec", "accept")):
             # Code past Base on another branch is a wrong checkout, not a missing pull request.
             want = f"jflow/{self.issue or '<issue>'}"

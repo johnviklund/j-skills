@@ -45,14 +45,15 @@ comment's first line, the marker, so never post a jflow comment by hand:
   exists. It needs the issue. Save one for each resolved check defect, accepted defect and human
   correction; a clean run needs none. `show` lists learnings under `run.jsonl`; `show --spec` does not.
 - `jflow.py recall <slug> --step spec|build|check|fix --query Q` reads the `knowledge` provider
-  (`command`, optional `person` and `budgets`) named in `--config` or `$JFLOW_CONFIG`, since
-  `.jflow/config.json` stays off the branch. Spec gets preferences, lessons, memory and research in
+  (`command`, optional `person` and `budgets`) named in `.jflow/config.json`, `--config` or
+  `$JFLOW_CONFIG`. Spec gets preferences, lessons, memory and research in
   4,000 tokens; build, check and fix get lessons and memory in 1,500. It posts
   its `retrieval` record like a learning, and without an issue yet it warns and only prints. For
   spec, the person defaults to the issue's first assignee, which `stage` saves. `show` lists
   lookups under `run.jsonl`; `show --spec` does not.
 
-`validate` and `next` refuse the run when the branch has `.jflow/` files, staged or committed, and
+`validate` and `next` refuse the run when the branch has `.jflow/` run files (anything under
+`.jflow/` other than `.jflow/config.json`), staged or committed, and
 when anyone has edited, unmarked or deleted the spec comment since `record spec`. To change the
 spec, run `jflow spec` again: it posts a new spec comment and records it, and `next` then asks for a
 check, so every row runs again.
