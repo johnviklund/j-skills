@@ -1,7 +1,7 @@
 """Local-only GitHub mode for jflow.py, for a step run by an outer host such as conductor.
 
 "stage" saves the run's repo facts and trusted marked comments under <git-dir>/jflow/<id>/. With
-JFLOW_GH_LOCAL=1, show, next, validate, summary, checklist, note, record and pr read that snapshot
+JFLOW_GH_LOCAL=1, show, next, validate, summary, checklist, note, record, learn and pr read that snapshot
 plus the queued outbox, and append their writes to the outbox instead of running gh or git push.
 "sync", outside the step, replays the outbox in order and drops each item once it is done.
 Standard library, Python 3.9+.
