@@ -22,7 +22,7 @@ need `gh`, installed and logged in.
 | `## Accepted` lines | `jflow:accepted` comments on the issue |
 | `notes.md`, `Yes:` and `Checks allowed:` lines | `jflow:notes` comments on the pull request |
 | `receipts/check-N.md` | `jflow:receipt` comments on the pull request |
-| `run.jsonl` | `jflow:record` comments: the spec's, and learnings saved before a pull request, on the issue; the rest on the pull request |
+| `run.jsonl` | `jflow:record` comments: the spec's, and learnings and recall lookups saved before a pull request, on the issue; the rest on the pull request |
 | `drive.py` | `$(git rev-parse --git-dir)/jflow/<issue>/drive.py`: inside `.git`, so never committed |
 
 The pull request is the draft whose head branch is `jflow/<issue>`, in this repo or in a fork.
@@ -44,6 +44,13 @@ comment's first line, the marker, so never post a jflow comment by hand:
   posts a learning as a `jflow:record` comment: on the pull request, or on the issue before one
   exists. It needs the issue. Save one for each resolved check defect, accepted defect and human
   correction; a clean run needs none. `show` lists learnings under `run.jsonl`; `show --spec` does not.
+- `jflow.py recall <slug> --step spec|build|check|fix --query Q` reads the `knowledge` provider
+  (`command`, optional `person` and `budgets`) named in `--config` or `$JFLOW_CONFIG`, since
+  `.jflow/config.json` stays off the branch. Spec gets preferences, lessons, memory and research in
+  4,000 tokens; build, check and fix get lessons and memory in 1,500. It posts
+  its `retrieval` record like a learning, and without an issue yet it warns and only prints. For
+  spec, the person defaults to the issue's first assignee, which `stage` saves. `show` lists
+  lookups under `run.jsonl`; `show --spec` does not.
 
 `validate` and `next` refuse the run when the branch has `.jflow/` files, staged or committed, and
 when anyone has edited, unmarked or deleted the spec comment since `record spec`. To change the
@@ -103,9 +110,9 @@ reads and writes only `<git-dir>/jflow/<id>/`, where `<id>` is the issue number,
 plain slug. The handshake has three parts:
 
 1. Before the step, the host runs `jflow.py stage <slug>` with live access. It saves the repo
-   facts, the issue and pull request numbers and the trusted jflow comments to `snapshot.json`.
+   facts, the issue and pull request numbers, the issue's first assignee and the trusted jflow comments to `snapshot.json`.
 2. The step runs with `JFLOW_GH_LOCAL=1`. `show`, `next`, `validate`, `summary`, `checklist`,
-   `note`, `record`, `learn` and `pr` read the snapshot plus the queued writes, append new writes to
+   `note`, `record`, `learn`, `recall` and `pr` read the snapshot plus the queued writes, append new writes to
    `outbox.jsonl`, and never run `gh` or `git push`. A `pr create` counts as the linked pull
    request until GitHub numbers it. Without a snapshot they stop and name `stage`.
 3. After the step, the host runs `jflow.py sync <slug>` with live access. It sends the queued
