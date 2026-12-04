@@ -80,7 +80,7 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
   the pull request diff and commit it, so the reviewer sees it there. Human checks and Maybes go
   under **What you need to do**.
 - Steps 5 and 6: never edit `TODO.md`. Each kept open item or reusable `drive.py` verb becomes a
-  proposed Backlog issue labelled `todo`, one line each under `After merge, tell an agent:`.
+  proposed Backlog issue labelled `todo`, inside the `After merge, tell an agent:` code block.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact
   check` line with `jflow.py note`, and repeat it in the pull request description.
 - Step 6: delete `drive.py` from `.git/jflow/<issue>/`.
@@ -91,8 +91,15 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
   - **What was proved**: the proof count, any row accepted unproved, and the `Impact check` line.
   - **What you need to do**: only what a person must judge or decide, such as UI/UX checks,
     confirming guessed facts, or accepting an `[edge]` caveat, or `Nothing for you to test.` when
-    there is none. Never ask the human to run shell commands or repo chores: put any post-merge
-    action an agent can run on an `After merge, tell an agent:` line.
+    there is none. Put post-merge work an agent can run (shell chores, follow-up issues) as a
+    ready-to-paste prompt in one `md` code block under `After merge, tell an agent:` so GitHub's
+    copy button grabs it cleanly (omit when none):
+
+    After merge, tell an agent:
+
+    ```md
+    - <post-merge task or proposed Backlog issue>
+    ```
 
   End it with `Closes #<issue>`, then run `jflow.py pr <slug> ready`. Never merge. If the repo opts
   into `confirm_public_writes`, ask before public GitHub writes and pass `--confirmed`.
