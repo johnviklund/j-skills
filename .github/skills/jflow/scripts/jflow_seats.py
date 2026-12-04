@@ -36,9 +36,10 @@ def seats(repo, explicit):
             continue
         try:
             d = json.loads(p.read_text("utf-8"))
-            bad(secret(d), "secret-like value refused")
+            bad(secret(real_paths_out(d)), "secret-like value refused")
             bad(not isinstance(d, dict) or type(d.get("schema_version")) is not int or d["schema_version"] != 1, "schema_version must be 1")
-            bad(set(d) - {"schema_version", "seats", "rules", "different_vendors", "other_vendor", "mode"}, "unknown config field")
+            bad(set(d) - {"schema_version", "seats", "rules", "different_vendors", "other_vendor", "mode", "knowledge"}, "unknown config field")
+            knowledge(d.get("knowledge"), bad)
             rules = d.get("rules", {})
             bad(not isinstance(rules, dict), "rules must be an object")
             for r, on in rules.items():
@@ -59,6 +60,39 @@ def seats(repo, explicit):
         except (OSError, ValueError, RecursionError) as err:
             raise SystemExit(f"{p}: {err if type(err) is ValueError else 'cannot read valid config JSON'}")
     return cfg
+
+
+def real_paths_out(d):
+    """The config with each absolute path in knowledge.command cut to what follows its longest existing
+    directory: a real path is no secret, though a token-like name after it still is."""
+    k = d.get("knowledge") if isinstance(d, dict) else None
+    if not (isinstance(k, dict) and isinstance(k.get("command"), list)):
+        return d
+
+    def rest(c):
+        if not (isinstance(c, str) and os.path.isabs(c)):
+            return c
+        p = c
+        while not os.path.isdir(p):
+            p = os.path.dirname(p)
+        return c[len(p):]
+    return dict(d, knowledge=dict(k, command=[rest(c) for c in k["command"]]))
+
+
+def knowledge(k, bad):
+    """null turns lookup off; an object names the provider command, and optionally person and budgets."""
+    if k is None:
+        return
+    bad(not isinstance(k, dict) or "command" not in k or set(k) - {"command", "person", "budgets"},
+        "knowledge must be null or an object with command, and optionally person and budgets")
+    c, p, b = k["command"], k.get("person"), k.get("budgets", {})
+    bad(not isinstance(c, list) or not c or any(not (isinstance(x, str) and x) for x in c),
+        "knowledge.command must be a non-empty list of non-empty strings")
+    bad(p is not None and not (isinstance(p, str) and p.strip() and p.splitlines() == [p]),
+        "knowledge.person must be null or one non-empty line")
+    bad(not isinstance(b, dict) or set(b) - {"spec", "build", "check", "fix"}
+        or any(type(v) is not int or v < 1 for v in b.values()),
+        "knowledge.budgets must map spec, build, check or fix to positive integers")
 
 
 def seat_for(repo, step, a):

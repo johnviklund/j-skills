@@ -41,6 +41,14 @@ Its check card uses `--builder-vendor V`.
 forbids product edits by checkers; `no_secrets` rejects key-like
 config and arguments without echoing them.
 
+**Knowledge.** An optional top-level `knowledge` names a provider of stored lessons, memory pages,
+preferences and research: `{"command": [...], "person": P, "budgets": {"spec": N}}`; null turns
+it off. Spec, build, check and fix each start with
+`jflow.py recall <slug> --step <step> --query "<the change in a few words>"` and read what it
+prints. Code sets the scope: spec gets preferences first, then lessons, memory and research, in
+4,000 tokens; build, check and fix get only lessons and memory, in 1,500. Each lookup logs a
+`retrieval` record to `run.jsonl`. Without `knowledge`, recall prints nothing and writes nothing.
+
 A receipt's own commit moves `HEAD`, so "changed" always means code: `.jflow/` files do not count.
 
 Read the one reference for the command before opening anything in `.jflow/`, because check

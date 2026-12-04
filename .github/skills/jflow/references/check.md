@@ -9,7 +9,9 @@ Check the key first: `git log --oneline <Base>..HEAD -- .jflow/<slug>/spec.md` m
 spec's own commits, including any `jflow accept` commit touching only `## Accepted`. An unconfirmed
 change is BLOCKED; stop there.
 
-First check every credential, input and service the rows name. Ask the human for what they can
+When the config has `knowledge`, run `jflow.py recall <slug> --step check --query "<what the change
+touches>"`: up to 1,500 tokens of lessons and memory pages, often past failures worth attacking.
+It reads no builder note. First check every credential, input and service the rows name. Ask the human for what they can
 supply and wait (a missing value costs a whole check); else that row is BLOCKED.
 
 ## 1. Prove

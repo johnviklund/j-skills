@@ -1,7 +1,7 @@
 """Local-only GitHub mode for jflow.py, for a step run by an outer host such as conductor.
 
 "stage" saves the run's repo facts and trusted marked comments under <git-dir>/jflow/<id>/. With
-JFLOW_GH_LOCAL=1, show, next, validate, summary, checklist, note, record, learn and pr read that snapshot
+JFLOW_GH_LOCAL=1, show, next, validate, summary, checklist, note, record, learn, recall and pr read that snapshot
 plus the queued outbox, and append their writes to the outbox instead of running gh or git push.
 "sync", outside the step, replays the outbox in order and drops each item once it is done.
 Standard library, Python 3.9+.
@@ -95,7 +95,8 @@ class Box:
 def stage(hub, a):
     hub.box.dir.mkdir(parents=True, exist_ok=True)
     snap = {"nwo": hub.nwo, "public": hub.public, "default_branch": hub.default, "issue": hub.issue,
-            "pr": hub.pr, "comments": [{k: c[k] for k in ("created_at", "id", "body")} for c in hub.raw]}
+            "pr": hub.pr, "assignee": hub.assignee() if hub.issue else None,  # recall's person for spec
+            "comments": [{k: c[k] for k in ("created_at", "id", "body")} for c in hub.raw]}
     tmp = hub.box.dir / "snapshot.tmp"
     tmp.write_text(json.dumps(snap), "utf-8")
     os.replace(tmp, hub.box.dir / "snapshot.json")
