@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-04 · #40 jflow-inline-learning-capture · `jflow.py learn` saves a lesson as it happens · claude-opus-5-5
+- New `jflow.py learn <slug> --event fix|accepted|correction|inline` writes one `step: "learning"` record of at most 1 KB with the symptom, cause and fix. File mode appends it to `run.jsonl`. GitHub mode posts it as a `jflow:record` comment, on the issue before a pull request exists, and queues it under `JFLOW_GH_LOCAL=1`. `record fix` warns when no learning follows the newest check. jflow.py parse errors no longer echo secret-like values. The build, done and github references say when to save one; a clean run needs none. The goal is to save lessons when they happen, so nothing has to re-read session transcripts to find them. Reading the records in the brain repo is a follow-up.
+- Commits: 768cda1 8274d00 and this done commit
+- jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 3 defects · net code +82 · tests +183 · docs +20
+
 ## 2026-12-01 · #35 checkup-github-mode-todos · checkup routes follow-ups to `todo` Backlog issues in GitHub mode · claude-opus-5-5
 - `skill-trials.py` gains `--github` and reads `jflow.mode` of the first evidence repo, printing `removal candidate → todo Backlog issue` in GitHub mode. The memory, seats, workspace and report references split file mode from GitHub mode: pending tickets are checked with read-only `gh issue view`, pay-down items become `todo` issues, and `TODO.md` checks are skipped. This finishes the one-queue move #29 started. File mode keeps `TODO.md`.
 - Commits: 610c291 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - In jflow's GitHub mode, `roadmap.py next` and `check` read open issues through `gh`: `next` marks Next, the jflow labels mark in flight, the rest is Backlog. `check` caps Next at five and flags loose bodies. The new `roadmap.py wiki` lists changed wiki pages no open issue names, for `roadmap tidy` to propose at most three updates after the human's yes.
 - Commits: 5b1a7d2 9a644b7 278ef23
 - jflow: 5 sessions · 2 fix rounds · 6 rows · 1 accepted · check 5 defects · net code +148 · tests +141 · docs +73
-
-## 2026-11-26 · #7 retro-memory-github-mode · `retro` and `memory.remember` read GitHub-mode runs through `jflow.py show` · claude-opus-5-5
-- The new read-only `jflow.py show <#N|issue URL|slug>` prints a GitHub-mode run's trusted comments under the `.jflow/` file names. It also works on a merged run whose commits were pruned, and on a run with a spec and no PR. `retro #N` reads a run through it. `memory.remember` uses `#N` as Evidence and posts its routing summary with `jflow.py note`, which also no longer needs old commits.
-- Commits: 6f5998b 34d32d6 64d9e8d
-- jflow: 4 sessions · 1 fix rounds · 6 rows · 0 accepted · check 2 defects · net code +27 · tests +59 · docs +13
