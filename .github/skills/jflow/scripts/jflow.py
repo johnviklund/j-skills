@@ -483,8 +483,10 @@ def main(argv=None):
         if hub:
             hub.learn(entry)
         else:
-            with (run / "run.jsonl").open("a", encoding="utf-8") as f:
-                f.write(json.dumps(entry) + "\n")
+            log = run / "run.jsonl"
+            cut = log.is_file() and log.read_bytes()[-1:] not in (b"", b"\n")  # keep the last record whole
+            with log.open("a", encoding="utf-8") as f:
+                f.write("\n" * cut + json.dumps(entry) + "\n")
         print(json.dumps(entry))
         return 0
     if a.cmd == "checklist":

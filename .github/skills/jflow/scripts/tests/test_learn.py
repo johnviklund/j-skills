@@ -44,15 +44,17 @@ class FileMode(unittest.TestCase):
     # Row 3
     def test_learn_refuses_secrets_multiline_and_oversized_without_writing(self):
         head = self.git("rev-parse", "HEAD")
-        cases = [("--symptom", "leak " + SECRET, "secret-like"), ("--ref", SECRET, "secret-like"),
-                 ("--event", SECRET, "secret-like"), ("--bogus", SECRET, "secret-like"),
-                 ("--cause", "two\nlines", "one non-empty line"),
-                 ("--fix", "  ", "one non-empty line"), ("--ref", "a\nb", "one non-empty line"),
-                 ("--fix", "too long " * 125, "byte cap")]
-        for flag, value, says in cases:
-            with self.subTest(flag=flag, says=says):
-                args = dict(zip(LESSON[::2], LESSON[1::2]), **{"--event": "fix", flag: value})
-                out = self.run_jflow("learn", "demo", *[x for kv in args.items() for x in kv])
+        cases = [("demo", ["--symptom", "leak " + SECRET], "secret-like"), ("demo", ["--ref", SECRET], "secret-like"),
+                 ("demo", ["--event", SECRET], "secret-like"), ("demo", ["--bogus", SECRET], "secret-like"),
+                 (SECRET, [], "secret-like"), ("demo", ["--ref", SECRET, "--ref", "check-1#1"], "secret-like"),
+                 ("demo", ["--ref", "a", "--ref", "b"], "only once"),
+                 ("demo", ["--cause", "two\nlines"], "one non-empty line"),
+                 ("demo", ["--cause", "\nvalue\n"], "one non-empty line"),
+                 ("demo", ["--fix", "  "], "one non-empty line"), ("demo", ["--ref", "a\nb"], "one non-empty line"),
+                 ("demo", ["--fix", "too long " * 125], "byte cap")]
+        for slug, extra, says in cases:
+            with self.subTest(slug=slug[:4], extra=extra[:1], says=says):
+                out = self.run_jflow("learn", slug, "--event", "fix", *LESSON, *extra)
                 self.assertNotEqual(out.returncode, 0)
                 self.assertIn(says, out.stderr)
                 self.assertNotIn(SECRET, out.stdout + out.stderr)
@@ -60,6 +62,11 @@ class FileMode(unittest.TestCase):
         out = self.run_jflow("learn", "nope", "--event", "fix", *LESSON)
         self.assertIn("spec.md", out.stderr)
         self.assertEqual(json.loads(self.jflow("learn", "demo", "--event", "fix", *LESSON, "--ref", head))["ref"], head)
+
+    def test_learn_keeps_a_last_record_that_lacks_its_newline_whole(self):
+        (self.run_dir / "run.jsonl").write_text('{"v": 1, "step": "spec"}')
+        self.jflow("learn", "demo", "--event", "fix", *LESSON)
+        self.assertEqual([r["step"] for r in map(json.loads, self.log().splitlines())], ["spec", "learning"])
 
     # Row 4, file mode
     def test_record_fix_warns_until_a_learning_follows_the_newest_check(self):
