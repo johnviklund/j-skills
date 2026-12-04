@@ -14,7 +14,8 @@ supply and wait (a missing value costs a whole check); else that row is BLOCKED.
 
 ## 1. Prove
 
-With `knowledge` set, first run `jflow.py recall <slug> --step check --query Q`.
+With `knowledge` config, first run `jflow.py recall <slug> --step check --query Q`: lessons and
+memory, 1,500 tokens.
 
 Run each row exactly as written, at `HEAD`, on the real surface, using the repo's `verify-*` skill
 for driven flows. With a `Gate:` in the spec and no `Live done:` line in `notes.md`, run nothing

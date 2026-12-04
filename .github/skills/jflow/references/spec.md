@@ -9,7 +9,7 @@ Read `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`, the code near the change, and the i
 names or else the roadmap item with this slug. Look for `.agents/skills/verify-*/`. Look up every
 fact the repo or a run can answer; leave the human only decisions.
 
-When the config has `knowledge`, run `jflow.py recall <slug> --step spec --query "<the problem in a
+When the config has `knowledge` (`command`, optional `person` and `budgets`), run `jflow.py recall <slug> --step spec --query "<the problem in a
 few words>"` before the first question. It prints the person's preferences first, then lessons,
 memory pages and research, within 4,000 tokens; `--person H` names whose preferences, else
 `knowledge.person`, else the issue's first assignee in GitHub mode. A preference or lesson it

@@ -10,9 +10,6 @@ description: >
 
 # jflow
 
-**Spec, build, check, ship.** A fresh checker proves the change on the real thing against a spec
-the builder did not write, then attacks cases outside it.
-
 Everything the human reads follows the Rules of the `plain` skill: invoke it once before the first
 message. A question carries one decision, lettered options and a ➡️ recommended option first.
 
@@ -28,8 +25,10 @@ Use only named fallbacks; null means stop.
 
 **Config.** Merge defaults, `.jflow/config.json`, then `--config FILE` or `$JFLOW_CONFIG`,
 seat by seat. The flag replaces the env file. Files have `"schema_version": 1`, `"seats"`
-keyed by step, and optionally `knowledge`: a lookup spec, build, check and fix run first through
-`jflow.py recall`. Overrides supply `model`, `vendor`, `effort` and `fallback`, null or a complete
+keyed by step, and optionally `knowledge`, null for off: `{"command": [...], "person": P,
+"budgets": {"<step>": N}}`. Spec, build, check and fix run it first via `jflow.py recall`: spec gets
+preferences, lessons, memory and research in 4,000 tokens; the rest lessons and memory in 1,500.
+Overrides supply `model`, `vendor`, `effort` and `fallback`, null or a complete
 seat. Fix, live and accept inherit build.
 
 **Independence.** Top-level `different_vendors` defaults true; matching build/check vendors
@@ -110,8 +109,7 @@ new plan with the human, or run `jflow spec` again. The human never edits run fi
 End each step, after committing its files and `run.jsonl`, by running `jflow.py next <slug>`
 (`--ask` in the builder session) and printing its output as it stands, last in the message. It is the only next action:
 add no options, questions or prompts of your own. A question asked mid-step ends the message
-instead. A step ends at its card: never run the step it names, `done` included. Text to paste sits
-alone in its own code block.
+instead. A step ends at its card: never run the step it names, `done` included.
 
 In Codex, run check with `-c sandbox_workspace_write.network_access=true`, or local test clients hang.
 
