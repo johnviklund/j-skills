@@ -429,14 +429,22 @@ def card(n):
     return f"Next: {where}:\n\n```text\n{n['command']}\n```"
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):  # argparse echoes the bad value: never a secret-like one
+        if secret(message):
+            raise SystemExit("secret-like argument refused")
+        super().error(message)
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = Parser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     rec, summ, val, seat, nxt = map(sub.add_parser, ("record", "summary", "validate", "seat", "next"))
     for p in (rec, summ, val, nxt):
         p.add_argument("slug")
-    import jflow_gh, jflow_escaped, jflow_checklist
+    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn
     jflow_gh.add_args(sub, rec, summ, val)
+    jflow_learn.add_args(sub)
     jflow_escaped.add_args(sub)
     jflow_checklist.add_args(sub)
     for p in (summ, nxt):
@@ -468,6 +476,17 @@ def main(argv=None):
     repo, run = (hub.repo, hub.run) if hub else (repo, repo / ".jflow" / a.slug)
     if a.cmd in jflow_gh.COMMENTS_ONLY:
         return hub.dispatch(a) or 0
+    if a.cmd == "learn":
+        if not hub and not (run / "spec.md").is_file():
+            raise SystemExit(f"no {run / 'spec.md'}")
+        entry = jflow_learn.entry(a, hub.real if hub else repo, hub.head if hub else git(repo, "rev-parse", "HEAD"))
+        if hub:
+            hub.learn(entry)
+        else:
+            with (run / "run.jsonl").open("a", encoding="utf-8") as f:
+                f.write(json.dumps(entry) + "\n")
+        print(json.dumps(entry))
+        return 0
     if a.cmd == "checklist":
         if not (run / "spec.md").is_file():
             raise SystemExit(f"no {run / 'spec.md'}")
@@ -497,6 +516,9 @@ def main(argv=None):
         entry.update(receipt_fields(receipts_of(run)[-1]))
     if a.step == "fix":
         entry["n"] = 1 + sum(r.get("step") == "fix" for r in read_records(run))
+        if jflow_learn.missing(read_records(run)):
+            print(f"jflow: no learning recorded since the newest check: save what this fix taught with"
+                  f" jflow.py learn {a.slug} --event fix --symptom ... --cause ... --fix ...", file=sys.stderr)
     if a.step == "done":
         entry["summary"] = summary(repo, run)
     kept = [r for r in read_records(run) if not (a.step == "check" and r.get("step") == "check" and r.get("n") == entry["n"])]

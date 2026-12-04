@@ -56,8 +56,10 @@ Runs in the builder session after the last check.
    `drive.py` command later, take the driver from the receipt's own commit, not its header sha,
    which can predate the driver:
    `git show $(git log -1 --format=%H -- <receipt>):.jflow/<slug>/drive.py > <temp folder>/drive.py`.
-7. When the human corrected you during this run, invoke `memory.remember` for that correction.
-   Nothing else becomes a lesson.
+7. Each resolved check defect, accepted defect and human correction of this run has its
+   `jflow.py learn` record (`--event fix`, `accepted` or `correction`); save any that is missing
+   now. A clean run needs none. When the human corrected you during this run, also invoke
+   `memory.remember` for that correction. Nothing else becomes a lesson.
 8. Commit. Push the current branch; when the repo has no pre-push secret scan, first run
    `gitleaks git --log-opts="<Base>..HEAD" --redact -v --no-banner` and stop on any finding. `Base`
    stands in for an upstream, which a first push lacks.
