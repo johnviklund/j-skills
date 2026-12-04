@@ -158,7 +158,7 @@ class Hub:
             self.issue = int(m[2] if m.re is URL else m[1]) if m else self.find(a.slug)
             raw = []
         step = getattr(a, "step", None)
-        if a.cmd in ("record", "note", "pr", "learn") and not self.box.local:
+        if a.cmd in ("record", "note", "pr", "learn", "recall") and not self.box.local:
             self.confirm(a)
         self.slug = f"#{self.issue}" if m else a.slug
         if a.cmd in ("show", "learn") and not (self.issue and (self.box.local or
@@ -166,7 +166,7 @@ class Hub:
             raise SystemExit(f"no jflow issue for {self.slug} in {self.nwo}")
         if not self.box.local:
             self.pr = self.issue and self.find_pr()
-            for number in filter(None, (self.issue, self.pr)) if a.cmd not in ("pr", "sync", "learn") else ():
+            for number in filter(None, (self.issue, self.pr)) if a.cmd not in ("pr", "sync", "learn", "recall") else ():
                 raw += [c for c in self.api(f"repos/{self.nwo}/issues/{number}/comments?per_page=100")
                         if MARK.match((c.get("body") or "").replace("\r\n", "\n"))
                         and self.trusted((c.get("user") or {}).get("login"))]
@@ -179,9 +179,9 @@ class Hub:
         events.sort(key=lambda e: e[:2])
         nopr = (f"no linked pull request: open a draft PR from branch jflow/{self.issue or '<issue>'}"
                 f" with Closes #{self.issue or '<issue>'} in its body (jflow.py pr {self.slug} create)")
-        # show, note, pr, stage, sync and learn need only the comments: no lock, branch or replay, so a merged
+        # show, note, pr, stage, sync, learn and recall need only the comments: no lock, branch or replay, so a merged
         # run whose commits were pruned still reads, and memory.remember can still post its routing note.
-        if a.cmd in COMMENTS_ONLY or a.cmd == "learn":
+        if a.cmd in COMMENTS_ONLY or a.cmd in ("learn", "recall"):
             if a.cmd == "note" and not self.pr:
                 raise SystemExit(nopr)
             self.events, self.repo, self.run = events, None, None
@@ -373,6 +373,13 @@ class Hub:
     def learn(self, entry):
         """A learning record: on the pull request, or on the issue before one exists."""
         self.comment(self.pr or self.issue, "record", "```json\n" + json.dumps(entry) + "\n```")
+
+    def assignee(self):
+        """The issue's first assignee login, or None: from the snapshot in local-only mode."""
+        if self.box.local:
+            return self.box.snapshot().get("assignee")
+        issue = self.api(f"repos/{self.nwo}/issues/{self.issue}", missing=True) or {}
+        return ((issue.get("assignees") or [{}])[0] or {}).get("login")
 
     def note(self, a):
         self.comment(self.pr, "notes", Path(a.file).read_text("utf-8"))

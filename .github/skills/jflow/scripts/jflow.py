@@ -442,9 +442,10 @@ def main(argv=None):
     rec, summ, val, seat, nxt = map(sub.add_parser, ("record", "summary", "validate", "seat", "next"))
     for p in (rec, summ, val, nxt):
         p.add_argument("slug")
-    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn
+    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn, jflow_recall
     jflow_gh.add_args(sub, rec, summ, val)
     jflow_learn.add_args(sub)
+    jflow_recall.add_args(sub)
     jflow_escaped.add_args(sub)
     jflow_checklist.add_args(sub)
     for p in (summ, nxt):
@@ -470,6 +471,8 @@ def main(argv=None):
             raise SystemExit("unknown flow step")
         print(json.dumps(seat_for(repo, a.step, a)))
         return 0
+    if a.cmd == "recall":
+        return jflow_recall.run(a, repo, SLUG)
     if a.cmd == "checklist" and not a.slug:
         return jflow_checklist.run(repo, a.base)
     hub = jflow_gh.Hub.of(a, repo, SLUG)
