@@ -51,7 +51,19 @@ Run `jflow.py next <slug> --ask` and print its output.
 A receipt comes back with BROKEN rows or defects. Fix the cause, in one design when several
 items share it. Then rerun the row or the failing input, and run the fast static checks as in
 Build. Reporting a wrong finding is part of the job: when the input does not fail, answer with the
-command and its output and leave the code as it is. Record the step as `fix`, commit, then run `jflow.py next <slug> --ask` and print its output.
+command and its output and leave the code as it is. For each defect you resolved, save its lesson
+with `jflow.py learn <slug> --event fix --symptom S --cause C --fix F --ref check-N#D`: one line each,
+what failed, why, and what fixed it. Record the step as `fix`, commit, then run
+`jflow.py next <slug> --ask` and print its output. `record fix` warns when no learning follows the
+newest check; a wrong finding taught nothing, so ignore the warning then.
+
+## Learnings
+
+Save a lesson the moment it is clear, not at the end: `--event accepted` when the human accepts a
+defect, `--event correction` when the human corrects your approach or code, `--event inline` for
+anything else worth keeping. Add `--scope cross-repo` when the lesson holds beyond this repo. A
+clean run, with no check defect and no correction, needs no learning. Commit `run.jsonl` with the
+step it belongs to.
 
 ## Issue and pull request mode
 
@@ -59,7 +71,8 @@ Nothing goes in `.jflow/`. First create branch `jflow/<issue>` from `Base` with 
 then run `jflow.py pr <slug> create --title T`: it pushes the branch and opens a draft pull request
 with `Closes #<issue>` in its body.
 Write each note, `## Approach`, `Yes:`, `Checks allowed:` or `Live done:` line to a temporary file
-outside the repo and post it with `jflow.py note <slug> --file F`. Accepted lines go through
+outside the repo and post it with `jflow.py note <slug> --file F`. `jflow.py learn` posts its own
+record comment: on the pull request, or on the issue before one exists. Accepted lines go through
 `record <slug> accept --file F`; other records post themselves. `jflow.py show <slug>` prints the
 receipts. Later pushes wait for done. If the repo opts into
 `confirm_public_writes`, ask the human before each public GitHub write and pass `--confirmed`.
