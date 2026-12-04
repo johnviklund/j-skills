@@ -41,8 +41,9 @@ def tokens(text):
 
 
 def ref_secret(ref):
-    """A path, anchor or 40-character commit sha is fine; a part that looks like a token is not."""
-    return any(secret(p) and not HEX40.fullmatch(p) for p in re.split(r"[/\\#:@?&=]+", ref))
+    """A path, anchor or 40-character commit sha, alone or in a file name, is fine; a part that looks
+    like a token is not."""
+    return any(secret(p) and not HEX40.fullmatch(p) for p in re.split(r"[/\\#:@?&=.]+", ref))
 
 
 def ask(command, request, repo):
@@ -52,7 +53,7 @@ def ask(command, request, repo):
                            cwd=str(repo), timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return None, f"timed out after {TIMEOUT} s"
-    except OSError:
+    except (OSError, ValueError):  # ValueError: a NUL byte in the command
         return None, "command not found or not runnable"
     if p.returncode:
         return None, f"exit {p.returncode}"

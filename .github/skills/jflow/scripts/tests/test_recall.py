@@ -23,8 +23,9 @@ if mode == "fail":
 if mode == "garbage":
     sys.exit(print("not json"))
 kinds = ["research", "raw", "lesson", "memory", "preference"] * 3
-refs = {"sha": "0123456789abcdef0123456789abcdef01234567"}
-print(json.dumps({"entries": [{"ref": refs.get(mode, f"docs/{k}.md#part-{i}"), "kind": k,
+sha = "0123456789abcdef0123456789abcdef01234567"
+refs = {"sha": [sha, f"docs/{sha}.md"]}
+print(json.dumps({"entries": [{"ref": refs.get(mode, [f"docs/{k}.md#part-{i}"] * 2)[i % 2], "kind": k,
                                "layer": ("factory", "repo", "upstream")[i % 3], "title": f"{k} {i}",
                                "text": "body " * 400} for i, k in enumerate(kinds)]}))
 '''
@@ -135,12 +136,13 @@ class FileMode(unittest.TestCase):
                 self.assertEqual(self.log(repo=deep), [])
         out = self.run_jflow("recall", "demo", "--step", "build", "--query", "q", repo=deep)
         self.assertEqual((out.returncode, out.stderr), (0, ""))
-        self.assertEqual({e["ref"] for e in self.log(repo=deep)[0]["entries"]}, {SHA})
-        for mode in ("fail", "garbage", "missing"):
+        self.assertEqual({e["ref"] for e in self.log(repo=deep)[0]["entries"]}, {SHA, f"docs/{SHA}.md"})
+        for mode in ("fail", "garbage", "missing", "nul"):
             with self.subTest(mode=mode):
                 self.knows(mode)
-                if mode == "missing":
-                    config(self.repo / ".jflow/config.json", {"command": [str(self.repo / "no-such-provider")]})
+                if mode in ("missing", "nul"):
+                    name = "no-such-provider" if mode == "missing" else "provider\0name"
+                    config(self.repo / ".jflow/config.json", {"command": [str(self.repo / name)]})
                 out = self.run_jflow("recall", "demo", "--step", "check", "--query", "q", "--json")
                 self.assertEqual((out.returncode, out.stdout), (0, ""))
                 self.assertEqual(len(out.stderr.splitlines()), 1)
