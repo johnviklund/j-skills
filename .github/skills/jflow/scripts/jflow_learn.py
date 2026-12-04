@@ -18,12 +18,12 @@ MAX_BYTES = 1024
 
 def add_args(sub):
     p = sub.add_parser("learn", help="record one lesson: what failed, why, and the fix")
-    p.add_argument("slug")
+    p.add_argument("slug", type=record_value)
     p.add_argument("--event", required=True, type=record_value, choices=EVENTS)
     for k in TEXT:
         p.add_argument(f"--{k}", required=True, type=record_value)
     p.add_argument("--scope", default="repo", type=record_value, choices=("repo", "cross-repo"))
-    p.add_argument("--ref", help="optional: a check defect, commit, issue or URL")
+    p.add_argument("--ref", action="append", default=[], help="optional, once: a check defect, commit, issue or URL")
     p.add_argument("--repo", default=".", type=record_value)
     p.add_argument("--config", type=record_value)
     p.add_argument("--confirmed", action="store_true", help="GitHub mode: the human approved a public write")
@@ -32,13 +32,13 @@ def add_args(sub):
 
 def entry(a, repo, sha):
     """The record, or SystemExit naming the bad field: nothing is written before this passes."""
-    if a.ref is not None and _ref_is_secret(a.ref, repo, secret):
+    if any(_ref_is_secret(r, repo, secret) for r in a.ref):  # every --ref, not only the one kept
         raise SystemExit("secret-like argument refused")
-    vals = {k: getattr(a, k) for k in TEXT}
-    if a.ref is not None:
-        vals["ref"] = a.ref
+    if len(a.ref) > 1:
+        raise SystemExit("learn: --ref may be given only once")
+    vals = dict({k: getattr(a, k) for k in TEXT}, **({"ref": a.ref[0]} if a.ref else {}))
     for k, v in vals.items():
-        if len(v.strip().splitlines()) != 1:
+        if v.splitlines() != [v] or not v.strip():  # a line break anywhere, even leading or trailing
             raise SystemExit(f"learn: --{k} must be one non-empty line")
     e = {"v": 1, "step": "learning", "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
          "sha": sha, "event": a.event, "scope": a.scope, **{k: v.strip() for k, v in vals.items()}}
