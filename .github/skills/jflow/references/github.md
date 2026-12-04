@@ -89,10 +89,12 @@ Follow [done.md](done.md) and its last section. `next` sends a run to done witho
 `[edge]`-only defects, Human checks, Maybes or proposed edits: the pull request is the review gate.
 `PRODUCT.md` and `DESIGN.md` edits go straight into the pull request diff, and unfixed `[edge]`
 defects become caveats. `TODO.md` stays untouched: each kept open item or reusable `drive.py` verb
-becomes a proposed Backlog issue labelled `todo`, listed under `After merge, tell an agent:`. Leave the spec comment as it is: `record done` marks the run done. Delete `drive.py` from
+becomes a proposed Backlog issue labelled `todo`, inside the `After merge, tell an agent:` `md` code
+block under **What you need to do**. Leave the spec comment as it is: `record done` marks the run done. Delete `drive.py` from
 `.git/jflow/<issue>/`. Push with `jflow.py pr <slug> push` and write the pull request description with the `plain`
 skill under **What changed**, **What was proved** and **What you need to do**. The last one says
-`Nothing for you to test.` when no step needs a person. Update it with `jflow.py pr <slug> edit --body-file F`, ending it with
+`Nothing for you to test.` when no step needs a person, and puts any post-merge work an agent can
+run in one ready-to-paste `md` code block under `After merge, tell an agent:`. Update it with `jflow.py pr <slug> edit --body-file F`, ending it with
 `Closes #<issue>`, then run `jflow.py pr <slug> ready`. Never merge it: the repo's own review does that. The step ends when the
 pull request is ready for review.
 
