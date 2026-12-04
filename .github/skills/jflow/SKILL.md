@@ -67,8 +67,9 @@ every row then runs again.
 **Accepted.** When the human accepts a missed bar, unproved row or defect explicitly,
 the builder adds a line under `## Accepted` at the end of `spec.md` in its own
 commit `jflow accept <slug>`; no row reruns and the bar stays as written. Accepted defects stay
-there; `jflow.py escaped <slug> "<line>" [--ref R]` appends a bug found after done to
-`run.jsonl`; commit it.
+there. `jflow.py escaped <slug> "<line>"` logs a post-done bug to `run.jsonl`,
+`jflow.py learn <slug> --event fix|accepted|correction|inline` a lesson as it happens, none on a
+clean run. Commit them.
 
 ```markdown
 ## Accepted
@@ -113,8 +114,8 @@ add no options, questions or prompts of your own. A question asked mid-step ends
 instead. A step ends at its card: never run the step it names, `done` included. Text to paste sits
 alone in its own code block.
 
-In Codex, run check with `-c sandbox_workspace_write.network_access=true`: on Codex 0.166 a local
-test client hangs in the default sandbox.
+In Codex, run check with `-c sandbox_workspace_write.network_access=true`; Codex 0.166's default sandbox
+hangs local test clients.
 
 `record` validates spec, check and accept steps; fix problems first.
 Before the commit, record the step from `flow.json`:
