@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-04 · #39 jflow-brain-read-loop · `jflow.py recall` reads stored knowledge for spec, build, check and fix · claude-opus-5-5
+- New `jflow.py recall <slug> --step spec|build|check|fix --query Q` runs the lookup command named in an optional `knowledge` config entry and prints what fits the step's token limit. Spec gets preferences first, then lessons, memory pages and research, in 4,000 tokens; build, check and fix get only lessons and memory pages, in 1,500. Each lookup logs a `retrieval` record with refs and token counts but no text, in `run.jsonl` or as a `jflow:record` comment, and `stage` saves the issue's first assignee as the spec person. Without `knowledge` recall does nothing, and a failing provider costs one warning. The goal is that stored lessons and preferences reach each step instead of staying unread. Wiring it into hq is a follow-up.
+- Commits: 61ebf0e 05cc333 1dcb648 and this done commit
+- jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 2 defects · net code +188 · tests +236 · docs +15
+
 ## 2026-12-04 · #40 jflow-inline-learning-capture · `jflow.py learn` saves a lesson as it happens · claude-opus-5-5
 - New `jflow.py learn <slug> --event fix|accepted|correction|inline` writes one `step: "learning"` record of at most 1 KB with the symptom, cause and fix. File mode appends it to `run.jsonl`. GitHub mode posts it as a `jflow:record` comment, on the issue before a pull request exists, and queues it under `JFLOW_GH_LOCAL=1`. `record fix` warns when no learning follows the newest check. jflow.py parse errors no longer echo secret-like values. The build, done and github references say when to save one; a clean run needs none. The goal is to save lessons when they happen, so nothing has to re-read session transcripts to find them. Reading the records in the brain repo is a follow-up.
 - Commits: 768cda1 8274d00 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - In pull request mode, `jflow next` goes to done instead of stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits, because the pull request is the review gate. Every stop now shows a Checker view and a Builder view line above its options (`scripts/jflow_views.py`). `done.md` and `github.md` say doc edits go in the PR diff, `[edge]` defects become caveats, and the PR body uses `plain` under What changed, What was proved and What you need to do.
 - Commits: 7479e05 c6b5fcc
 - jflow: 4 sessions · 1 fix rounds · 8 rows · 0 accepted · check 1 defects · net code +32 · tests +44 · docs +14
-
-## 2026-11-26 · #6 roadmap-github-mode · `roadmap` manages GitHub issues and the `next` label, and `roadmap tidy` scans a wiki · claude-opus-5-5
-- In jflow's GitHub mode, `roadmap.py next` and `check` read open issues through `gh`: `next` marks Next, the jflow labels mark in flight, the rest is Backlog. `check` caps Next at five and flags loose bodies. The new `roadmap.py wiki` lists changed wiki pages no open issue names, for `roadmap tidy` to propose at most three updates after the human's yes.
-- Commits: 5b1a7d2 9a644b7 278ef23
-- jflow: 5 sessions · 2 fix rounds · 6 rows · 1 accepted · check 5 defects · net code +148 · tests +141 · docs +73
