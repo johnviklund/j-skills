@@ -54,7 +54,8 @@ free. A `keep` row needs no paid call and no approval, and reads its values at c
 Read the claim where the user meets it. A fully mocked test proves no goal. **Human checks** hold
 what only a person can judge or do: taste, UI/UX, a trial with an outside tool, or a doc that needs
 their approval. Keep shell commands and post-merge repo chores out of Human checks; if an agent must
-run them after merge, write an `After merge, tell an agent:` line instead. They never count as proof.
+run them after merge for this change, write an `After merge, tell an agent:` line instead. Never
+chain into starting the next roadmap issue there. They never count as proof.
 Prefer a stronger answer key when one exists: the old system or saved good output beats a fresh
 description.
 
