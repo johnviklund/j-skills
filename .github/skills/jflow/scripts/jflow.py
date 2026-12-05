@@ -443,7 +443,8 @@ def main(argv=None):
     rec, summ, val, seat, nxt = map(sub.add_parser, ("record", "summary", "validate", "seat", "next"))
     for p in (rec, summ, val, nxt):
         p.add_argument("slug")
-    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn, jflow_recall
+    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn, jflow_recall, jflow_usage
+    jflow_usage.add_args(sub, rec)
     jflow_gh.add_args(sub, rec, summ, val)
     jflow_learn.add_args(sub)
     jflow_recall.add_args(sub)
@@ -480,10 +481,10 @@ def main(argv=None):
     repo, run = (hub.repo, hub.run) if hub else (repo, repo / ".jflow" / a.slug)
     if a.cmd in jflow_gh.COMMENTS_ONLY:
         return hub.dispatch(a) or 0
-    if a.cmd == "learn":
+    if a.cmd in ("learn", "usage"):
         if not hub and not (run / "spec.md").is_file():
             raise SystemExit(f"no {run / 'spec.md'}")
-        entry = jflow_learn.entry(a, hub.real if hub else repo, hub.head if hub else git(repo, "rev-parse", "HEAD"))
+        entry = (jflow_learn if a.cmd == "learn" else jflow_usage).entry(a, hub.real if hub else repo, hub.head if hub else git(repo, "rev-parse", "HEAD"))
         if hub:
             hub.learn(entry)
         else:
@@ -517,7 +518,7 @@ def main(argv=None):
     entry = {"v": 1, "step": a.step, "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
              "sha": git(repo, "rev-parse", "HEAD"), "model": a.model, "effort": a.effort,
              "session": (a.session or "builder") if a.step in BUILDER_STEPS else "fresh",
-             "skill": "jflow@" + hashlib.sha256((SKILL / "SKILL.md").read_bytes()).hexdigest()[:12]}
+             "skill": "jflow@" + hashlib.sha256((SKILL / "SKILL.md").read_bytes()).hexdigest()[:12], **jflow_usage.fields(a)}
     if a.step == "check":
         entry.update(receipt_fields(receipts_of(run)[-1]))
     if a.step == "fix":
