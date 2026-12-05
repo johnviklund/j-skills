@@ -26,22 +26,21 @@ Use only named fallbacks; null means stop.
 **Config.** Merge defaults, `.jflow/config.json`, then `--config FILE` or `$JFLOW_CONFIG`,
 seat by seat. The flag replaces the env file. Files have `"schema_version": 1`, `"seats"`
 keyed by step, and optionally `knowledge`, null for off: `{"command": [...], "person": P,
-"budgets": {"<step>": N}}`. Spec, build, check and fix run it first via `jflow.py recall`: spec gets
-preferences, lessons, memory and research in 4,000 tokens; the rest lessons and memory in 1,500.
+"budgets": {"<step>": N}}`. Spec, build, check and fix run it first via `jflow.py recall`.
 Overrides supply `model`, `vendor`, `effort` and `fallback`, null or a complete
 seat. Fix, live and accept inherit build.
 
 **Independence.** Top-level `different_vendors` defaults true; matching build/check vendors
 select `other_vendor`, a complete seat on another vendor. False disables it.
 A wrong-vendor session says so in its first line and notes, then continues.
-Its check card uses `--builder-vendor V`.
+`seat`, `next` and its check card take `--builder-vendor V`.
 
 **Locked rules.** Seats print fixed `rules`; config may repeat them as true.
 `public_paid_needs_human` gates public/paid actions on the human; `checker_read_only`
 forbids product edits by checkers; `no_secrets` rejects key-like
 config and arguments without echoing them.
 
-A receipt's own commit moves `HEAD`, so "changed" always means code: `.jflow/` files do not count.
+"Changed" always means code: `.jflow/` files, a receipt's commit included, do not count.
 
 Read the one reference for the command before opening anything in `.jflow/`, because check
 starts blind to part of that folder. Its completion criterion ends the step.
@@ -82,18 +81,16 @@ the human.
 
 ## The next step
 
-`python3 <skill>/scripts/jflow.py next <slug>` reads the run folder and git and prints the closing
-card (or bare `jflow <slug>`); `--json` prints its fields. A human stop has `role: "human"` and a `blocker`. Pass `--builder-vendor V` as for `seat`.
+`python3 <skill>/scripts/jflow.py next <slug>` reads the run and git and prints the closing
+card (or bare `jflow <slug>`); `--json` prints its fields. A human stop has `role: "human"` and a `blocker`.
 
-**Check cap.** A loop that has not converged needs a person, so a change gets three checks; one
-that only reruns BLOCKED or WAITING rows does not count. At the cap, stop and give the
+**Check cap.** A change gets three checks; one that only reruns BLOCKED or WAITING rows does not count. At the cap, stop and give the
 human what is open. A `Checks allowed: N` line in `notes.md` raises the cap; the last such line counts.
 
 **Wait points.** `next` also stops at four points, each cleared by a line in
 `notes.md`: `Yes: approach` for an **Ask first** approach, `Yes: gate` before the `Gate:`,
 `Yes: done` before done when there are Human checks or Maybes, and `Yes: edits` for the
-`## Proposed edits` an unattended done left. `--json` names it in `wait_point`, which other stops
-omit. PR mode keeps only the first two. The session the human answered commits
+`## Proposed edits` an unattended done left. `--json` names it in `wait_point`. PR mode keeps only the first two. The session the human answered commits
 `Yes: <point> · "<the human's words>" · <date>`. A line that starts with `Yes: <point>` clears
 only that point. A mid-run `jflow spec` resets the check cap and voids earlier `## Proposed edits` and `Yes:` lines.
 
@@ -119,6 +116,9 @@ Before the commit, record the step from `flow.json`:
 your own model, never `unknown` (`jflow.py seat <step>` prints it). Record a check again if its
 receipt changes. Leave pushing to `jflow done`.
 
-Every step runs in any CLI, in a session the human starts. Where the builder
-session cannot be resumed, a new session on the builder's model takes over the branch and run
-folder, says so in `notes.md`, and records its steps with `--session fresh`.
+**Usage.** `record` and `jflow.py usage <slug> --step S` take `--usage-json
+FILE` or `--{input,cached-input,cache-write-input,output}-tokens`, `--active-seconds`, `--lane`,
+`--harness` and `--selection-policy`: [github.md](references/github.md).
+
+Every step runs in any CLI. Where the builder session cannot be resumed, a new session on the
+builder's model takes over the branch and run folder, says so in `notes.md`, and records its steps with `--session fresh`.
