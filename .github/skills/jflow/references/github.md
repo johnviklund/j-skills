@@ -51,6 +51,9 @@ comment's first line, the marker, so never post a jflow comment by hand:
   its `retrieval` record like a learning, and without an issue yet it warns and only prints. For
   spec, the person defaults to the issue's first assignee, which `stage` saves. `show` lists
   lookups under `run.jsonl`; `show --spec` does not.
+- `jflow.py usage <slug> --step S` posts a `step: "usage"` record like a learning: on the pull
+  request, or on the issue before one exists. [Usage](#usage) lists its options. `show` lists usage
+  under `run.jsonl`; `show --spec` does not.
 
 `validate` and `next` refuse the run when the branch has `.jflow/` run files (anything under
 `.jflow/` other than `.jflow/config.json`), staged or committed, and
@@ -115,7 +118,7 @@ plain slug. The handshake has three parts:
 1. Before the step, the host runs `jflow.py stage <slug>` with live access. It saves the repo
    facts, the issue and pull request numbers, the issue's first assignee and the trusted jflow comments to `snapshot.json`.
 2. The step runs with `JFLOW_GH_LOCAL=1`. `show`, `next`, `validate`, `summary`, `checklist`,
-   `note`, `record`, `learn`, `recall` and `pr` read the snapshot plus the queued writes, append new writes to
+   `note`, `record`, `learn`, `recall`, `usage` and `pr` read the snapshot plus the queued writes, append new writes to
    `outbox.jsonl`, and never run `gh` or `git push`. A `pr create` counts as the linked pull
    request until GitHub numbers it. Without a snapshot they stop and name `stage`.
 3. After the step, the host runs `jflow.py sync <slug>` with live access. It sends the queued
@@ -128,6 +131,26 @@ plain slug. The handshake has three parts:
 `stage` and `sync` refuse to run under `JFLOW_GH_LOCAL=1`. Without it, `next` and `stage` refuse
 while the outbox holds writes, and tell you to run `sync` first. `record spec` for a plain slug
 with no issue yet needs live access, because it opens the issue.
+
+## Usage
+
+Both modes. `record` takes these optional flags, and a record without them stays as before:
+
+- `--input-tokens`, `--cached-input-tokens`, `--cache-write-input-tokens` and `--output-tokens`:
+  integers of 0 or more, stored under `tokens` as `input`, `cached_input`, `cache_write_input` and
+  `output`. A count you do not give is left out, and `0` stays `0`.
+- `--active-seconds`: a finite number of 0 or more.
+- `--lane` and `--harness`: one non-empty line each, checked by `no_secrets`.
+- `--selection-policy`: `incumbent`, `challenger`, `fallback` or `manual`.
+- `--usage-json FILE`: a UTF-8 JSON object with any of `tokens`, `active_seconds`, `lane`,
+  `harness` and `selection_policy`. `null` counts as not given. Flags override the file, token by
+  token. Unknown keys, bad types and secret-like values stop the command before it writes.
+
+A headless CLI runs `record` before it exits, so its runner adds the counts afterwards with
+`jflow.py usage <slug> --step S [--n N] [--model M] [--effort E]` and the same flags; it needs at
+least one. It writes one record with `step: "usage"` and `for_step: S`: in `.jflow/` mode it
+appends to `run.jsonl`, in this mode it posts as above and follows `confirm_public_writes`.
+`summary`, `next` and the step counts ignore usage records.
 
 ## When gh fails
 
