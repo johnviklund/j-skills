@@ -13,12 +13,12 @@
       }
     },
     "build": {
-      "model": "claude-opus-5-5",
-      "vendor": "anthropic",
-      "effort": "medium",
+      "model": "gemini-4-neon",
+      "vendor": "google",
+      "effort": "high",
       "fallback": {
-        "model": "gemini-4-neon",
-        "vendor": "google",
+        "model": "claude-opus-5-5",
+        "vendor": "anthropic",
         "effort": "medium",
         "fallback": null
       }
