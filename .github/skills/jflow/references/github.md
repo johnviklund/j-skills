@@ -91,13 +91,16 @@ receipt with `record check --file`.
 Follow [done.md](done.md) and its last section. `next` sends a run to done without stopping for
 `[edge]`-only defects, Human checks, Maybes or proposed edits: the pull request is the review gate.
 `PRODUCT.md` and `DESIGN.md` edits go straight into the pull request diff, and unfixed `[edge]`
-defects become caveats. `TODO.md` stays untouched: each kept open item or reusable `drive.py` verb
-becomes a proposed Backlog issue labelled `todo`, inside the `After merge, tell an agent:` `md` code
-block under **What you need to do**. Leave the spec comment as it is: `record done` marks the run done. Delete `drive.py` from
-`.git/jflow/<issue>/`. Push with `jflow.py pr <slug> push` and write the pull request description with the `plain`
-skill under **What changed**, **What was proved** and **What you need to do**. The last one says
-`Nothing for you to test.` when no step needs a person, and puts any post-merge work an agent can
-run in one ready-to-paste `md` code block under `After merge, tell an agent:`. Update it with `jflow.py pr <slug> edit --body-file F`, ending it with
+defects become caveats. `TODO.md` stays untouched: kept open items and reusable `drive.py` verbs go
+in their own optional `md` code block under `Backlog spillovers, optional:`, separate from required
+post-merge chores, with each line marked Backlog only (`todo`, never `next`, never started) to
+triage later with `roadmap tidy`. Leave the spec comment as it is: `record done` marks the run
+done. Delete `drive.py` from `.git/jflow/<issue>/`. Push with `jflow.py pr <slug> push` and write
+the pull request description with the `plain` skill under **What changed**, **What was proved** and
+**What you need to do**. The last one says `Nothing for you to test.` when no step needs a person,
+puts required post-merge chores for this merge only in one `md` code block under `After merge, tell
+an agent:` (never chaining into the next issue), and puts any Backlog spillovers in a second `md`
+code block under `Backlog spillovers, optional:` (omit either when empty). Update it with `jflow.py pr <slug> edit --body-file F`, ending it with
 `Closes #<issue>`, then run `jflow.py pr <slug> ready`. Never merge it: the repo's own review does that. The step ends when the
 pull request is ready for review.
 

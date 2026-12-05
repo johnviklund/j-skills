@@ -79,8 +79,8 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
 - Step 2: ask nothing and wait for no one. Make each `PRODUCT.md` or `DESIGN.md` edit directly in
   the pull request diff and commit it, so the reviewer sees it there. Human checks and Maybes go
   under **What you need to do**.
-- Steps 5 and 6: never edit `TODO.md`. Each kept open item or reusable `drive.py` verb becomes a
-  proposed Backlog issue labelled `todo`, inside the `After merge, tell an agent:` code block.
+- Steps 5 and 6: never edit `TODO.md`. Put kept open items or reusable `drive.py` verbs in the
+  separate `Backlog spillovers, optional:` block below, never in post-merge chores.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact
   check` line with `jflow.py note`, and repeat it in the pull request description.
 - Step 6: delete `drive.py` from `.git/jflow/<issue>/`.
@@ -89,17 +89,12 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
   `jflow.py pr <slug> edit --body-file F`:
   - **What changed**: two or three sentences.
   - **What was proved**: the proof count, any row accepted unproved, and the `Impact check` line.
-  - **What you need to do**: only what a person must judge or decide, such as UI/UX checks,
-    confirming guessed facts, or accepting an `[edge]` caveat, or `Nothing for you to test.` when
-    there is none. Put post-merge work an agent can run (shell chores, follow-up issues) as a
-    ready-to-paste prompt in one `md` code block under `After merge, tell an agent:` so GitHub's
-    copy button grabs it cleanly (omit when none):
-
-    After merge, tell an agent:
-
-    ```md
-    - <post-merge task or proposed Backlog issue>
-    ```
+  - **What you need to do**: only what a person must judge before merge, or `Nothing for you to
+    test.` Then add up to two separate `md` code blocks (omit either when empty):
+    1. `After merge, tell an agent:` required chores for this merge only (rebuilds, skill updates,
+       re-indexing). Never start the next issue or add `next` here.
+    2. `Backlog spillovers, optional:` `todo` Backlog issues only, to triage later with `roadmap
+       tidy`; each line starts with `Log to Backlog only, label todo, do not add next or start work:`.
 
   End it with `Closes #<issue>`, then run `jflow.py pr <slug> ready`. Never merge. If the repo opts
   into `confirm_public_writes`, ask before public GitHub writes and pass `--confirmed`.
