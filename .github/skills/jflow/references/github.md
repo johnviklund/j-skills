@@ -127,8 +127,8 @@ plain slug. The handshake has three parts:
 3. After the step, the host runs `jflow.py sync <slug>` with live access. It sends the queued
    writes in order and drops each one once GitHub has it, so a retry after a failure sends only
    the rest. It pushes `HEAD` to `jflow/<issue>` before it opens or readies the pull request and
-   for each `pr push`. With no executable `pre-push` hook, `gitleaks` scans the unpushed commits
-   first; a finding or a missing `gitleaks` stops the push. `sync` asks for `--confirmed` when the
+   for each `pr push`. `gitleaks` always scans the unpushed commits first, even when a `pre-push`
+   hook exists; a finding or a missing `gitleaks` stops the push. `sync` asks for `--confirmed` when the
    repo opts into `confirm_public_writes`. It then deletes the snapshot, so the next step stages again.
 
 `stage` and `sync` refuse to run under `JFLOW_GH_LOCAL=1`. Without it, `next` and `stage` refuse

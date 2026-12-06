@@ -223,6 +223,28 @@ class LocalMode(unittest.TestCase):
         self.assertEqual((pull["body"], pull["draft"]), ("Closes #32", True))
         self.assertEqual(len(self.leaks.read_text().splitlines()), 2)
 
+    def test_sync_scans_with_gitleaks_even_with_pre_push_hook(self):
+        for hooks_path in (None, ".githooks"):
+            with self.subTest(hooks_path=hooks_path):
+                self.setUp()
+                if hooks_path:
+                    hook_dir = self.repo / hooks_path
+                    hook_dir.mkdir(exist_ok=True)
+                    self.git(self.repo, "config", "core.hooksPath", hooks_path)
+                    hook = hook_dir / "pre-push"
+                else:
+                    hook = self.repo / ".git/hooks/pre-push"
+                hook.write_text("#!/bin/sh\nexit 0\n")
+                hook.chmod(0o755)
+                self.stage_and_branch()
+                self.ok("pr", "#32", "create", "--title", "t", local=True)
+                self.code()
+                self.dead(False)
+                self.assertIn("gitleaks", self.fails("sync", "#32", env={"GITLEAKS_EXIT": "1"}))
+                self.assertEqual(self.git(self.remote, "branch", "--list"), "")
+                self.ok("sync", "#32")
+                self.assertEqual(len(self.leaks.read_text().splitlines()), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
