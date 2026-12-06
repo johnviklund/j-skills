@@ -85,3 +85,33 @@ class Seats(unittest.TestCase):
                          ("record", "demo", "spec", "--model", "m", "--effort", value)):
                 self.assertNotIn(value, self.run_cli(*args, ok=False).stderr)
             self.assertEqual(log.read_text(), "unchanged\n")
+
+    def test_confirm_public_writes_config_field(self):
+        for flag in (True, False):
+            with self.subTest(confirm_public_writes=flag):
+                self.config(".jflow/config.json", confirm_public_writes=flag)
+                self.assertEqual(json.loads(self.run_cli("seat", "build").stdout)["step"], "build")
+        ext = self.config("ext.json", confirm_public_writes=True)
+        self.assertEqual(json.loads(self.run_cli("seat", "build", "--config", ext).stdout)["step"], "build")
+        for bad in ("true", 1, None):
+            with self.subTest(bad=bad):
+                self.config(".jflow/config.json", confirm_public_writes=bad)
+                self.assertIn("confirm_public_writes must be boolean", self.run_cli("seat", "build", ok=False).stderr)
+
+    def test_other_vendor_collision_rejected_early(self):
+        defaults = json.loads((SKILL / "config.json").read_text())
+        sol = defaults["seats"]["check"]
+        claude = defaults["seats"]["build"]
+        # other_vendor on check's vendor fails at config load, even when querying build.
+        self.config(".jflow/config.json", other_vendor=sol)
+        self.assertIn("other_vendor", self.run_cli("seat", "build", ok=False).stderr)
+        # Overriding check to default other_vendor's vendor without changing other_vendor also fails early.
+        self.config(".jflow/config.json", seats={"check": claude})
+        self.assertIn("other_vendor", self.run_cli("seat", "build", ok=False).stderr)
+        # An external config fixing other_vendor to a different vendor (or disabling different_vendors) succeeds.
+        fix = self.config("fix.json", other_vendor=sol)
+        self.assertEqual(json.loads(self.run_cli("seat", "check", "--config", fix).stdout)["vendor"], "openai")
+        self.assertEqual(json.loads(self.run_cli("seat", "check", "--config", fix,
+                                                 "--builder-vendor", "google").stdout)["vendor"], "anthropic")
+        self.config(".jflow/config.json", seats={"check": claude}, different_vendors=False)
+        self.assertEqual(json.loads(self.run_cli("seat", "check").stdout)["vendor"], "anthropic")

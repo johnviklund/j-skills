@@ -177,15 +177,13 @@ def send(hub, item):
 
 
 def push(hub):
-    """Push HEAD to jflow/<issue>; with no executable pre-push hook, gitleaks scans unpushed commits first."""
+    """Push HEAD to jflow/<issue>; gitleaks always scans unpushed commits first."""
     real, remote = hub.real, "origin"
-    hook = Path(git(real, "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-push"))
-    if not (hook.is_file() and os.access(hook, os.X_OK)):
-        try:
-            p = subprocess.run(["gitleaks", "git", "--no-banner", "--redact", "--log-opts",
-                                f"HEAD --not --remotes={remote}", str(real)], capture_output=True, text=True)
-        except OSError:
-            raise SystemExit("gitleaks not found and no pre-push hook: install gitleaks; nothing was pushed")
-        if p.returncode:
-            raise SystemExit("gitleaks flagged unpushed commits, or failed: nothing was pushed\n" + (p.stdout + p.stderr)[-2000:])
+    try:
+        p = subprocess.run(["gitleaks", "git", "--no-banner", "--redact", "--log-opts",
+                            f"HEAD --not --remotes={remote}", str(real)], capture_output=True, text=True)
+    except OSError:
+        raise SystemExit("gitleaks not found: install gitleaks; nothing was pushed")
+    if p.returncode:
+        raise SystemExit("gitleaks flagged unpushed commits, or failed: nothing was pushed\n" + (p.stdout + p.stderr)[-2000:])
     git(real, "push", "-q", remote, f"HEAD:refs/heads/jflow/{hub.issue}")

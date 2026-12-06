@@ -624,6 +624,15 @@ class GitHubMode(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("--confirmed", out.stderr)
         self.record("spec", "--file", spec_file, "--confirmed")
+        # Opt-in via config JSON: accepted by seat validation and enforces --confirmed
+        subprocess.run(["git", "-C", str(self.repo), "config", "--unset", "jflow.confirmPublicWrites"], check=True)
+        (self.repo / ".jflow").mkdir(exist_ok=True)
+        (self.repo / ".jflow/config.json").write_text(json.dumps({"schema_version": 1, "confirm_public_writes": True}))
+        self.ok("seat", "build")
+        out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", spec_file)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("--confirmed", out.stderr)
+        self.record("spec", "--file", spec_file, "--confirmed")
 
     def add_origin_default(self, branch="main"):
         remote = self.tmp / "origin.git"

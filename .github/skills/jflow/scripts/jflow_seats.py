@@ -38,13 +38,16 @@ def seats(repo, explicit):
             d = json.loads(p.read_text("utf-8"))
             bad(secret(real_paths_out(d)), "secret-like value refused")
             bad(not isinstance(d, dict) or type(d.get("schema_version")) is not int or d["schema_version"] != 1, "schema_version must be 1")
-            bad(set(d) - {"schema_version", "seats", "rules", "different_vendors", "other_vendor", "mode", "knowledge"}, "unknown config field")
+            bad(set(d) - {"schema_version", "seats", "rules", "different_vendors", "other_vendor", "mode", "knowledge",
+                          "confirm_public_writes"}, "unknown config field")
             knowledge(d.get("knowledge"), bad)
             rules = d.get("rules", {})
             bad(not isinstance(rules, dict), "rules must be an object")
             for r, on in rules.items():
                 bad(r not in RULES or on is not True, "locked rule " + (r if r in RULES else "unknown"))
             bad("different_vendors" in d and type(d["different_vendors"]) is not bool, "different_vendors must be boolean")
+            bad("confirm_public_writes" in d and type(d["confirm_public_writes"]) is not bool,
+                "confirm_public_writes must be boolean")
             entries = d.get("seats", {})
             bad(not isinstance(entries, dict) or set(entries) - set(STEPS), "seats must name flow steps")
             for e in list(entries.values()) + ([d["other_vendor"]] if "other_vendor" in d else []):
@@ -59,6 +62,8 @@ def seats(repo, explicit):
             cfg.update({k: v for k, v in d.items() if k != "seats"})
         except (OSError, ValueError, RecursionError) as err:
             raise SystemExit(f"{p}: {err if type(err) is ValueError else 'cannot read valid config JSON'}")
+    if cfg["different_vendors"] and cfg["other_vendor"]["vendor"] == cfg["seats"]["check"]["vendor"]:
+        raise SystemExit("other_vendor must differ from the check seat's vendor when different_vendors is true")
     return cfg
 
 
