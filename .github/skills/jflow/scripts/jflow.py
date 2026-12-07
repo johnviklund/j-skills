@@ -41,12 +41,17 @@ def section(text, heading):
             if l.startswith("- ") and not re.match(r"- (none\.?|<none\b[^>]*>)\s*$", l, re.I)]
 
 
-def changed(repo, a, b):
+def diff_files(repo, a, b):
     try:
-        return any(f and (not f.startswith(".jflow/") or f == ".jflow/config.json")
-                   for f in git(repo, "diff", "--name-only", f"{a}..{b}").splitlines())
+        return [f for f in git(repo, "diff", "--name-only", "--no-renames", f"{a}..{b}").splitlines()
+                if f and (not f.startswith(".jflow/") or f == ".jflow/config.json")]
     except subprocess.CalledProcessError:
         return None
+
+
+def changed(repo, a, b):
+    fs = diff_files(repo, a, b)
+    return None if fs is None else bool(fs)
 
 
 def receipts_of(run):
@@ -206,9 +211,14 @@ def summary(repo, run):
     started = git(repo, "log", "--reverse", "--format=%cI", "--", sp).splitlines()
     ended = dt.datetime.fromisoformat(git(repo, "log", "-1", "--format=%cI", dones[-1])) if dones else dt.datetime.now(dt.timezone.utc)
     hours = round((ended - dt.datetime.fromisoformat(started[0])).total_seconds() / 3600, 1) if started else None
-    checks = [receipt_fields(p) for p in receipts_of(run)]
-    shas = [c["sha"] for c in checks] + [end]
-    fixes = sum(1 for a, b in zip(shas, shas[1:]) if a and changed(repo, a, b))
+    rpaths = receipts_of(run)
+    checks = [receipt_fields(p) for p in rpaths]
+    c_shas = [c["sha"] for c in checks]
+    fixes = sum(1 for a, b in zip(c_shas, c_shas[1:]) if a and b and changed(repo, a, b))
+    if checks and c_shas[-1] and (tail := diff_files(repo, c_shas[-1], end)):
+        clean = (checks[-1]["rows"] and set(checks[-1]["rows"]) <= {"PROVED", "ACCEPTED"}
+                 and not section(rpaths[-1].read_text("utf-8"), "Defects"))
+        fixes += not (clean and all(DOC_EXT.search(f) and not TEST_PATH.search(f) for f in tail))
     steps = [r for r in recs if r.get("step") in STEPS]
     sess = (max(1, sum(r["step"] == "spec" for r in steps)) + bool(checks or any(ls.values()))
             + len(checks) + sum(r["step"] in BUILDER_STEPS and r.get("session") == "fresh" for r in steps))
