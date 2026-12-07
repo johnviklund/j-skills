@@ -144,6 +144,94 @@ class RunRecord(unittest.TestCase):
         s = json.loads(self.jflow("summary", "demo", "--json"))
         self.assertEqual((s["sessions"], s["fix_rounds"], s["checks"]), (4, 1, 2))
 
+    def test_summary_doc_only_trailing_commit_rule(self):
+        start = self.git("rev-parse", "HEAD")
+
+        def reset():
+            self.git("reset", "-q", "--hard", start)
+            self.git("clean", "-fdq")
+            (self.run_dir / "receipts").mkdir(exist_ok=True)
+
+        def write_commit(files, msg):
+            for rel, text in files.items():
+                p = self.repo / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+            self.commit(msg)
+
+        def check(idx, v1, defects="- none", sha=None):
+            self.receipt(idx, v1, defects, sha)
+            self.jflow("record", "demo", "check", "--model", "sol", "--effort", "high")
+            self.commit(f"check-{idx}")
+
+        # Proof rows 1 (file mode) and 5: clean check-1 + DESIGN.md -> fix_rounds 0, docs > 0, next still asks check-2.
+        write_commit({"app.py": "a = 2\n"}, "build")
+        check(1, "PROVED")
+        write_commit({"DESIGN.md": "# Design\nUpdated.\n"}, "docs")
+        self.assertEqual((self.next()["step"], self.next()["n"]), ("check", 2))
+        s = json.loads(self.jflow("summary", "demo", "--json"))
+        self.assertEqual((s["fix_rounds"], s["docs"] > 0), (0, True))
+        done = self.jflow("record", "demo", "done", "--model", "opus", "--effort", "high")
+        self.assertIn("0 fix rounds", done)
+        self.assertIn("docs +2", done)
+
+        # ACCEPTED row verdict is also clean.
+        reset()
+        write_commit({"app.py": "a = 2\n"}, "build")
+        sha = self.git("rev-parse", "HEAD")
+        spec = self.run_dir / "spec.md"
+        spec.write_text(spec.read_text() + f'\n## Accepted\n- Row 1 · ok · "fine" · 2026-12-07 · {sha}\n')
+        self.commit("accept")
+        check(1, "ACCEPTED", sha=sha)
+        write_commit({"DESIGN.md": "# Design\nAccepted.\n"}, "docs")
+        s = json.loads(self.jflow("summary", "demo", "--json"))
+        self.assertEqual((s["fix_rounds"], s["docs"] > 0), (0, True))
+
+        # Proof row 2: multi-check run with real fix + clean check-2 + DESIGN.md -> checks 2, fix_rounds 1, docs > 0.
+        reset()
+        write_commit({"app.py": "a = 2\n"}, "build")
+        check(1, "BROKEN", "- 1. [use] app.py: x -> crash -> ok. Evidence: run")
+        write_commit({"app.py": "a = 3\n"}, "fix")
+        check(2, "PROVED")
+        write_commit({"DESIGN.md": "# Design\nUpdated.\n"}, "docs")
+        s = json.loads(self.jflow("summary", "demo", "--json"))
+        self.assertEqual((s["checks"], s["fix_rounds"], s["docs"] > 0), (2, 1, True))
+        self.assertIn("1 fix rounds", self.jflow("record", "demo", "done", "--model", "opus", "--effort", "high"))
+        done_rec = json.loads((self.run_dir / "run.jsonl").read_text().splitlines()[-1])["summary"]
+        self.assertEqual((done_rec["checks"], done_rec["fix_rounds"], done_rec["docs"] > 0), (2, 1, True))
+
+        # Proof row 3: any non-doc file in trailing span after clean check-1 still counts as fix_rounds 1.
+        for label, files in [("doc+code", {"DESIGN.md": "# d\n", "app.py": "a = 9\n"}),
+                             ("config", {".jflow/config.json": '{"schema_version": 1}\n'}),
+                             ("test-md", {"tests/fixture.md": "# fixture\n"})]:
+            with self.subTest(trailing=label):
+                reset()
+                write_commit({"app.py": "a = 2\n"}, "build")
+                check(1, "PROVED")
+                write_commit(files, label)
+                self.assertEqual(json.loads(self.jflow("summary", "demo", "--json"))["fix_rounds"], 1)
+
+        # Proof row 4: doc-only commit after non-clean final check or between checks still counts.
+        cases = [
+            ("defect", [("PROVED", "- 1. [use] app.py: x -> y -> z. Evidence: run")], {"DESIGN.md": "# d\n"}, 1),
+            ("waiting", [("WAITING", "- none")], {"DESIGN.md": "# d\n"}, 1),
+            ("carried", [("BROKEN", "- 1. [use] app.py: x -> y -> z. Evidence: run"),
+                         ("PROVED", "- 1. [use] app.py (carried from check-1): x -> y -> z. Evidence: run")],
+             {"DESIGN.md": "# d\n"}, 2),
+            ("between-checks", [("PROVED", "- none"), ("PROVED", "- none")], None, 1),
+        ]
+        for label, checks_spec, trailing, expected in cases:
+            with self.subTest(case=label):
+                reset()
+                write_commit({"app.py": "a = 2\n"}, "build")
+                for idx, (v1, defects) in enumerate(checks_spec, 1):
+                    if idx == 2:
+                        write_commit({"DESIGN.md": "# between\n"} if label == "between-checks" else {"app.py": "a = 3\n"}, "mid")
+                    check(idx, v1, defects)
+                if trailing:
+                    write_commit(trailing, "docs")
+                self.assertEqual(json.loads(self.jflow("summary", "demo", "--json"))["fix_rounds"], expected)
+
     def test_build_is_a_fresh_session_whatever_the_flag_says(self):
         build = json.loads(self.jflow("record", "demo", "build", "--model", "sol", "--effort", "high",
                                       "--session", "builder"))

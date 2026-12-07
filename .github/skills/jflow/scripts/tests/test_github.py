@@ -173,7 +173,7 @@ class GitHubMode(unittest.TestCase):
         self.state.write_text(json.dumps(s))
 
     def run_jflow(self, *args, path=None, env=None, repo=None, cwd=None):
-        full = {k: v for k, v in os.environ.items() if k != "JFLOW_CONFIG"}
+        full = {k: v for k, v in os.environ.items() if k not in ("JFLOW_CONFIG", "JFLOW_GH_LOCAL")}
         full.update(PATH=str(path or self.bin), GH_STUB=str(self.state), **(env or {}))
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd or repo or self.repo, env=full,
                               capture_output=True, text=True)
@@ -692,6 +692,26 @@ class GitHubMode(unittest.TestCase):
         out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", stale)
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("origin/main is 3 commits ahead of Base:", out.stderr)
+
+    def test_summary_and_done_exclude_doc_only_commit_after_clean_check(self):
+        self.record("spec", "--file", self.file("spec.md", self.spec()))
+        self.open_pr()
+        a = self.code()
+        self.record("check", "--file", self.file("r1.md", receipt(1, a)))
+        (self.repo / "DESIGN.md").write_text("# Design\nUpdated.\n")
+        self.git(self.repo, "add", "DESIGN.md")
+        self.git(self.repo, "commit", "-qm", "docs")
+        pre = json.loads(self.ok("summary", "#42", "--json"))
+        self.assertEqual(pre["fix_rounds"], 0)
+        self.assertGreater(pre["docs"], 0)
+        done_line = self.record("done")
+        self.assertIn("0 fix rounds", done_line)
+        self.assertIn("docs +2", done_line)
+        shown = self.ok("show", "#42")
+        run_lines = shown.split("==> run.jsonl <==\n", 1)[1].strip().splitlines()
+        done_rec = [json.loads(l) for l in run_lines if json.loads(l).get("step") == "done"][-1]
+        self.assertEqual(done_rec["summary"]["fix_rounds"], 0)
+        self.assertGreater(done_rec["summary"]["docs"], 0)
 
 
 if __name__ == "__main__":
