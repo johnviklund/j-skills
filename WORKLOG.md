@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-07 · #48 summary-doc-only-done-commit · `summary()` ignores doc-only trailing commits after a clean final check · gemini-4-neon
+- `jflow.py summary` now skips the trailing span from the final check commit to `end` when the final receipt has zero defects, including carried defects, every row verdict is `PROVED` or `ACCEPTED`, and every changed file outside `.jflow/` matches `DOC_EXT` and does not match `TEST_PATH`. Doc-only commits during `done` no longer inflate `fix_rounds` on clean runs while keeping `docs` line counts and `next` behavior unchanged. One `[edge]` defect from check-1 stays open: git quotes non-ASCII and tab filenames in `git diff --name-only`, so those doc names still count as a fix round.
+- Commits: c3aabe4 and this done commit
+- jflow: 3 sessions · 0 fix rounds · 6 rows · 0 accepted · check 1 defects · net code +10 · tests +108 · docs +0
+
 ## 2026-12-05 · #45 jflow-step-usage · `jflow.py record` and new `jflow.py usage` store token counts, active time and routing · claude-opus-5-5
 - `record` takes optional `--input-tokens`, `--cached-input-tokens`, `--cache-write-input-tokens`, `--output-tokens`, `--active-seconds`, `--lane`, `--harness`, `--selection-policy` and `--usage-json FILE`, and writes them only when given. `jflow.py usage <slug> --step S` adds them after a headless CLI exits, as one `step: "usage"` record that flow counts ignore. Until now every run had null tokens and only spec-to-done wall-clock time. Two `[edge]` defects from check-1 stay open: a bad JSON type hidden by a CLI override, and an OverflowError on a huge `active_seconds`.
 - Commits: e90fd44 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - With no linked pull request and code past `Base`, `jflow_gh.py` now says `HEAD is on <branch>` (or `HEAD is detached`), `not jflow/<issue>`, and tells the user to check out `Base` or `jflow/<issue>`. Before this, it asked for a draft PR, which led agents to open blank pull requests from the wrong branch.
 - Commits: 08c436f
 - jflow: 3 sessions · 0 fix rounds · 6 rows · 0 accepted · check clean · net code +6 · tests +18 · docs +0
-
-## 2026-11-26 · #14 jflow-build-fast-lint · builders run the fast static checks AGENTS.md lists and never silence them · claude-opus-5-5
-- `references/build.md` now tells builders to run the lint and typecheck commands `AGENTS.md` lists before each `build` and `fix` commit, and to leave slow suites to `jflow done`. They may not silence a rule, weaken its severity or launder a type with an unsafe cast unless the exception has both an inline justification and a note in `notes.md`. Before this, lint errors first showed up at done, after check had passed.
-- Commits: 760afc1
-- jflow: 3 sessions · 0 fix rounds · 6 rows · 0 accepted · check clean · net code +0 · tests +0 · docs +6
