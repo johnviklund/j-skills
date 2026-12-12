@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-12 · #51 · Both memory skills follow the active worktree’s layout · claude-opus-5-5
+- Keep the index, pages, archive and proposals together. Stale proposals leave both layouts intact, and new pages resolve after the last page was archived.
+- Commits: e638f92, 08a89b6, eb9a956, 222221e, e6d995c
+- jflow: 5 sessions · 2 fix rounds · 5 rows · 0 accepted · check 1 defects · net code +0 · tests +191 · docs +50
+
 ## 2026-12-07 · #48 summary-doc-only-done-commit · `summary()` ignores doc-only trailing commits after a clean final check · gemini-4-neon
 - `jflow.py summary` now skips the trailing span from the final check commit to `end` when the final receipt has zero defects, including carried defects, every row verdict is `PROVED` or `ACCEPTED`, and every changed file outside `.jflow/` matches `DOC_EXT` and does not match `TEST_PATH`. Doc-only commits during `done` no longer inflate `fix_rounds` on clean runs while keeping `docs` line counts and `next` behavior unchanged. One `[edge]` defect from check-1 stays open: git quotes non-ASCII and tab filenames in `git diff --name-only`, so those doc names still count as a fix round.
 - Commits: c3aabe4 and this done commit
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `jflow.py` drops from 30,179 to 26,895 of its 30,200 bytes: the seat, config and secret code moved unchanged into `scripts/jflow_seats.py`. `SKILL.md` plus `references/check.md` drops from 13,999 to 12,971 of 14,000 bytes by cutting repeated prose, with every rule kept. Three `TODO.md` items were waiting for this room.
 - Commits: 48c1506
 - jflow: 3 sessions · 0 fix rounds · 5 rows · 0 accepted · check clean · net code +8 · tests +0 · docs -14
-
-## 2026-11-26 · #11 jflow-wrong-branch-error · GitHub mode names a wrong checkout instead of asking for a draft PR · claude-opus-5-5
-- With no linked pull request and code past `Base`, `jflow_gh.py` now says `HEAD is on <branch>` (or `HEAD is detached`), `not jflow/<issue>`, and tells the user to check out `Base` or `jflow/<issue>`. Before this, it asked for a draft PR, which led agents to open blank pull requests from the wrong branch.
-- Commits: 08c436f
-- jflow: 3 sessions · 0 fix rounds · 6 rows · 0 accepted · check clean · net code +6 · tests +18 · docs +0
