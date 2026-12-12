@@ -232,7 +232,9 @@ Print:
     if [ -f MEMORY_ARCHIVE.proposed.md ]; then mv MEMORY_ARCHIVE.proposed.md MEMORY_ARCHIVE.md; fi  # archive first: nothing is dropped before it lands
     set -- MEMORY.md memory
     if [ -e MEMORY_ARCHIVE.md ]; then set -- "$@" MEMORY_ARCHIVE.md; fi
-    git rm -rq --ignore-unmatch memory && mv memory.proposed memory && mv MEMORY.proposed.md MEMORY.md
+    git rm -rq --ignore-unmatch memory
+    if [ -d memory ]; then find memory -depth -type d -exec rmdir {} +; fi  # empty folders stay after git rm; mv would nest the pages inside them
+    mv memory.proposed memory && mv MEMORY.proposed.md MEMORY.md
     git add -A -- "$@" && git commit -qm "memory.compact: <N> → <M> pages" -- "$@"
   )
   ```
