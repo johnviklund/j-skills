@@ -2,8 +2,9 @@
 name: memory.compact
 description: >
   Compact and reconcile the repo's memory pages (memory/<slug>.md, indexed by
-  MEMORY.md, both under brain/ when the repo has one): merge pages that make the same claim, split legacy inline
-  MEMORY.md entries into pages, and identify stale, superseded, archive-only,
+  MEMORY.md, both under brain/ when the repo has one): merge pages that make
+  the same claim, split legacy inline MEMORY.md entries into pages, and
+  identify stale, superseded, archive-only,
   doctrine-misfiled, and skill-promotion-candidate pages (Occurrences 3+),
   producing a proposed index and page set. Reads done .jflow runs
   and existing skill frontmatter as context. Run manually when memory feels
