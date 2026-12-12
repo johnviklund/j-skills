@@ -76,9 +76,9 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
 
 - Step 1: unfixed `[edge]` defects may stay open. Each one becomes a caveat in the pull request
   description; it needs no `## Accepted` line.
-- Step 2: ask nothing and wait for no one. Make each `PRODUCT.md` or `DESIGN.md` edit directly in
-  the pull request diff and commit it, so the reviewer sees it there. Human checks and Maybes go
-  under **What you need to do**.
+- Step 2: put Human checks and Maybes under **What you need to do**. After the newest clean check,
+  only `done_policy.bookkeeping_paths` (default `WORKLOG.md`) may change without re-running `check`;
+  `protected_paths` (default `PRODUCT.md`, `DESIGN.md`, `docs/`) need explicit permission.
 - Steps 5 and 6: never edit `TODO.md`. Put kept open items or reusable `drive.py` verbs in the
   separate `Backlog spillovers, optional:` block below, never in post-merge chores.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact

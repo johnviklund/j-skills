@@ -18,6 +18,8 @@ import tempfile
 from pathlib import Path
 
 import jflow_local
+import jflow_safety as safety
+import jflow_seats
 
 URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)/?")
 MARK = re.compile(r"<!-- jflow:(spec|accepted|notes|receipt|record) v1((?: [a-z]+=[\w.#-]+)*) -->\n?")
@@ -143,6 +145,7 @@ class Hub:
 
     def __init__(self, a, real, m):
         self.real, self.head = real, git(real, "rev-parse", "HEAD")
+        self.done_policy = jflow_seats.done_policy(real, getattr(a, "config", None))
         self.box = jflow_local.Box(real, m[2] if m and m.re is URL else m[1] if m else a.slug)
         self.trust, self.me = {}, None
         if self.box.local:
@@ -232,6 +235,7 @@ class Hub:
                     raise SystemExit(
                         f"origin/{self.default} is {ahead} commit{'' if ahead == 1 else 's'} ahead of Base: "
                         f"{spec_base}: pull {self.default}, update Base: to HEAD, and rerun record spec")
+        self.events = events
         self.repo, self.run = self.replay(events)
 
     def api(self, path, body=None, missing=False, method=None):
@@ -240,7 +244,8 @@ class Hub:
     def write(self, path, body=None, missing=False, method=None):
         """A GitHub write: queued in the outbox in local-only mode, sent now otherwise."""
         if self.box.local:
-            self.box.queue({"op": "api", "path": path, "body": body, "missing": missing, "method": method})
+            self.box.queue({"op": "api", "path": path, "body": body, "missing": missing, "method": method,
+                            "nwo": self.nwo, "issue": self.issue})
             return body or {}
         return self.api(path, body, missing=missing, method=method)
 
@@ -280,6 +285,47 @@ class Hub:
         return min((i["number"] for i in self.api(f"repos/{self.nwo}/issues?state=all&per_page=100")
                     if i.get("title") == f"jflow: {slug}" and "pull_request" not in i), default=None)
 
+    def parse_raw_events(self, raw_comments):
+        events = []
+        for c in raw_comments:
+            body = (c.get("body") or "").replace("\r\n", "\n")
+            mark = MARK.match(body)
+            if not mark:
+                continue
+            attrs = dict(x.split("=", 1) for x in mark[2].split())
+            events.append((c["created_at"], c["id"], mark[1], attrs, body[mark.end():], body))
+        events.sort(key=lambda e: e[:2])
+        return events
+
+    def current_events(self, queued_items=()):
+        """All trusted events currently on GitHub (or staged snapshot + outbox in local mode) plus optional queued_items."""
+        if self.box.local:
+            return list(self.events)
+        raw = []
+        for number in filter(None, (self.issue, self.pr)):
+            raw += [c for c in self.api(f"repos/{self.nwo}/issues/{number}/comments?per_page=100")
+                    if MARK.match((c.get("body") or "").replace("\r\n", "\n"))
+                    and self.trusted((c.get("user") or {}).get("login"))]
+        floor = max((c["created_at"] for c in raw), default="")
+        for i, it in enumerate(queued_items):
+            if it.get("op") == "api" and str(it.get("path", "")).endswith("/comments"):
+                b = (it.get("body") or {}).get("body") or ""
+                if MARK.match(b.replace("\r\n", "\n")):
+                    raw.append({"created_at": max(it.get("at", ""), floor), "id": 10 ** 12 + i, "body": b})
+        return self.parse_raw_events(raw)
+
+    @staticmethod
+    def _git_raw(repo, *args, check=True):
+        p = subprocess.run(["git", "-C", str(repo), *args], check=check, capture_output=True, text=True)
+        return p.stdout.strip() if check else p
+
+    def verify_done_proof(self, head_sha=None, *, check_dirty=True, queued_items=()):
+        """Verify candidate commit (and working tree) against the latest applicable clean receipt."""
+        events = self.current_events(queued_items=queued_items)
+        return safety.verify_done_proof_events(
+            self._git_raw, self.real, events, head_sha or self.head, self.done_policy,
+            check_dirty=check_dirty, pr_mode=True)
+
     @staticmethod
     def records(events):
         out = []
@@ -311,9 +357,16 @@ class Hub:
             elif kind == "receipt":
                 receipts[attrs.get("n", "0")], checked = body, spec
             records = self.records(events[:i + 1])
-            # Only a done after the newest spec counts: a spec posted after done starts the run again,
-            # and summary's end then is the latest done, not a superseded one.
-            done = done or i > last_spec and kind == "record" and records[-1].get("step") == "done"
+            # Only an authoritative done after the newest spec whose commit and HEAD pass candidate-tree proof
+            # validation counts: a stale queued or posted done record never suppresses a recheck.
+            if not done and i > last_spec and kind == "record" and records[-1].get("step") == "done":
+                done_sha = records[-1].get("sha") or attrs.get("sha")
+                ok_d, _, _ = safety.verify_done_proof_events(
+                    self._git_raw, self.real, events[:i], done_sha, self.done_policy, check_dirty=False, pr_mode=True)
+                ok_h, _, _ = (safety.verify_done_proof_events(
+                    self._git_raw, self.real, events[:i], self.head, self.done_policy, check_dirty=False, pr_mode=True)
+                    if ok_d else (False, None, None))
+                done = bool(ok_d and ok_h)
             if spec is not None:
                 text = spec.rstrip("\n") + "\n" + ("\n## Accepted\n" + "\n".join(accepted) + "\n") * bool(accepted)
                 files["spec.md"] = re.sub(r"^Status: ready", "Status: done", text, flags=re.M) if done else text
@@ -355,6 +408,8 @@ class Hub:
     def post(self, step, entry):
         """Post the step's spec, receipt or Accepted lines, then its record."""
         entry["sha"] = self.head
+        if step == "spec" and self.box.local:
+            raise SystemExit("record spec needs live GitHub access: run it outside a local worker step")
         if step == "spec" and not self.issue:
             if self.box.local:
                 raise SystemExit(f"no issue for {self.slug}: record spec once without JFLOW_GH_LOCAL to open it")
@@ -385,7 +440,12 @@ class Hub:
         return ((issue.get("assignees") or [{}])[0] or {}).get("login")
 
     def note(self, a):
-        self.comment(self.pr, "notes", Path(a.file).read_text("utf-8"))
+        text = Path(a.file).read_text("utf-8")
+        if self.box.local:
+            err = safety.validate_local_note(text)
+            if err:
+                raise SystemExit(err)
+        self.comment(self.pr, "notes", text)
         print(f"{'queued' if self.box.local else 'posted'} a jflow note for {self.slug}")
 
     def show(self, a):

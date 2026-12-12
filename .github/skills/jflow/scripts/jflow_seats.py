@@ -4,6 +4,8 @@ import os
 import re
 from pathlib import Path
 
+from jflow_safety import DEFAULT_BOOKKEEPING, DEFAULT_PROTECTED
+
 SKILL = Path(__file__).resolve().parents[1]
 FLOW = json.loads((SKILL / "flow.json").read_text("utf-8"))
 STEPS = tuple(FLOW["steps"])
@@ -39,8 +41,9 @@ def seats(repo, explicit):
             bad(secret(real_paths_out(d)), "secret-like value refused")
             bad(not isinstance(d, dict) or type(d.get("schema_version")) is not int or d["schema_version"] != 1, "schema_version must be 1")
             bad(set(d) - {"schema_version", "seats", "rules", "different_vendors", "other_vendor", "mode", "knowledge",
-                          "confirm_public_writes"}, "unknown config field")
+                          "confirm_public_writes", "done_policy"}, "unknown config field")
             knowledge(d.get("knowledge"), bad)
+            check_done_policy(d.get("done_policy"), bad)
             rules = d.get("rules", {})
             bad(not isinstance(rules, dict), "rules must be an object")
             for r, on in rules.items():
@@ -82,6 +85,33 @@ def real_paths_out(d):
             p = os.path.dirname(p)
         return c[len(p):]
     return dict(d, knowledge=dict(k, command=[rest(c) for c in k["command"]]))
+
+
+def check_done_policy(p, bad):
+    """Validate optional done_policy: {bookkeeping_paths: [...], protected_paths: [...]}."""
+    if p is None:
+        return
+    bad(not isinstance(p, dict) or set(p) - {"bookkeeping_paths", "protected_paths"},
+        "done_policy must be an object with bookkeeping_paths and/or protected_paths")
+    for key in ("bookkeeping_paths", "protected_paths"):
+        if key not in p:
+            continue
+        vals = p[key]
+        bad(not isinstance(vals, list) or any(not isinstance(x, str) or not x.strip() for x in vals),
+            f"done_policy.{key} must be a list of non-empty relative path strings")
+        for x in vals:
+            bad(x.startswith(("/", "~")) or ".." in Path(x).parts or "\n" in x or "\r" in x,
+                f"done_policy.{key} holds an invalid path: {x!r}")
+
+
+def done_policy(repo, explicit=None):
+    """Effective done_policy for repo: merged config overrides or safe defaults."""
+    cfg = seats(repo, explicit)
+    raw = cfg.get("done_policy") or {}
+    return {
+        "bookkeeping_paths": list(raw.get("bookkeeping_paths", DEFAULT_BOOKKEEPING)),
+        "protected_paths": list(raw.get("protected_paths", DEFAULT_PROTECTED)),
+    }
 
 
 def knowledge(k, bad):

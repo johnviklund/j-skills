@@ -59,7 +59,16 @@ comment's first line, the marker, so never post a jflow comment by hand:
 `.jflow/` other than `.jflow/config.json`), staged or committed, and
 when anyone has edited, unmarked or deleted the spec comment since `record spec`. To change the
 spec, run `jflow spec` again: it posts a new spec comment and records it, and `next` then asks for a
-check, so every row runs again.
+check, so every row runs again. A spec with any `live` Proof row must declare a non-none `Gate:`;
+existing ambiguous runs with `WAITING` rows and `Gate: none` stop for the human instead of running
+`live`, and `Ask first` blocks premature code committed without an approved approach.
+
+`pr ready`, `record done`, `validate done`, `sync`, and comment replay validate the candidate tree
+and working tree against the newest applicable clean receipt using `done_policy` in config
+(`bookkeeping_paths`, default `["WORKLOG.md"]`; `protected_paths`, default
+`["PRODUCT.md", "DESIGN.md", "docs/"]`). Unverified code, tests, config, uncommitted changes, or
+unapproved protected paths fail `pr ready`/`record done` and return `next` to `check` — a stale
+queued or posted `done` record never suppresses a recheck.
 
 ## Spec
 
@@ -123,13 +132,15 @@ plain slug. The handshake has three parts:
 2. The step runs with `JFLOW_GH_LOCAL=1`. `show`, `next`, `validate`, `summary`, `checklist`,
    `note`, `record`, `learn`, `recall`, `usage` and `pr` read the snapshot plus the queued writes, append new writes to
    `outbox.jsonl`, and never run `gh` or `git push`. A `pr create` counts as the linked pull
-   request until GitHub numbers it. Without a snapshot they stop and name `stage`.
-3. After the step, the host runs `jflow.py sync <slug>` with live access. It sends the queued
-   writes in order and drops each one once GitHub has it, so a retry after a failure sends only
-   the rest. It pushes `HEAD` to `jflow/<issue>` before it opens or readies the pull request and
-   for each `pr push`. `gitleaks` always scans the unpushed commits first, even when a `pre-push`
-   hook exists; a finding or a missing `gitleaks` stops the push. `sync` asks for `--confirmed` when the
-   repo opts into `confirm_public_writes`. It then deletes the snapshot, so the next step stages again.
+   request until GitHub numbers it. Without a snapshot they stop and name `stage`. Under
+   `JFLOW_GH_LOCAL=1`, `note` refuses wait-point `Yes:` directives and `record spec` is refused.
+3. After the step, the host runs `jflow.py sync <slug>` with live access (optionally passing
+   `--expected-sha`, `--expected-branch`, `--expected-nwo`, `--expected-issue`,
+   `--expected-remote-sha`, and `--allow-pushed-sha` from host-side provenance). It validates the
+   checkout, explicit commit SHA, remote ref and candidate-tree proof before sending any queued
+   write, pushes `<sha>:refs/heads/jflow/<issue>` after a `gitleaks` scan, and drops each item once
+   GitHub has it so retries send only the rest. When the host sets `JFLOW_TRUSTED_DECISIONS` outside
+   `JFLOW_GH_LOCAL=1`, `jflow.py next` honors only decisions bound in that trusted ledger.
 
 `stage` and `sync` refuse to run under `JFLOW_GH_LOCAL=1`. Without it, `next` and `stage` refuse
 while the outbox holds writes, and tell you to run `sync` first. `record spec` for a plain slug

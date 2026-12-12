@@ -31,6 +31,13 @@ def add_args(sub):
     pr.add_argument("action", choices=("create", "edit", "ready", "push"))
     pr.add_argument("--title", help="pr create: the pull request title")
     pr.add_argument("--body-file", help="pr edit: the new pull request description")
+    sync.add_argument("--expected-sha", help="sync: verify HEAD and push this exact commit SHA")
+    sync.add_argument("--expected-branch", help="sync: verify current branch before syncing")
+    sync.add_argument("--expected-nwo", help="sync: verify repository owner/name before syncing")
+    sync.add_argument("--expected-issue", type=int, help="sync: verify issue number before syncing")
+    sync.add_argument("--expected-remote-sha", help="sync: verify remote target ref SHA before pushing (empty for absent)")
+    sync.add_argument("--allow-pushed-sha", action="store_true",
+                      help="sync: allow remote target ref to already equal --expected-sha on retry")
     return pr, stage, sync
 
 
@@ -104,12 +111,79 @@ def stage(hub, a):
           + f", {len(hub.raw)} jflow comments in {hub.box.dir}")
 
 
+def remote_ref_sha(repo, remote, ref):
+    """Current SHA of ref on remote via git ls-remote, or None if the ref does not exist."""
+    p = subprocess.run(["git", "-C", str(repo), "ls-remote", "--heads", remote, ref],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise SystemExit(f"git ls-remote {remote} {ref} failed: " + ((p.stderr.strip().splitlines() or ["?"])[0]))
+    for line in p.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == ref:
+            return parts[0]
+    return None
+
+
+def is_ancestor(repo, ancestor, descendant):
+    if not ancestor or not descendant:
+        return False
+    return subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", ancestor, descendant],
+                          capture_output=True, text=True).returncode == 0
+
+
 def sync(hub, a):
     items = hub.box.items()
     if items:
         hub.confirm(a)
+    exp_nwo = getattr(a, "expected_nwo", None)
+    exp_issue = getattr(a, "expected_issue", None)
+    exp_branch = getattr(a, "expected_branch", None)
+    exp_sha = getattr(a, "expected_sha", None)
+    exp_remote = getattr(a, "expected_remote_sha", None)
+    allow_pushed = bool(getattr(a, "allow_pushed_sha", False))
+    if exp_nwo and exp_nwo.lower() != (hub.nwo or "").lower():
+        raise SystemExit(f"sync refused: repo {hub.nwo!r} does not match expected {exp_nwo!r}; nothing was synced")
+    if exp_issue is not None and exp_issue != hub.issue:
+        raise SystemExit(f"sync refused: issue #{hub.issue} does not match expected #{exp_issue}; nothing was synced")
+    branch_now = git(hub.real, "branch", "--show-current")
+    head_now = git(hub.real, "rev-parse", "HEAD")
+    if exp_branch is not None and branch_now != exp_branch:
+        raise SystemExit(f"sync refused: checkout is on {branch_now or 'detached HEAD'}, expected {exp_branch}; nothing was synced")
+    if exp_sha and head_now != exp_sha:
+        raise SystemExit(f"sync refused: local HEAD is {head_now[:12]}, expected {exp_sha[:12]}; nothing was synced")
+    push_sha = exp_sha or head_now
+    has_push = False
     for item in items:
-        send(hub, item)
+        if item.get("nwo") and str(item["nwo"]).lower() != (hub.nwo or "").lower():
+            raise SystemExit(f"sync refused: queued item repo {item['nwo']!r} does not match {hub.nwo!r}; nothing was synced")
+        if item.get("issue") is not None and int(item["issue"]) != hub.issue:
+            raise SystemExit(f"sync refused: queued item issue #{item['issue']} does not match #{hub.issue}; nothing was synced")
+        if item.get("op") == "pr":
+            if item.get("do") in ("push", "create", "ready"):
+                has_push = True
+            if item.get("branch") and exp_branch is None and branch_now != item["branch"]:
+                raise SystemExit(f"sync refused: checkout is on {branch_now or 'detached HEAD'}, queued on {item['branch']}; nothing was synced")
+            if item.get("sha") and not is_ancestor(hub.real, item["sha"], push_sha):
+                raise SystemExit(f"sync refused: queued commit {item['sha'][:12]} is not an ancestor of {push_sha[:12]}; nothing was synced")
+    if has_push and exp_remote is not None:
+        ref = f"refs/heads/jflow/{hub.issue}"
+        actual_remote = remote_ref_sha(hub.real, "origin", ref)
+        want = exp_remote or None
+        allowed = {want} | ({push_sha} if allow_pushed else set())
+        if actual_remote not in allowed:
+            raise SystemExit(f"sync refused: remote {ref} is {actual_remote or '<absent>'}, expected {want or '<absent>'}; nothing was synced")
+    # Priority 3: validate candidate tree against latest applicable clean receipt before publishing pr ready or done record.
+    for idx, item in enumerate(items):
+        is_ready = item.get("op") == "pr" and item.get("do") == "ready"
+        is_done_rec = (item.get("op") == "api" and str(item.get("path", "")).endswith("/comments")
+                       and "jflow:record" in ((item.get("body") or {}).get("body") or "")
+                       and re.search(r'"step"\s*:\s*"done"', ((item.get("body") or {}).get("body") or "")))
+        if is_ready or is_done_rec:
+            ok, err, _ = hub.verify_done_proof(head_sha=push_sha, check_dirty=True, queued_items=items[:idx])
+            if not ok:
+                raise SystemExit(f"sync refused: stale proof before publishing done/ready: {err}; nothing was synced")
+    for item in items:
+        send(hub, item, push_sha=push_sha)
         hub.box.drop()
     # The snapshot no longer matches GitHub: the next local step stages again.
     (hub.box.dir / "snapshot.json").unlink(missing_ok=True)
@@ -117,7 +191,9 @@ def sync(hub, a):
 
 
 def pr(hub, a):
-    item = {"op": "pr", "do": a.action}
+    branch_now = git(hub.real, "branch", "--show-current")
+    item = {"op": "pr", "do": a.action, "sha": hub.head, "branch": branch_now,
+            "nwo": hub.nwo, "issue": hub.issue, "target_ref": f"refs/heads/jflow/{hub.issue}"}
     if a.action == "create":
         if not a.title:
             raise SystemExit("pr create needs --title")
@@ -130,14 +206,18 @@ def pr(hub, a):
         if not a.body_file:
             raise SystemExit("pr edit needs --body-file")
         item["body"] = Path(a.body_file).read_text("utf-8")
+    if a.action == "ready":
+        ok, err, _ = hub.verify_done_proof(head_sha=hub.head, check_dirty=True)
+        if not ok:
+            raise SystemExit(f"pr ready refused: {err}")
     if hub.box.local:
         hub.box.queue(item)
         return print(f"queued pr {a.action} for {hub.slug}: jflow.py sync sends it")
-    send(hub, item)
+    send(hub, item, push_sha=hub.head)
     print(f"pr {a.action} done for {hub.slug}" + (f": PR #{hub.pr}" if hub.pr else ""))
 
 
-def send(hub, item):
+def send(hub, item, push_sha=None):
     """One outbox item, live."""
     if item["op"] == "api":
         path = item["path"]
@@ -157,7 +237,7 @@ def send(hub, item):
         return hub.api(path, item["body"], missing=item["missing"], method=item["method"])
     do = item["do"]
     if do in ("push", "create", "ready"):
-        push(hub)  # GitHub opens or readies a pull request only for a branch it has
+        push(hub, sha=push_sha)  # GitHub opens or readies a pull request only for a branch it has
     if do == "create":
         if hub.pr and hub.api(f"repos/{hub.nwo}/pulls/{hub.pr}").get("state") == "open":
             return  # a retried sync, or a PR opened by hand: reuse it
@@ -176,14 +256,17 @@ def send(hub, item):
             raise SystemExit("gh pr ready failed: " + (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[0])
 
 
-def push(hub):
-    """Push HEAD to jflow/<issue>; gitleaks always scans unpushed commits first."""
+def push(hub, sha=None):
+    """Push the explicit validated commit SHA to jflow/<issue>; gitleaks always scans unpushed commits first."""
     real, remote = hub.real, "origin"
+    target_sha = sha or hub.head
+    if not target_sha or not re.fullmatch(r"[0-9a-fA-F]{7,40}", target_sha):
+        raise SystemExit(f"push refused: invalid target commit SHA {target_sha!r}; nothing was pushed")
     try:
         p = subprocess.run(["gitleaks", "git", "--no-banner", "--redact", "--log-opts",
-                            f"HEAD --not --remotes={remote}", str(real)], capture_output=True, text=True)
+                            f"{target_sha} --not --remotes={remote}", str(real)], capture_output=True, text=True)
     except OSError:
         raise SystemExit("gitleaks not found: install gitleaks; nothing was pushed")
     if p.returncode:
         raise SystemExit("gitleaks flagged unpushed commits, or failed: nothing was pushed\n" + (p.stdout + p.stderr)[-2000:])
-    git(real, "push", "-q", remote, f"HEAD:refs/heads/jflow/{hub.issue}")
+    git(real, "push", "-q", remote, f"{target_sha}:refs/heads/jflow/{hub.issue}")
