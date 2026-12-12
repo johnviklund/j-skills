@@ -74,8 +74,11 @@ class Validation(unittest.TestCase):
                 path.write_text(good.replace(before, after))
                 self.assert_bad('spec', fault)
         for status in ('ready', 'done'):
-            path.write_text(good.replace('ready', status).replace('| new | red', '| live | red'))
+            path.write_text(good.replace('ready', status).replace('| new | red', '| live | red').replace('- Gate: none.', '- Gate: deploy.'))
             self.assert_clean('spec')
+        # A live proof row with Gate: none is refused.
+        path.write_text(good.replace('| new | red', '| live | red'))
+        self.assert_bad('spec', 'Gate')
 
     def test_receipt_faults_and_evidence_boundary(self):
         self.receipt(1, 'PROVED', '- 1. app.py: input -> bad -> good. Evidence: run, bad')

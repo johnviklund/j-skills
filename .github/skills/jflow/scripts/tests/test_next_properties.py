@@ -28,7 +28,8 @@ SHAPES = {"proved": (["PROVED"], []), "edge": (["PROVED"], ["edge"]), "waiting":
           "fix": (["PROVED", "BROKEN"], ["use", None]), "any": (VERDICTS, ["use", "edge", None])}
 STORIES = ["pre", "proved", "edge", "stuck", "waiting", "fix", "late", "carried"]
 MAYBES = ["- <none>", "- none", "- None of the retries are logged", "- slow on a cold cache"]
-KINDS = {"approach": "approve the approach", "cap": "checks used of", "stuck": "could not prove",
+KINDS = {"approach": "approve the approach", "ask_first_code": "requires an approved approach",
+         "missing_gate": "has no valid gate", "cap": "checks used of", "stuck": "could not prove",
          "carried": "carried unchanged across two checks", "edge": "every open defect is [edge]",
          "gate": "the live gate", "done": "answer these before done"}
 
@@ -151,7 +152,9 @@ def generate(seed, repo):
     cap = counted >= allowed
     after = any(v != "early" for v in acc.values())
     real_maybe = MAYBES.index(maybe) >= 2
-    if late and (not (cap and after) or open_tags or set(open_rows) - {"PROVED"}):
+    if d["ask"] != "nothing" and "approach" not in d["yes"]:
+        step = "human:ask_first_code"
+    elif late and (not (cap and after) or open_tags or set(open_rows) - {"PROVED"}):
         step = "check"
     elif "BROKEN" in open_rows or open_use - carried2:
         step = "fix"
@@ -161,8 +164,8 @@ def generate(seed, repo):
         step = "human:stuck"
     elif open_tags:
         step = "human:edge"
-    elif "WAITING" in open_rows and not d["live_done"]:
-        step = "human:gate" if d["gate"] != "none" and "gate" not in d["yes"] else "live"
+    elif "WAITING" in open_rows and not (d["live_done"] and d["gate"] != "none" and "gate" in d["yes"]):
+        step = "human:missing_gate" if d["gate"] == "none" else ("human:gate" if "gate" not in d["yes"] else "live")
     elif "WAITING" in open_rows:
         step = "check"
     else:
