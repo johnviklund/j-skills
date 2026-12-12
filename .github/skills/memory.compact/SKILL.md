@@ -2,7 +2,7 @@
 name: memory.compact
 description: >
   Compact and reconcile the repo's memory pages (memory/<slug>.md, indexed by
-  MEMORY.md): merge pages that make the same claim, split legacy inline
+  MEMORY.md, both under brain/ when the repo has one): merge pages that make the same claim, split legacy inline
   MEMORY.md entries into pages, and identify stale, superseded, archive-only,
   doctrine-misfiled, and skill-promotion-candidate pages (Occurrences 3+),
   producing a proposed index and page set. Reads done .jflow runs
@@ -18,8 +18,10 @@ Reduce memory to its essential active pages without losing audit trail or search
 
 ## Memory Layers
 
-Read `memory.remember`'s *Memory Layers* and *Memory schema — pages, not entries*
-for layer owners and page shape; use them throughout this proposal-only pass.
+Read `memory.remember`'s *Where memory lives*, *Memory Layers* and *Memory schema — pages, not
+entries* for the memory folder, layer owners and page shape; use them throughout this
+proposal-only pass. Every memory path below is relative to that folder, `<mem>`: the index, the
+pages, the archive, the proposals and the acceptance commands. Leave the other layout alone.
 
 ## When to Use
 
@@ -161,7 +163,8 @@ Look for:
 
 ### 6. Produce output
 
-The first run for a repo or major cleanup must be proposal-only. Write the proposed index to
+The first run for a repo or major cleanup must be proposal-only. Write every proposal file in
+`<mem>`, beside the index it replaces. Write the proposed index to
 **`MEMORY.proposed.md`** and the proposed page set to **`memory.proposed/`** (a full mirror of
 `memory/` as it should be after the pass — every page, changed or not, so acceptance is a single
 swap). When pages should move to the archive, also write **`MEMORY_ARCHIVE.proposed.md`**; if the
@@ -207,23 +210,36 @@ Print:
   bar is genuinely cleared)
 - Plugin-name collisions found, named explicitly
 - Cross-file duplication report across README/AGENTS/pages/archive/skills/design
-- Instruction: **"Review: `diff MEMORY.md MEMORY.proposed.md` and `diff -r memory memory.proposed`"**
-- If archive changes were proposed: **"Review the archive diff: `diff MEMORY_ARCHIVE.md MEMORY_ARCHIVE.proposed.md`"**
+- Instruction, with `<mem>` filled in: **"Review: `cd <mem> && diff MEMORY.md MEMORY.proposed.md; diff -r memory memory.proposed`"**
+- If archive changes were proposed: **"Review the archive diff: `cd <mem> && diff MEMORY_ARCHIVE.md MEMORY_ARCHIVE.proposed.md`"**
 - If skill-promotion candidates were found: **"Review the candidates: `cat skill-promotion-candidates.proposed.md`"**
 - Instruction — **accept as one guarded sequence, never piecemeal** (print it filled in with the
-  proposal's `Source:` sha):
+  proposal's `Source:` sha). It finds `<mem>` with `memory.remember`'s rule and works only there:
   ```sh
-  git diff --quiet <source-sha> HEAD -- MEMORY.md memory MEMORY_ARCHIVE.md \
-    && git diff --quiet -- MEMORY.md memory MEMORY_ARCHIVE.md \
-    || { echo "memory changed since the proposal — re-run memory.compact"; exit 1; }
-  [ -f MEMORY_ARCHIVE.proposed.md ] && mv MEMORY_ARCHIVE.proposed.md MEMORY_ARCHIVE.md   # archive first: nothing is dropped before it lands
-  git rm -rq memory && mv memory.proposed memory && mv MEMORY.proposed.md MEMORY.md
-  git add MEMORY.md memory MEMORY_ARCHIVE.md && git commit -m "memory.compact: <N> → <M> pages"
+  (
+    set -e
+    top=$(git rev-parse --show-toplevel) && mem=$top
+    if [ -d "$top/brain" ] && [ ! -L "$top/brain" ] && [ ! -e "$top/brain/.git" ] \
+      && [ -z "$(git -C "$top" ls-files -s -- brain | awk '$1 == 160000 && $4 == "brain"')" ]; then
+      mem=$top/brain
+    fi
+    cd "$mem"
+    [ -f MEMORY.proposed.md ] && [ -d memory.proposed ] || { echo "no proposal in $mem"; exit 1; }
+    git diff --quiet <source-sha> HEAD -- MEMORY.md memory MEMORY_ARCHIVE.md \
+      && [ -z "$(git status --porcelain --ignored --untracked-files=all -- MEMORY.md memory MEMORY_ARCHIVE.md)" ] \
+      || { echo "memory changed since the proposal — re-run memory.compact"; exit 1; }
+    if [ -f MEMORY_ARCHIVE.proposed.md ]; then mv MEMORY_ARCHIVE.proposed.md MEMORY_ARCHIVE.md; fi  # archive first: nothing is dropped before it lands
+    set -- MEMORY.md memory
+    if [ -e MEMORY_ARCHIVE.md ]; then set -- "$@" MEMORY_ARCHIVE.md; fi
+    git rm -rq --ignore-unmatch memory && mv memory.proposed memory && mv MEMORY.proposed.md MEMORY.md
+    git add -A -- "$@" && git commit -qm "memory.compact: <N> → <M> pages" -- "$@"
+  )
   ```
-  The stale check fails if `memory.remember` (or anyone) wrote a page after the proposal, or if
-  the working tree is dirty; the fix is to re-run `/compact`, not to force it. The originals stay
-  recoverable from git (`git checkout <source-sha> -- memory MEMORY.md`) until the commit is
-  reverted or rewritten.
+  The sequence refuses before any swap when the proposal is not in `<mem>`, when `memory.remember`
+  (or anyone) wrote a page after the proposal, or when a memory file there is modified, untracked or
+  ignored. The fix is to re-run `/compact`, not to force it. The commit holds only the memory
+  files. The originals stay recoverable from git (`cd <mem> && git checkout <source-sha> -- memory
+  MEMORY.md`) until the commit is reverted or rewritten.
 
 ## Rules
 
