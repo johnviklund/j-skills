@@ -255,7 +255,8 @@ Use it after a session that felt slow.
 
 Use it at the end of a session, or whenever you say "remember this".
 
-- Each lesson gets its own page in the repo's `memory/` folder, listed in `MEMORY.md`.
+- Each lesson gets its own page in the repo's `memory/` folder, listed in `MEMORY.md`. A repo with
+  an ordinary `brain/` folder keeps both inside it.
 - When a lesson comes up again, its page counts it. At three times, the lesson moves into a skill.
 - When a session relies on a page and it still holds, the page's date is refreshed, so it does not
   show as stale. A page that turned out wrong is fixed.
