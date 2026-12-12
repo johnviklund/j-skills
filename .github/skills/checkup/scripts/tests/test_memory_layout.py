@@ -112,11 +112,14 @@ class MemoryLayoutTests(unittest.TestCase):
         index = "- [a](memory/a.md)\n- [b](memory/b.md)\n"
         pages = {"MEMORY.md": index, "memory/a.md": "# a\n", "memory/b.md": "# b\n"}
         sentinel = {"MEMORY.md": "top index\n", "memory/t.md": "# top\n", "MEMORY_ARCHIVE.md": "top\n"}
+        emptied = ["memory/old"]  # archiving the last page leaves folders git does not track
         layouts = {
-            "top": ("", {**pages, "MEMORY_ARCHIVE.md": "# Archive\n"}),
-            "top, no pages or archive": ("", {"MEMORY.md": "### Legacy\n"}),
-            "nested only": ("brain/", {f"brain/{k}": v for k, v in pages.items()}),
-            "mixed": ("brain/", {**sentinel, **{f"brain/{k}": v for k, v in pages.items()}}),
+            "top": ("", {**pages, "MEMORY_ARCHIVE.md": "# Archive\n"}, []),
+            "top, no pages or archive": ("", {"MEMORY.md": "### Legacy\n"}, []),
+            "top, pages archived": ("", {"MEMORY.md": "", "MEMORY_ARCHIVE.md": "# Archive\n"}, emptied),
+            "nested only": ("brain/", {f"brain/{k}": v for k, v in pages.items()}, []),
+            "nested, pages archived": ("brain/", {"brain/MEMORY.md": ""}, emptied),
+            "mixed": ("brain/", {**sentinel, **{f"brain/{k}": v for k, v in pages.items()}}, []),
         }
         changes = {
             "clean": None,
@@ -128,12 +131,14 @@ class MemoryLayoutTests(unittest.TestCase):
                                             self.git(r, "add", "-A"),
                                             self.git(r, "commit", "-qm", "later")),
         }
-        for name, (mem, files) in layouts.items():
+        for name, (mem, files, folders) in layouts.items():
             for change, apply in changes.items():
                 with self.subTest(layout=name, change=change):
                     root = self.repo(f"{name}-{change}".replace(" ", "_").replace(",", ""),
                                      {**files, "app.py": "x = 1\n"})
                     sha = self.git(root, "rev-parse", "HEAD")
+                    for folder in folders:
+                        (root / mem / folder).mkdir(parents=True)
                     if apply:
                         apply(root, mem)
                     proposal = {f"{mem}MEMORY.proposed.md": "- [a](memory/a.md)\n",
