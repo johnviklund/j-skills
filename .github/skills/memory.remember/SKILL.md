@@ -3,7 +3,8 @@ name: memory.remember
 description: >
   Capture durable learnings, new feature behavior, and operating rules from the
   current session, then write them directly into the current repo's memory
-  pages (memory/<slug>.md, indexed by MEMORY.md) and related repo-local docs in
+  pages (memory/<slug>.md, indexed by MEMORY.md, both under brain/ when the
+  repo has one) and related repo-local docs in
   one pass — a repeat bumps an existing page's occurrence count instead of
   adding a line; a repeated mechanical mistake becomes a guardrail ticket, and
   3 occurrences of a judgement call promote it into a skill (logged in
@@ -27,6 +28,33 @@ Default target:
 Also update the shared `j-skills` repo when the learning changes:
 - a shared skill itself (this one, `memory.compact`, or any other skill living in `j-skills`); edit it per [the clone rule](references/skill-edits.md)
 - a cross-repo convention or workflow step that applies beyond the current repo
+
+`brain ingest` reads memory and writes research to `hq-brain`, never to repo memory. When the
+human asks to keep a repo lesson from an ingest, run this skill in the repo the ingest was called
+from, with the memory folder that repo gets below.
+
+## Where memory lives
+
+Every memory path in this skill and in `memory.compact` is relative to one folder, `<mem>`. That
+covers the index `MEMORY.md`, the pages under `memory/`, the archive `MEMORY_ARCHIVE.md` and
+compact's proposals. `<mem>` is the repo brain, `brain/` at the top of the current git worktree,
+when that is an ordinary folder, even one with no notes yet. Otherwise `<mem>` is the top of the
+worktree. A `brain/` that is a submodule, a nested repo or a symlink belongs to another repo or
+lies outside the checkout, so it does not count. This prints `<mem>`:
+
+```sh
+top=$(git rev-parse --show-toplevel) && mem=$top
+if [ -d "$top/brain" ] && [ ! -L "$top/brain" ] && [ ! -e "$top/brain/.git" ] \
+  && [ -z "$(git -C "$top" ls-files -s -- brain | awk '$1 == 160000 && $4 == "brain"')" ]; then
+  mem=$top/brain
+fi
+echo "$mem"
+```
+
+Read, create, update and archive pages only in `<mem>`. Leave the other layout alone: with a repo
+brain, a top-level `MEMORY.md` or `memory/` is not read, merged or moved. Index links stay relative
+to the index, `memory/<slug>.md`, so they resolve in both layouts. The other files this skill
+writes, such as `AGENTS.md`, `README.md`, `TODO.md` and `DESIGN.md`, stay at the top of the worktree.
 
 ## Memory Layers
 
@@ -116,7 +144,7 @@ prose.
      additions. Same command locally and in CI.
   4. **A test** of the behaviour — one that would fail if the code returned nothing.
 
-  Add a `TODO.md` line `Guardrail: <rung> — <the check> · must fail on <Evidence sha> · memory/<slug>.md`
+  Add a `TODO.md` line `Guardrail: <rung> — <the check> · must fail on <Evidence sha> · <page path from the worktree top>`
   and set `Enforced by: pending — <that TODO line>`. In GitHub mode (`git config jflow.mode github`)
   open a Backlog issue labelled `todo` with that line as its body instead, creating the `todo`
   label first if the repo lacks it; ask first only when the repo enables `confirm_public_writes`.
@@ -157,7 +185,7 @@ AGENTS.md cost test and Keeping memory bounded.
 When the user invokes `/remember`:
 
 1. **Read context**
-   - Read `MEMORY.md` (the index) and `AGENTS.md` in the current repo; open only the `memory/` pages whose index line plausibly matches a candidate.
+   - Find `<mem>` (*Where memory lives*). Read its `MEMORY.md` (the index) and the repo's `AGENTS.md`; open only the `memory/` pages whose index line plausibly matches a candidate.
    - Read the `name` + `description` frontmatter of every skill under `.github/skills/*/SKILL.md` (repo-local) and the shared `j-skills` repo's `.github/skills/*/SKILL.md` — just the frontmatter, not the full body — so you know what already exists before proposing a new skill or a new bullet in one.
 
    - Check whether the repo has a `DESIGN.md` and, if this session was a jflow run, which `.jflow/<slug>/` folder it was (see step 3).
