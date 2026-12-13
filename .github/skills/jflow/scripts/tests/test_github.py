@@ -241,6 +241,25 @@ class GitHubMode(unittest.TestCase):
         self.save(s)
         self.assertEqual(self.next("demo")["why"], "no spec.md, or it is not ready")
 
+    def test_budget_stops_before_posting_and_requires_fresh_numbers(self):
+        self.post(42, "spec", self.spec())
+        self.open_pr()
+        self.code()
+        self.assertNotIn("test_budget", json.loads(self.record("build")))
+        self.record("build", "--test-budget", "4", "5")
+        self.code()
+        self.post(7, "notes", "Exception requested for two extra lines.")
+        before = self.load()["comments"]
+        for args in ([], ["--test-budget", "7", "5"]):
+            result = self.run_jflow("record", "#42", "fix", "--model", "m", "--effort", "high", *args)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("test budget", result.stderr)
+            self.assertEqual(self.load()["comments"], before)
+        # The builder verified the repo approved seven lines for this revision.
+        self.post(7, "notes", "Approval #9 covers seven lines at " + self.head())
+        fix = json.loads(self.record("fix", "--test-budget", "7", "7"))
+        self.assertEqual(fix["test_budget"], {"net": 7, "limit": 7})
+
     # Row 2
     def test_full_run_through_comments(self):
         steps = [self.next()["step"]]

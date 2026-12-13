@@ -401,6 +401,8 @@ def main(argv=None):
     nxt.add_argument("--recommend", nargs=2, metavar=("LETTER", "WHY"), help="builder's check-cap recommendation")
     nxt.add_argument("--meta", action="store_true")
     rec.add_argument("step", choices=STEPS)
+    rec.add_argument("--test-budget", nargs=2, type=int, metavar=("NET", "LIMIT"),
+                     help="build/fix: repo-counted net test lines since Base and the approved limit")
     rec.add_argument("--model", required=True, type=record_value)
     rec.add_argument("--effort", required=True, type=record_value)
     rec.add_argument("--session", choices=("fresh", "builder"))
@@ -487,16 +489,28 @@ def main(argv=None):
              "sha": git(repo, "rev-parse", "HEAD"), "model": a.model, "effort": a.effort,
              "session": (a.session or "builder") if a.step in BUILDER_STEPS else "fresh",
              "skill": "jflow@" + hashlib.sha256((SKILL / "SKILL.md").read_bytes()).hexdigest()[:12], **jflow_usage.fields(a)}
+    records = read_records(run)
+    if a.step in ("build", "fix"):
+        previous = next((r for r in reversed(records) if r.get("step") in ("spec", "build", "fix")), {})
+        if a.test_budget:
+            net, limit = a.test_budget
+            if net > limit:
+                raise SystemExit(f"test budget exceeded ({net} > {limit}): reduce growth or obtain repo approval")
+            entry["test_budget"] = {"net": net, "limit": limit}
+        elif "test_budget" in previous:
+            raise SystemExit("recheck the repo test budget from Base to HEAD and pass --test-budget NET LIMIT")
+    elif a.test_budget:
+        raise SystemExit("--test-budget applies only to build and fix")
     if a.step == "check":
         entry.update(receipt_fields(receipts_of(run)[-1]))
     if a.step == "fix":
-        entry["n"] = 1 + sum(r.get("step") == "fix" for r in read_records(run))
-        if jflow_learn.missing(read_records(run)):
+        entry["n"] = 1 + sum(r.get("step") == "fix" for r in records)
+        if jflow_learn.missing(records):
             print(f"jflow: no learning recorded since the newest check: save what this fix taught with"
                   f" jflow.py learn {a.slug} --event fix --symptom ... --cause ... --fix ...", file=sys.stderr)
     if a.step == "done":
         entry["summary"] = summary(repo, run)
-    kept = [r for r in read_records(run) if not (a.step == "check" and r.get("step") == "check" and r.get("n") == entry["n"])]
+    kept = [r for r in records if not (a.step == "check" and r.get("step") == "check" and r.get("n") == entry["n"])]
     if hub:
         hub.post(a.step, entry)
     else:

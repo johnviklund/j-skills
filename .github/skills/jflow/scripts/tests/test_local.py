@@ -98,6 +98,18 @@ class LocalMode(unittest.TestCase):
         self.git(self.repo, "checkout", "-qb", "jflow/32")
         self.dead()
 
+    def test_budget_overrun_queues_no_build(self):
+        self.stage_and_branch()
+        self.ok("pr", "#32", "create", "--title", "test", local=True)
+        self.code()
+        outbox = self.box() / "outbox.jsonl"
+        before = outbox.read_bytes()
+        args = ("record", "#32", "build", "--model", "m", "--effort", "high", "--test-budget")
+        self.assertIn("test budget exceeded", self.fails(*args, "9", "8", local=True))
+        self.assertEqual(outbox.read_bytes(), before)
+        self.ok(*args, "-1", "8", local=True)
+        self.assertIn('"test_budget"', self.ok("show", "#32", local=True))
+
     # Row 1
     def test_local_run_then_sync(self):
         self.stage_and_branch()
