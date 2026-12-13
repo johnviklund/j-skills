@@ -1,8 +1,9 @@
 ### 3. Doc freshness & consistency
 
 - **Canonical docs present.** Note which of `AGENTS.md`, `README.md`, `PRODUCT.md`, `DESIGN.md`,
-  `PRD.md`, `MEMORY.md`, `MEMORY_ARCHIVE.md` exist; a repo that has some but is missing an expected
-  one is worth a note, not an error.
+  `PRD.md` exist at the top of the current worktree, and whether `MEMORY.md` and
+  `MEMORY_ARCHIVE.md` exist in `<mem>` (from [Memory hygiene](memory.md)); a repo that has some
+  but is missing an expected one is worth a note, not an error.
 - **Dead skill references.** Skill names referenced in `AGENTS.md`/README that no longer resolve to a
   real skill (e.g. renamed but the reference wasn't updated). **Scope this to actual skill references** --
   backticked names in the skills-list sentence, or tokens matched against the real skill inventory --

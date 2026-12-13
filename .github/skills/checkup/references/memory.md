@@ -1,11 +1,27 @@
 ### 2. Memory hygiene
 
+Find `<mem>` with `memory.remember`'s *Where memory lives* rule: `brain/` at the top of the current
+git worktree when it is an ordinary folder, even if empty, otherwise the top of the worktree. Skip
+a `brain/` that is a symlink, a nested repo, or a git submodule (initialized or uninitialized).
+Check only `<mem>` for `MEMORY.md`, `memory/*.md`, `MEMORY_ARCHIVE.md` and leftover `*.proposed*`
+files, and leave the other layout out of every count and finding. `TODO.md` and `TODO_ARCHIVE.md`
+stay at the top of the worktree.
+
 ```sh
-wc -lc MEMORY.md 2>/dev/null; ls memory/*.md 2>/dev/null | wc -l
-grep -L '^Occurrences:' memory/*.md 2>/dev/null                      # pages missing the standard footer
-grep -H '^Occurrences: *[2-9]\|^Occurrences: *[1-9][0-9]' memory/*.md 2>/dev/null   # repeats, for the enforcement checks
-grep -H '^Enforced by:' memory/*.md 2>/dev/null
-ls -d MEMORY.proposed.md memory.proposed MEMORY_ARCHIVE.proposed.md skill-promotion-candidates.proposed.md 2>/dev/null
+(
+  top=$(git rev-parse --show-toplevel) && mem=$top
+  if [ -d "$top/brain" ] && [ ! -L "$top/brain" ] && [ ! -e "$top/brain/.git" ] \
+    && [ -z "$(git -C "$top" ls-files -s -- brain | awk '$1 == 160000 && $4 == "brain"')" ]; then
+    mem=$top/brain
+  fi
+  echo "$mem"
+  cd "$mem" || exit 1
+  wc -lc MEMORY.md 2>/dev/null; ls memory/*.md 2>/dev/null | wc -l
+  grep -L '^Occurrences:' memory/*.md 2>/dev/null                      # pages missing the standard footer
+  grep -H '^Occurrences: *[2-9]\|^Occurrences: *[1-9][0-9]' memory/*.md 2>/dev/null   # repeats, for the enforcement checks
+  grep -H '^Enforced by:' memory/*.md 2>/dev/null
+  ls -d MEMORY.proposed.md memory.proposed MEMORY_ARCHIVE.proposed.md skill-promotion-candidates.proposed.md 2>/dev/null || true
+)
 ```
 
 - **Index ↔ pages.** Every `memory/<slug>.md` has a line in `MEMORY.md` and every index line

@@ -52,8 +52,26 @@ video question in advance. `<skill>` below is this skill's folder.
    - **Area:** entry points and the path a request or record takes through them; the tests that pin
      the behaviour; `git log --oneline -20 -- <paths>`, traced back past the latest commit
      (`git log --follow`), because the current shape is often several decisions old; done runs that touched it
-     (`grep -l '<path>' .jflow/*/spec.md`, their `spec.md` only); `PRODUCT.md`/`DESIGN.md` by
-     heading, the sections naming the area; `memory/` pages whose `Applies when` matches.
+     (`grep -l '<path>' .jflow/*/spec.md`, their `spec.md` only); `PRODUCT.md`/`DESIGN.md` at the
+     top of the current worktree by heading, the sections naming the area; and repo memory pages
+     whose `Applies when` matches in `<mem>`, found with `memory.remember`'s *Where memory lives*
+     rule (`brain/` at the top of the current git worktree when it is an ordinary folder, even if
+     empty, otherwise the top of the worktree; skip a `brain/` that is a symlink, a nested repo, or
+     a git submodule, initialized or uninitialized, and leave the other layout alone):
+
+     ```sh
+     (
+       top=$(git rev-parse --show-toplevel) && mem=$top
+       if [ -d "$top/brain" ] && [ ! -L "$top/brain" ] && [ ! -e "$top/brain/.git" ] \
+         && [ -z "$(git -C "$top" ls-files -s -- brain | awk '$1 == 160000 && $4 == "brain"')" ]; then
+         mem=$top/brain
+       fi
+       echo "$mem"
+       cd "$mem" || exit 1
+       [ -f MEMORY.md ] && cat MEMORY.md
+       grep -H '^Applies when:' memory/*.md 2>/dev/null || true
+     )
+     ```
    - **Why, from review** (both): for the commits that shaped the cited code, find their PRs (`(#N)`
      in the subject, or `gh pr list --state merged --search <sha>`) and read the body and review
      discussion with `gh pr view N --json title,body,comments,reviews`. Reviewers often wrote down
@@ -165,10 +183,10 @@ Keep the template's palette, type and spacing; add no CSS beyond small layout tw
 
 ## Boundaries
 
-- Writes only its output folder. Run artifacts, the run's `screens/`, product docs, `memory/`,
-  `TODO.md` and GitHub issues stay untouched: a contradiction goes to Open questions and the
-  receipt, and the human decides who fixes it (`memory.remember`, a `TODO.md` line or, in GitHub
-  mode, a Backlog issue labelled `todo`, a doc edit).
+- Writes only its output folder. Run artifacts, the run's `screens/`, product docs, repo memory
+  (`<mem>/MEMORY.md`, `<mem>/memory/`), `TODO.md` and GitHub issues stay untouched: a contradiction
+  goes to Open questions and the receipt, and the human decides who fixes it (`memory.remember`, a
+  `TODO.md` line or, in GitHub mode, a Backlog issue labelled `todo`, a doc edit).
 - Budget: page ~150 KB, each screenshot ≤ ~400 KB, a video ≤ ~25 MB; one explainer per run or
   topic.
 - Narration text leaves the machine only for ElevenLabs, and only after the human chose a voiced
