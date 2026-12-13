@@ -73,7 +73,7 @@ Only these may be applied during a checkup, and only after the user approves eac
 - Install or upgrade the pre-push hook with `python3 <jflow skill folder>/scripts/hooks.py install`; foreign hooks and `core.hooksPath` stay unchanged.
 - Remove a tracked `.DS_Store` (and add it to `.gitignore` if missing).
 - Add obviously-missing `.gitignore` entries (`.DS_Store`, `.env`, venvs, build output).
-- Delete a leftover `.proposed.md` **only** after confirming its content was already accepted/routed.
+- Delete a leftover `.proposed.md` in `<mem>` ([Memory hygiene](references/memory.md)) **only** after confirming its content was already accepted/routed.
 
 Everything else is **propose-only or delegate**: renaming a colliding skill, editing any canonical
 doc, compacting memory (`memory.compact`), routing learnings (`memory.remember`), deleting
