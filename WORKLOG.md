@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-13 · #53 · Memory layout rule for checkup, retro, and understand · gemini-4-neon
+- Updated checkup, retro, and understand to follow #51's layout rule in the active git worktree, choosing an ordinary brain/ folder even when empty and skipping foreign brains, with regression tests for both layouts and worktree isolation.
+- Commits: 7a0093a
+- jflow: 3 sessions · 0 fix rounds · 2 rows · 0 accepted · check clean · net code +0 · tests +185 · docs +54
+
 ## 2026-12-12 · #51 · Both memory skills follow the active worktree’s layout · claude-opus-5-5
 - Keep the index, pages, archive and proposals together. Stale proposals leave both layouts intact, and new pages resolve after the last page was archived.
 - Commits: e638f92, 08a89b6, eb9a956, 222221e, e6d995c
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `roadmap check --github` now reports a Next card without `Helps`, `Moves` or `Challenges`, `Grounded in`, `Confidence` or an `Order` from 1 to 5, plus bad `Confidence` values, duplicate `Order`s and `After` inversions. All of these are `stale:` findings. A `challenges` card needs no `Serves:`, and `next --github` sorts Next by `Order`. The roadmap docs define the fields and a three-tier source rank. `jflow spec` opens on the weakest field, `jflow done` writes an `Impact check` line, and `bootstrap` has an optional `Weighs more:` line.
 - Commits: 9aa7474 017afe9
 - jflow: 4 sessions · 1 fix rounds · 9 rows · 0 accepted · check 3 defects · net code +69 · tests +49 · docs +56
-
-## 2026-11-26 · #13 jflow-size-headroom · room under jflow's size caps for the next changes · claude-opus-5-5
-- `jflow.py` drops from 30,179 to 26,895 of its 30,200 bytes: the seat, config and secret code moved unchanged into `scripts/jflow_seats.py`. `SKILL.md` plus `references/check.md` drops from 13,999 to 12,971 of 14,000 bytes by cutting repeated prose, with every rule kept. Three `TODO.md` items were waiting for this room.
-- Commits: 48c1506
-- jflow: 3 sessions · 0 fix rounds · 5 rows · 0 accepted · check clean · net code +8 · tests +0 · docs -14
