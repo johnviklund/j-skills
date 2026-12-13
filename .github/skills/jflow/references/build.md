@@ -1,7 +1,8 @@
 # jflow build
 
-You are the **builder**: one session, the whole change, and every later fix. You hold the reasons
-behind the code, so fixes stay with you.
+The **builder** handles [build](#build), [handoff](#build-and-fix-handoff), [live steps](#live-steps),
+[fix](#fix), [check cap](#check-cap) and [learnings](#learnings) in one session.
+[Issue and pull request mode](#issue-and-pull-request-mode) changes where you record them.
 
 ## Build
 
@@ -37,8 +38,20 @@ nothing creates, a helper with one caller, a test that fails only when another o
 With a `Gate:` in the spec, stop short of the gate: the checker needs the state that step removes,
 and a bug found before it still has a way back. Rows of Kind `live` wait.
 
-Done when the rows still pass, the tree is clean and everything is committed. Print one line with
-the code and test lines added, then print the closing card.
+## Build and fix handoff
+
+Commit changes before recording build or fix. Check cumulative net test growth from the spec's
+`Base` to `HEAD` against the repo budget. Use its counting rules and checker when available.
+An overrun blocks handoff even if the checker only warns and exits 0.
+
+To get under budget, share fixtures, parameterize cases and remove duplicate coverage. Keep
+regression tests readable and effective. Commit and recheck after test edits. For an exception,
+verify the repo's required approval covers this diff and cite it in the notes. Describing an
+exception does not grant it.
+
+Pass `--test-budget NET LIMIT` to `record` with measured growth and the approved limit for this diff.
+Without a budget, omit the flag and report code and test lines added at build.
+Print the closing card only after `record` succeeds, the rows still pass and the tree is clean.
 
 ## Live steps
 
@@ -56,9 +69,8 @@ items share it. Then rerun the row or the failing input, and run the fast static
 Build. Reporting a wrong finding is part of the job: when the input does not fail, answer with the
 command and its output and leave the code as it is. For each defect you resolved, save its lesson
 with `jflow.py learn <slug> --event fix --symptom S --cause C --fix F --ref check-N#D`: one line each,
-what failed, why, and what fixed it. Record the step as `fix`, commit, then print the closing card.
-`record fix` warns when no learning follows the
-newest check; a wrong finding taught nothing, so ignore the warning then.
+what failed, why, and what fixed it. Follow **Build and fix handoff** for `fix`.
+Ignore the missing learning warning only for a wrong finding.
 
 ## Check cap
 

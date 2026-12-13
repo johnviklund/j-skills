@@ -89,6 +89,38 @@ class RunRecord(unittest.TestCase):
         sha = sha or self.git("rev-parse", "HEAD")
         (self.run_dir / "receipts" / f"check-{n}.md").write_text(RECEIPT.format(n=n, v1=v1, defects=defects, sha=sha))
 
+    def test_budget_uses_repo_numbers_even_when_checker_only_warns(self):
+        base = (self.run_dir / "spec.md").read_text().split("Base: ")[1].splitlines()[0]
+        # This repo counts only Python cases. Its checker warns on stderr and exits zero.
+        checker = self.repo / "budget.py"
+        checker.write_text("""import subprocess, sys
+diff = subprocess.check_output(["git", "diff", "--numstat", sys.argv[1], "HEAD", "--", "cases/*.py"], text=True)
+net = sum(int(a) - int(d) for a, d, _ in (line.split("\t") for line in diff.splitlines()))
+if net > 5:
+    print("warning: over budget", file=sys.stderr)
+print(net, 5)
+""")
+        (self.repo / "cases").mkdir()
+        log = self.run_dir / "run.jsonl"
+        for step, growth in [("build", 6), ("build", 4), ("fix", 7), ("fix", 5)]:
+            with self.subTest(step=step, growth=growth):
+                (self.repo / "cases/test.py").write_text("assert True\n" * growth)
+                self.commit(step)
+                check = subprocess.run([sys.executable, checker, base], cwd=self.repo, capture_output=True,
+                                       text=True, check=True)
+                before = log.read_text() if log.exists() else ""
+                result = subprocess.run([sys.executable, SCRIPT, "record", "demo", step, "--model", "m",
+                                         "--effort", "high", "--test-budget", *check.stdout.split()],
+                                        cwd=self.repo, capture_output=True, text=True)
+                if growth > 5:
+                    self.assertIn("warning", check.stderr)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("test budget exceeded", result.stderr)
+                    self.assertEqual(log.read_text() if log.exists() else "", before)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout)["test_budget"], {"net": growth, "limit": 5})
+
     def test_full_run_counts_sessions_rounds_checks_and_lines(self):
         self.jflow("record", "demo", "spec", "--model", "opus", "--effort", "high")
         (self.repo / "app.py").write_text("a = 1\nb = 2\nc = 3\n")
