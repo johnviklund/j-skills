@@ -38,7 +38,7 @@ With a `Gate:` in the spec, stop short of the gate: the checker needs the state 
 and a bug found before it still has a way back. Rows of Kind `live` wait.
 
 Done when the rows still pass, the tree is clean and everything is committed. Print one line with
-the code and test lines added, then run `jflow.py next <slug> --ask` and print its output.
+the code and test lines added, then print the closing card.
 
 ## Live steps
 
@@ -46,7 +46,7 @@ the code and test lines added, then run `jflow.py next <slug> --ask` and print i
 human has added `Yes: gate` to `notes.md`. Run the steps from the gate on, each **Ask first** item
 with the human's yes. Add `Live done: <date>` and, for each `live` row, the redacted output,
 transcript or human confirmation its Pass signal needs to `notes.md`, and record the step as `live`. Done when every step has run and that line is committed.
-Run `jflow.py next <slug> --ask` and print its output.
+Print the closing card.
 
 ## Fix
 
@@ -56,9 +56,23 @@ items share it. Then rerun the row or the failing input, and run the fast static
 Build. Reporting a wrong finding is part of the job: when the input does not fail, answer with the
 command and its output and leave the code as it is. For each defect you resolved, save its lesson
 with `jflow.py learn <slug> --event fix --symptom S --cause C --fix F --ref check-N#D`: one line each,
-what failed, why, and what fixed it. Record the step as `fix`, commit, then run
-`jflow.py next <slug> --ask` and print its output. `record fix` warns when no learning follows the
+what failed, why, and what fixed it. Record the step as `fix`, commit, then print the closing card.
+`record fix` warns when no learning follows the
 newest check; a wrong finding taught nothing, so ignore the warning then.
+
+## Check cap
+
+At a cap stop, treat `next --ask` as a draft. Read the full receipt, prior fixes and diff since
+the check. Explain what still fails, who it affects and what acceptance would leave unfixed or
+unverified, including late changes. Counts show history only. Stalled progress never justifies
+accepting privacy, authorization, data loss or correctness failures.
+
+Rerun `jflow.py next <slug> --ask --recommend LETTER "why"` with one choice and your reason.
+Print that question and wait for the human.
+
+- B. One more check when you can name a bounded fix for actionable defects or verify late changes.
+- C. Step back when repeated failures call the approach into question. Agree a new plan or revisit the spec.
+- A. Accept only when you can explain why the remaining risk is understood and acceptable.
 
 ## Learnings
 

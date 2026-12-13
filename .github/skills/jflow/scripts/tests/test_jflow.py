@@ -387,17 +387,27 @@ class RunRecord(unittest.TestCase):
         self.assertIn("3 checks used of 3", self.next()["blocker"])
         ask = self.jflow("next", "demo", "--ask").splitlines()
         self.assertIn("went from 1 to 1", ask[0])
-        self.assertEqual(ask[ask.index("Checker view (.jflow/demo/receipts/check-4.md): 1 | BROKEN | `cmd` -> ok") + 2],
-                         "**➡️ A. Stop here** (recommended): I accept what is open and move on.", ask)
-        self.assertIn("**B. One more check**: I raise the limit and fix; if that check finds a new problem, stop.", ask)
-        step_back = "**C. Step back**: I stop fixing and we reconsider the approach: agree a new plan, or run jflow spec again."
-        self.assertEqual(ask[-3:], [step_back, "", "Reply A, B or C."])
+        self.assertIn("Checker view (.jflow/demo/receipts/check-4.md): 1 | BROKEN | `cmd` -> ok", ask)
+        self.assertNotIn("(recommended)", "\n".join(ask))
+        draft = json.loads(self.jflow("next", "demo", "--json", "--meta"))
+        for letter, reason in [("C", "Three fixes failed on the same input. Rethink the parser."),
+                               ("B", "A single bounds check prevents the crash.")]:
+            ranked = json.loads(self.jflow("next", "demo", "--json", "--meta", "--recommend", letter, reason))
+            self.assertEqual(ranked["meta"], draft["meta"])
+            self.assertEqual(ranked["role"], "human")
+            question = ranked["blocker"]
+            self.assertIn(reason, question)
+            self.assertEqual(question.count("(recommended)"), 1)
+            self.assertTrue(question.split("**", 2)[1].startswith(f"➡️ {letter}."))
+            for choice in ("A. Accept", "B. One more check", "C. Step back"):
+                self.assertIn(choice + "**", question)
+        self.assertEqual(self.next()["blocker"], draft["blocker"])
         (self.run_dir / "receipts/check-3.md").write_text(
             (self.run_dir / "receipts/check-3.md").read_text().replace("- none", "- 1. app.py: x -> crash -> ok"))
         self.commit("closing")
         ask = self.jflow("next", "demo", "--ask")
-        for line in ("**➡️ A. One more check** (recommended):", "**B. Stop here**:", step_back):
-            self.assertIn(line, ask)
+        self.assertIn("went from 2 to 1", ask)
+        self.assertNotIn("(recommended)", ask)
         self.assertTrue(ask.endswith("\n\nReply A, B or C."), ask)
         (self.run_dir / "notes.md").write_text("Checks allowed: 2\n")
         self.commit("allow")
@@ -408,6 +418,15 @@ class RunRecord(unittest.TestCase):
         self.commit("allow more")
         self.assertEqual(self.next()["step"], "fix")
 
+    def test_cap_allows_explained_acceptance_without_recording_it(self):
+        (self.run_dir / "notes.md").write_text("Checks allowed: 1\n")
+        self.state("BROKEN", "- 1. [edge] optional color missing on a legacy terminal", code=True)
+        reason = "Only color is missing. The text remains readable on every terminal."
+        ask = self.jflow("next", "demo", "--ask", "--recommend", "A", reason)
+        self.assertIn(reason + "\n\n**➡️ A. Accept** (recommended)", ask)
+        self.assertEqual(self.next()["step"], "human")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
     def test_next_closes_on_acceptance_after_live_changes_at_the_cap(self):
         (self.repo / "app.py").write_text("a = 2\n")
         self.commit("build")
@@ -416,7 +435,13 @@ class RunRecord(unittest.TestCase):
         self.commit("check-1")
         (self.repo / "report.md").write_text("live verdict\n")
         self.commit("live")
-        self.assertIn("1 checks used of 1 and check is next", self.next()["blocker"])
+        draft = self.next()["blocker"]
+        self.assertIn("1 checks used of 1 and check is next", draft)
+        self.assertIn("also accepts the unchecked changes", draft)
+        self.assertNotIn("(recommended)", draft)
+        ask = self.jflow("next", "demo", "--ask", "--recommend", "B", "Verify the live changes.")
+        self.assertIn("➡️ B. One more check", ask)
+        self.assertNotIn("and fix", ask)
         sha = self.git("rev-parse", "HEAD~2")  # the receipt's header sha
         with (self.run_dir / "spec.md").open("a") as spec:
             spec.write(f"\n## Accepted\n- Row 2 · not the open row · {sha}\n")
@@ -632,7 +657,7 @@ class RunRecord(unittest.TestCase):
         blocker = self.next()["blocker"]
         self.assertIn("1 checks used of 1", blocker)
         self.assertNotIn("went from", blocker)
-        self.assertIn("➡️ A. Stop here", blocker)
+        self.assertNotIn("(recommended)", blocker)
 
     def test_next_carried_newest_sha_accepted_row_on_late_and_twice_carried_escalation(self):
         spec, notes = self.run_dir / "spec.md", self.run_dir / "notes.md"

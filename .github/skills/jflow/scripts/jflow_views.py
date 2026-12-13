@@ -27,3 +27,24 @@ def views(receipts, notes, run):
 def short(line):
     line = line.strip("-| ")
     return line if len(line) <= 200 else line[:199] + "…"
+
+
+def question(blocker, details, receipts, notes, run, options, cap, recommendation):
+    lines = [f"⏸️ {blocker[0].upper()}{blocker[1:]}."]
+    if details:
+        lines += [""] + [f"- {d}" for d in details]
+    lines += views(receipts, notes, run)
+    # Bind letters before ranking. A resumed builder may see the unranked question.
+    choices = {chr(65 + i): option for i, option in enumerate(options)}
+    pick = None if cap else "A"
+    if recommendation:
+        pick, reason = recommendation
+        if pick not in choices or not reason.strip() or len(reason.splitlines()) != 1:
+            raise SystemExit("--recommend needs A, B or C and a one-line reason")
+        lines += ["", reason]
+    for key in sorted(choices, key=lambda k: k != pick):
+        label, say = choices[key]
+        arrow, mark = ("➡️ ", " (recommended)") if key == pick else ("", "")
+        lines += ["", f"**{arrow}{key}. {label}**{mark}: {say}"]
+    letters = list(choices)
+    return "\n".join(lines + ["", f"Reply {', '.join(letters[:-1])} or {letters[-1]}."])

@@ -392,11 +392,43 @@ class GitHubMode(unittest.TestCase):
         self.play("cap", github=True, stories=self.PR_STORIES)
         self.post(7, "notes", "the off by one comes from the old parser\n")
         blocker = self.next()["blocker"]
-        options = blocker.index("**➡️ A.")
+        self.assertNotIn("(recommended)", blocker)
+        options = blocker.index("**A.")
         self.assertIn("Checker view (the check-3 receipt comment on PR #7): 2. [use] off by one", blocker[:options])
         self.assertIn("Builder view (the jflow notes on PR #7): the off by one comes from the old parser", blocker[:options])
         self.assertIn("**B.", blocker)
         self.assertTrue(blocker.endswith("Reply A, B or C."))
+
+    def test_cap_trends_leave_the_recommendation_to_the_builder(self):
+        for cap, before, broken, defects in (
+            (3, 2, 1, ["privacy preference ignored"]),
+            (5, 0, 6, ["withdrawal ignored"]),
+            (8, 0, 6, ["incorrect totals", "stale result", "unauthorized access", "rare date format"]),
+        ):
+            with self.subTest(cap=cap):
+                self.setUp()
+                self.post(42, "spec", self.spec())
+                self.open_pr()
+                self.post(7, "notes", f"Checks allowed: {cap}")
+                for n in range(1, cap + 1):
+                    sha = self.code()
+                    count = broken if n == cap else before
+                    rows = "".join(f"| {i} | BROKEN | mismatch |\n" for i in range(3, 3 + count))
+                    findings = "\n".join(f"- {i}. [{('edge' if i == 4 else 'use')}] {d}"
+                                         for i, d in enumerate(defects, 1)) if n == cap else "- none"
+                    text = receipt(n, sha, defects=findings).replace("\n## Defects", rows + "\n## Defects")
+                    self.post(7, "receipt", text, n=n)
+                draft = self.next()
+                self.assertEqual(draft["role"], "human")
+                self.assertIn(f"went from {before} to {broken + len(defects)}", draft["blocker"])
+                self.assertNotIn("(recommended)", draft["blocker"])
+                for defect in defects:
+                    self.assertIn(defect, draft["blocker"])
+                ask = self.ok("next", "#42", "--ask", "--recommend", "B", "Check permission before saving.")
+                self.assertIn("**➡️ B. One more check** (recommended)", ask)
+                self.assertEqual(self.next(), draft)
+                self.post(7, "notes", f"Checks allowed: {cap + 1}")
+                self.assertEqual(self.next()["step"], "fix")
 
     def test_marked_comment_counts_only_from_the_gh_user_or_write_access(self):
         self.post(42, "spec", self.spec(ask="the marker format"))
