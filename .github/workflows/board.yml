@@ -30,14 +30,19 @@ jobs:
     # Skip before fetching anything: without a board there is nothing to sync.
     if: vars.HQ_BOARD != ''
     runs-on: ubuntu-latest
+    env:
+      # Boolean only so checkout steps skip when PROJECT_TOKEN is absent (e.g. fork PRs)
+      # without exposing the secret value outside the sync step.
+      HAS_BOARD_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
+        if: env.HAS_BOARD_TOKEN == 'true'
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: cli
       # Business repos don't contain the CLI; fetch it from the hq engine repo.
       - name: Fetch the hq CLI
-        if: hashFiles('cli/hq.py') == ''
+        if: env.HAS_BOARD_TOKEN == 'true' && hashFiles('cli/hq.py') == ''
         uses: actions/checkout@v4
         with:
           repository: ${{ vars.HQ_ENGINE_REPO || format('{0}/hq', github.repository_owner) }}
