@@ -21,9 +21,10 @@ Run each row exactly as written, at `HEAD`, on the real surface, using the repo'
 for driven flows. With a `Gate:` in the spec and no `Live done:` line in `notes.md`, run nothing
 from the gate on. Once `Live done:` is in `notes.md` for a `Kind: live` row under a shared spend
 cap, verify its saved receipts and DB state instead of re-spending the cap on duplicate paid calls;
-run fresh paid calls only if receipts are missing or invalid. Run only what a row names. A row that
-needs a driver reuses and extends `.jflow/<slug>/drive.py`. Give each row one verdict against its
-pass signal:
+run fresh paid calls only if receipts are missing or invalid.
+
+Run each row's Check. Leave full suites named only in Claims to `done`. A row that needs a driver
+reuses and extends `.jflow/<slug>/drive.py`. Give each row one verdict against its pass signal:
 
 - **PROVED**: observed the pass signal.
 - **BROKEN**: ran, saw something else.
