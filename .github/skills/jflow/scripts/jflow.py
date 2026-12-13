@@ -16,7 +16,7 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(SKILL / "scripts")]
-from jflow_views import views
+from jflow_views import question
 from jflow_seats import FLOW, RULES, STEPS, done_policy, record_value, seat_for, secret
 import jflow_safety as safety
 BUILDER_STEPS = ("fix", "live", "accept", "done")
@@ -220,7 +220,7 @@ def next_step(repo, run, a, pr=0):
     elif not receipts and changed(repo, spec_c or base_sha, "HEAD") is False:
         step, why = "build", "no code commit since Base"
         session = "builder" if ask and ap_ok else None
-    elif not newest or (late := changed(repo, newest["sha"], "HEAD") is not False) and not accepted_late():
+    elif not newest or (late := changed(repo, newest["sha"], "HEAD") is not False) and counted < allowed:
         step, n = "check", next_n
         why = "code changed since the newest receipt" if newest else "no check receipt yet"
     else:
@@ -268,7 +268,9 @@ def next_step(repo, run, a, pr=0):
                                          "check_sha": newest["sha"], "waiting_rows": waiting_rows})
         gate_ok = bool(gate and yes("gate", gate_q, human=True))
         live_done = bool(re.search(r"^Live done:", rnotes, re.M)) and gate_ok
-        if late and (defs or {v for _, v in rows} - {"PROVED"}):
+        if late and not accepted_late():
+            step, n, why = "check", next_n, "code changed since the newest receipt"
+        elif late and (defs or {v for _, v in rows} - {"PROVED"}):
             step, n, why = "check", next_n, "code changed after an open receipt"
         elif any(v == "BROKEN" and not ({*re.findall(r"defect (\d+)", li["Row", str(r)])} or {0}) <= en for r, v in rows) or [k for k in defs if k not in edge and k not in carried2]:
             step, n, why = "fix", last, f"{name} has BROKEN rows or open defects"
@@ -333,22 +335,24 @@ def next_step(repo, run, a, pr=0):
                  for t in (p.read_text("utf-8") for p in rpaths[-2:])]
         blocker = f"{counted} checks used of {allowed} and {step} is next" + (
             f"; BROKEN rows and defects went from {open_[0]} to {open_[1]}" if len(open_) == 2 else "")
-        options = [("One more check", "I raise the limit" + " and fix" * (step == "fix")
-                    + "; if that check finds a new problem, stop."), ("Stop here", "I accept what is open and move on.")]
-        if len(open_) < 2 or open_[1] >= open_[0]:
-            options.reverse()
-        options.append(("Step back", "I stop fixing and we reconsider the approach: agree a new plan, or run jflow spec again."))
+        details = [li["Row", str(r)] for r, v in rows if v != "PROVED"] + [li[k][2:] for k in defs]
+        if late:
+            details.append(f"Changes since {name} remain unchecked.")
+        options = [("Accept", "I record what you accept under ## Accepted. It stays unfixed or unproved."
+                    + " This also accepts the unchecked changes." * late),
+                   ("One more check", "I raise the limit" + " and fix" * (step == "fix") + " for one more check."),
+                   ("Step back", "We pause to reconsider the approach or revise the spec.")]
         why, step, n, bkind, qhash = f"check cap reached before {step}", None, None, "cap", None
+    recommendation = getattr(a, "recommend", None)
+    if recommendation and bkind != "cap":
+        raise SystemExit("--recommend applies only at the check cap")
     if blocker:
         if qhash is None:
             qhash = safety.question_digest({"action": bkind, "blocker": blocker, "details": details,
                                             "check": newest["n"] if newest else None,
                                             "check_sha": newest["sha"] if newest else None})
-        lines = [f"⏸️ {blocker[0].upper()}{blocker[1:]}."] + ([""] + [f"- {d}" for d in details] if details else [])
-        lines += views(rpaths, nl, rel)
-        for i, (label, say) in enumerate(options):
-            lines += ["", ("**➡️ " if i == 0 else "**") + f"{chr(65 + i)}. {label}**" + " (recommended)" * (i == 0) + ": " + say]
-        blocker, step = "\n".join(lines + ["", f"Reply {', '.join(chr(65 + i) for i in range(len(options) - 1))} or {chr(64 + len(options))}."]), "human"
+        blocker = question(blocker, details, rpaths, nl, rel, options, bkind == "cap", recommendation)
+        step = "human"
     meta = FLOW["steps"].get(step, {})
     seat = seat_for(repo, step, a) if meta else None
     cmd = {"fix": fix % n, "live": f"Run the live steps of jflow build {slug}, then print the card."}.get(step, seat and f"jflow {step} {slug}")
@@ -394,6 +398,7 @@ def main(argv=None):
     for p in (summ, nxt):
         p.add_argument("--json", action="store_true")
     nxt.add_argument("--ask", action="store_true")
+    nxt.add_argument("--recommend", nargs=2, metavar=("LETTER", "WHY"), help="builder's check-cap recommendation")
     nxt.add_argument("--meta", action="store_true")
     rec.add_argument("step", choices=STEPS)
     rec.add_argument("--model", required=True, type=record_value)

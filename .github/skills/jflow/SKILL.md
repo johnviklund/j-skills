@@ -84,8 +84,9 @@ the human.
 `python3 <skill>/scripts/jflow.py next <slug>` reads the run and git and prints the closing
 card (or bare `jflow <slug>`); `--json` prints its fields. A human stop has `role: "human"` and a `blocker`.
 
-**Check cap.** A change gets three checks; one that only reruns BLOCKED or WAITING rows does not count. At the cap, stop and give the
-human what is open. A `Checks allowed: N` line in `notes.md` raises the cap; the last such line counts.
+**Check cap.** Allow three checks, excluding BLOCKED or WAITING reruns. The last
+`Checks allowed: N` in `notes.md` sets the limit. At the cap the builder follows
+[Build's check cap](references/build.md#check-cap) before showing the question.
 
 **Wait points.** `next` also stops at four points, each cleared by a line in
 `notes.md`: `Yes: approach` for an **Ask first** approach, `Yes: gate` before the `Gate:`,
@@ -94,19 +95,17 @@ human what is open. A `Checks allowed: N` line in `notes.md` raises the cap; the
 `Yes: <point> · "<the human's words>" · <date>`. A line that starts with `Yes: <point>` clears
 only that point. A mid-run `jflow spec` resets the check cap and voids earlier `## Proposed edits` and `Yes:` lines.
 
-**Decisions happen in the builder session.** Another session's card for a stop
-sends the human there with `jflow <slug>`. The builder session prints `next <slug> --ask`, the
-question. On the reply it writes the line the option stands for (a `Yes:`
-line, `Yes: supply check-N` for a `BLOCKED` rerun, `Checks allowed: <used + 1>` or `## Accepted` lines), commits, does what the option says,
-then prints the next card. `Step back` at the check cap writes no line: stop fixing and agree a
-new plan with the human, or run `jflow spec` again. The human never edits run files.
+**Decisions happen in the builder session.** Other sessions send the human there with
+`jflow <slug>`. Wait for an explicit reply. Match the displayed letter, regardless of order.
+Commit the chosen `Yes:` line, `Yes: supply check-N` for a BLOCKED rerun, `Checks allowed: <used + 1>`
+for one more check or `## Accepted` lines for acceptance. Step back writes nothing. Follow the
+choice and print the next card. The human never edits run files.
 
 ## The closing card
 
-End each step, after committing its files and `run.jsonl`, by running `jflow.py next <slug>`
-(`--ask` in the builder session) and printing its output as it stands, last in the message. It is the only next action:
-add no options, questions or prompts of your own. A question asked mid-step ends the message
-instead. A step ends at its card: never run the step it names, `done` included.
+After committing step files and `run.jsonl`, print `jflow.py next <slug>` output unchanged, last
+in the message. Builders use `--ask`, adding `--recommend` at the check cap as above.
+Stop there. Never run the named step, even `done`. A mid-step question ends the message instead.
 
 In Codex, run check with `-c sandbox_workspace_write.network_access=true`, or local test clients hang.
 
