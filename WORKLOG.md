@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-13 · #55 · Switch board workflow from pull_request_target to pull_request · gemini-4-neon
+- Moved `.github/workflows/board.yml` from `pull_request_target` to `pull_request` with default-branch checkout, `HQ_SKIP_LABELS` forwarding, and a boolean `HAS_BOARD_TOKEN` checkout guard so same-repo PRs sync board cards without `startup_failure` and fork PRs skip cleanly.
+- Commits: 47b5e8f, 487f9ab
+- jflow: 8 sessions · 1 fix rounds · 7 rows · 0 accepted · check 1 defects · net code +0 · tests +0 · docs +0
+
 ## 2026-12-13 · #53 · Memory layout rule for checkup, retro, and understand · gemini-4-neon
 - Updated checkup, retro, and understand to follow #51's layout rule in the active git worktree, choosing an ordinary brain/ folder even when empty and skipping foreign brains, with regression tests for both layouts and worktree isolation.
 - Commits: 7a0093a
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `retro` treats `run.jsonl` as its first source and opens a run's report with a `Run:` line of measured sessions, checks, fix rounds, defects, accepted, escaped, hours and seat models; a bare session with no `run.jsonl` omits the line. `memory.compact` picks the 10 newest done runs by their `done` line and reads `escaped` lines as signals; a `done` line counts only after the run's last `spec` line. Both read GitHub-mode runs through `jflow.py show` and run `hq scores` only when `hq` is on `PATH`.
 - Commits: 691f55b dd332e9
 - jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 1 defects · net code +0 · tests +0 · docs +20
-
-## 2026-11-27 · #20 issue-card-confidence · Next cards state who they help, their sources and confidence, and Next prints in start order · claude-opus-5-5
-- `roadmap check --github` now reports a Next card without `Helps`, `Moves` or `Challenges`, `Grounded in`, `Confidence` or an `Order` from 1 to 5, plus bad `Confidence` values, duplicate `Order`s and `After` inversions. All of these are `stale:` findings. A `challenges` card needs no `Serves:`, and `next --github` sorts Next by `Order`. The roadmap docs define the fields and a three-tier source rank. `jflow spec` opens on the weakest field, `jflow done` writes an `Impact check` line, and `bootstrap` has an optional `Weighs more:` line.
-- Commits: 9aa7474 017afe9
-- jflow: 4 sessions · 1 fix rounds · 9 rows · 0 accepted · check 3 defects · net code +69 · tests +49 · docs +56
