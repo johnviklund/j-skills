@@ -52,9 +52,28 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
      `~/.copilot/session-state/<id>/events.jsonl`, `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`,
      `~/.claude/projects/<cwd-slug>/*.jsonl`. Grep large transcripts for tool errors and human
      turns before reading around them.
-   - **Steering in force:** repo `AGENTS.md`/`CLAUDE.md`, the `MEMORY.md` index, the global
-     files (`~/.copilot/copilot-instructions.md`, `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`),
-     and the trialing rows of `checkup/SKILL-IMPACT.md`.
+   - **Steering in force:** repo `AGENTS.md`/`CLAUDE.md` at the top of the current worktree, the
+     active `<mem>/MEMORY.md` index, the global files (`~/.copilot/copilot-instructions.md`,
+     `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`), and the trialing rows of
+     `checkup/SKILL-IMPACT.md`. Find `<mem>` with `memory.remember`'s *Where memory lives* rule:
+     `brain/` at the top of the current git worktree when it is an ordinary folder, even if empty,
+     otherwise the top of the worktree; skip a `brain/` that is a symlink, a nested repo, or a git
+     submodule (initialized or uninitialized). Read only `<mem>/MEMORY.md` and `<mem>/memory/*.md`,
+     leaving the other layout alone:
+
+     ```sh
+     (
+       top=$(git rev-parse --show-toplevel) && mem=$top
+       if [ -d "$top/brain" ] && [ ! -L "$top/brain" ] && [ ! -e "$top/brain/.git" ] \
+         && [ -z "$(git -C "$top" ls-files -s -- brain | awk '$1 == 160000 && $4 == "brain"')" ]; then
+         mem=$top/brain
+       fi
+       echo "$mem"
+       cd "$mem" || exit 1
+       [ -f MEMORY.md ] && cat MEMORY.md
+       ls memory/*.md 2>/dev/null || true
+     )
+     ```
 
 3. **Turn friction into candidates.** Done when every friction point is a candidate or marked
    expected (a deliberate failing-test run, a planned human gate). The *Categories* below are a
@@ -67,7 +86,7 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
    - **Costly** — a number from the evidence: minutes, review cycles, tokens, human
      interventions, or records a check or trial needs and could not read. No number → `no cost`.
    - **Recurring** — its root cause, not the incident, was seen at least twice (this run, a memory
-     page's occurrences, `WORKLOG.md`, `SKILL-IMPACT.md`, an earlier retro), or a step every run
+     page's occurrences in `<mem>/memory/`, `WORKLOG.md`, `SKILL-IMPACT.md`, an earlier retro), or a step every run
      takes causes it. A judgement slip with no earlier sign is a `one-off`: `memory.remember`
      promotes a judgement call to a skill at 3 occurrences, and a retro does not jump that ladder.
      Run `python3 <checkup skill folder>/scripts/corrections.py` from the repo, using Python 3 and git.
@@ -106,7 +125,7 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
 
 6. **Route what was approved** through the owner in *Destinations*. Done when every approved
    item is written by its owner and the receipt lists each with where it landed: a local
-   `memory/` page path for `memory.remember`, a `wiki/lessons/` path in the `hq-brain` checkout
+   `<mem>/memory/` page path for `memory.remember`, a `wiki/lessons/` path in the `hq-brain` checkout
    for `hq learn`, or the error that stopped it.
 
 ## Categories
@@ -130,7 +149,7 @@ or `retro <issue URL>` (a run in jflow's issue and pull request mode) · `retro 
   guardrail — review already treats lint-enforced issues as non-findings, so each check retires a
   class of findings for good. A **judgement call** (cross-file consistency, matching surrounding
   style) becomes a memory page the reviewer reaches.
-- **Steering weight** — `AGENTS.md` (repo or global) or the `MEMORY.md` index carries rules that
+- **Steering weight** — `AGENTS.md` (repo or global) or the `<mem>/MEMORY.md` index carries rules that
   belong in a check or a memory page, or has grown large enough that its rules get skimmed.
 - **No-ops** — a steering line or skill rule that changed no behaviour this session, or cost time
   and saved none. The fix is deleting it; a retro that removes a line is the cheapest kind.
@@ -194,8 +213,8 @@ every agent every turn, holds navigation pointers and true invariants.
 **Where candidates land:**
 
 - `AGENTS.md` / `CLAUDE.md` — always loaded; every line is paid for on every turn.
-- `MEMORY.md` — the index, one line per page, read every phase.
-- `memory/<slug>.md` — one pattern per page; its `Applies when` line is the context pointer that
+- `<mem>/MEMORY.md` — the index in the active memory folder, one line per page, read every phase.
+- `<mem>/memory/<slug>.md` — one pattern per page; its `Applies when` line is the context pointer that
   decides when an agent opens it, so word it on the situation, not the topic.
 - Skills — a description is always-loaded context; growth goes into a reference file the skill
   points at.
