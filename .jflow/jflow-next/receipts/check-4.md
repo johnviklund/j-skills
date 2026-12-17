@@ -1,4 +1,4 @@
-# check-4 @ 046bb7e · gpt-6.1-sol high
+# check-4 @ 890b3bd · gpt-6.1-sol high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/jflow-next/drive.py history` → Row 1: PASS; 25 historical run commits, cap interval and final done states |

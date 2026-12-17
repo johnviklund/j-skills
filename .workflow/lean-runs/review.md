@@ -1,7 +1,7 @@
 Command: workflow review lean-runs
 Created: 2026-10-17
-Base:    4a085e5
-Inputs:  .workflow/lean-runs/patch_plan.md @ aafea80
+Base:    5faa659
+Inputs:  .workflow/lean-runs/patch_plan.md @ 4644861
 Status:  done
 
 ## Coverage
@@ -15,11 +15,11 @@ Size: +31 code · +63 tests · ratio 2.03 · net +89 · over 1,000: none (check-
 Reachability: no new file, export or function · guards shown failing: M2, M6–M10 below
 Independence: cross-vendor (writer GPT-6.1 Sol, OpenAI · reviewer Claude Opus 5.5, Anthropic)
 
-Cycle 2 scope: the fix diff `aafea80..4a085e5` touches one test file, +2 −1, and no checker code.
+Cycle 2 scope: the fix diff `4644861..5faa659` touches one test file, +2 −1, and no checker code.
 It adds one tuple to `test_committed_test_ratio` and changes no assertion; the assertion count is the same before and after.
 
 Class check for C1-1, a legacy gate whose test values cannot see it. Every `LEAN_SINCE` site was
-mutated at 4a085e5 in a throwaway worktree, never committed:
+mutated at 5faa659 in a throwaway worktree, never committed:
 - M2 `lanes` ungated, `check-run.py:414` → 1 failure (the new contract/151/2026-10-16 case)
 - M6 `ratio` ungated, `:413` → 1 failure
 - M7 `lean = True`, `:412` → 3 failures
@@ -30,7 +30,7 @@ mutated at 4a085e5 in a throwaway worktree, never committed:
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P1 | The lane gate for old runs survives mutation | fix now | @ e92cdbe (cycle 2) |
+| C1-1 | P1 | The lane gate for old runs survives mutation | fix now | @ 79bff27 (cycle 2) |
 | C1-2 | P3 | Two predicates repeat (`check-run.py:214-215`, `:484-485`; regex `:483` repeats `:311`) | defer, stays in review.md | settled (cycle 2) |
 | C1-3 | P3 | A list-item `- Split declined by human:` line is not read (`:215`, `:484`) | defer, stays in review.md | settled (cycle 2) |
 | C1-4 | P3 | The Budget check reads only `code +N · tests +N` order (`:365`) | defer, stays in review.md | settled (cycle 2) |
@@ -43,5 +43,5 @@ None. Code is unchanged since cycle 1, so the fix diff can introduce no regressi
 - `scripts/tests/__pycache__/` is untracked, as at plan time.
 
 ## Cycle 2 verdict
-Ship as-is. C1-1 is fixed at e92cdbe: the new case fails when the lane gate is removed, and every
+Ship as-is. C1-1 is fixed at 79bff27: the new case fails when the lane gate is removed, and every
 other `LEAN_SINCE` gate also fails under mutation. The three P3s stay deferred here. No P0, P1 or P2 is open.

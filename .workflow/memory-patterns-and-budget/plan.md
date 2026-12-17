@@ -1,7 +1,7 @@
 Command: workflow plan memory-patterns-and-budget
 Created: 2026-10-26 · claude-opus-5-5
-Base:    2d3a44a
-Inputs:  .workflow/memory-patterns-and-budget/brainstorm.md @ 068776c
+Base:    e0bb403
+Inputs:  .workflow/memory-patterns-and-budget/brainstorm.md @ 931287b
 Status:  done
 
 Docs read: none in scope (j-skills has no PRODUCT.md or DESIGN.md)
@@ -38,7 +38,7 @@ Accept:
 - [x] SKILL-IMPACT.md gains `| memory.compact | … | 3 runs | trialing |`, judge "a proposed repeat page in the next 3 runs", in one commit with the SKILL.md edit only (`git show --stat --format= <sha>`); `wc -c` ≤ 17,446 (B6)
 Verify: `C=skills/memory.compact/SKILL.md; grep -c '10 most recent done runs' $C; grep -c 'routed → none' $C; grep -c '\*\*Unpaged repeat\*\*' $C; grep -c 'same cause and the same fix' $C; grep -c 'one entry per run' $C; grep -c 'named in the duplication report, not paged' $C; grep -c 'Unpaged repeats: U' $C; grep -c 'already lists the run' $C; grep -c 'does not list the run yet' $C; grep -c '| memory.compact | .*| 3 runs | trialing |' skills/workflow/SKILL-IMPACT.md; test $(wc -c < $C) -le 17446 && test -f .workflow/memory-patterns-and-budget/receipts/t1-compact-dry-run.md` (pre: 0 on every grep; size passes; receipt missing, exit 1)
 Skills: skills/agent-docs/SKILL.md · skills/plain/SKILL.md
-Status: done @ 94f353b
+Status: done @ 19ff7a5
 Writer: GPT-6.1 Sol
 
 ### T2 — remember routes a low-value AGENTS.md rule elsewhere
@@ -54,7 +54,7 @@ Accept:
 - [x] SKILL-IMPACT.md gains `| memory.remember | … | 3 runs | trialing |`, judge "a routed-away rule in the next 3 runs", in one commit with the SKILL.md edit only; `wc -c` ≤ 27,720 (B6)
 Verify: `R=skills/memory.remember/SKILL.md; grep -c 'AGENTS.md cost test' $R; grep -c 'cause a mistake on a typical task in this repo' $R; grep -c 'at most a one-line pointer' $R; grep -c 'within 10% of' $R; grep -c 'names one existing line to remove or move' $R; grep -c 'no stated cap' $R; grep -c 'Context load' $R; grep -c '| memory.remember | .*| 3 runs | trialing |' skills/workflow/SKILL-IMPACT.md; test $(wc -c < $R) -le 27720 && test -f .workflow/memory-patterns-and-budget/receipts/t2-remember-desk-check.md` (pre: 0 on every grep; size passes; receipt missing, exit 1)
 Skills: skills/agent-docs/SKILL.md · skills/plain/SKILL.md
-Status: done @ 43588b3
+Status: done @ 69ebe02
 Writer: GPT-6.1 Sol
 
 ## Coverage

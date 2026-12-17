@@ -5,7 +5,7 @@ Reuse: started() calls the existing checks.decisions(checks.Doc(...)) parser.
 The existing OpenTests repository fixture drives the real open command.
 No new helper or dependency. Docs read: no PRODUCT.md or DESIGN.md in scope.
 
-Red commit: 056a042 contains only the new parametrized test, 19 added lines.
+Red commit: 3c4eaa5 contains only the new parametrized test, 19 added lines.
 The execute case expects '.', an unchanged worktree list and preserved pending code.
 The plan case expects '.worktrees/B' and preserved pending code.
 Targeted red: 1 test, 1 failure, exit 1; execute returned '.worktrees/B' instead of '.'.

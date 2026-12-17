@@ -7,7 +7,7 @@ sys.path.insert(0, ".github/skills/jflow/scripts")
 import jflow  # noqa: E402
 
 # A receipt in the new template: PROVED, BROKEN and BLOCKED rows, one numbered defect, "- none" maybes.
-RECEIPT = """# check-1 @ 3ad0bd2 · claude-opus-5.5 high
+RECEIPT = """# check-1 @ 95f59cc · claude-opus-5.5 high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `grep -n x f` → 1 hit |

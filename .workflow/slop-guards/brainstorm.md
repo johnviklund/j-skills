@@ -1,6 +1,6 @@
 Command: workflow brainstorm slop-guards
 Created: 2026-10-08
-Base:    8fa6782
+Base:    51b314f
 Inputs:  none
 Status:  done
 

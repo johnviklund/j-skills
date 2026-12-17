@@ -1,15 +1,15 @@
 Command: workflow review slop-guards
 Created: 2026-10-08
-Base:    752ad6be9407e21c684b5345dbcfc0121c7e1e36
-Inputs:  plan.md @ 85b5b9e; patch_plan.md @ 5c8f68a5e673e5fbc493060d8283fbe5bd2fb868
+Base:    f6f0b79d09c8cc8f1bae6396b329a5eeae7796b9
+Inputs:  plan.md @ 9b37304; patch_plan.md @ c9a15dd87f01cfdcf0a730697bcbc60ce2bdc173
 Status:  done
 
 ## Coverage
 - [x] T1–T8: cycle 1 verified all 32 acceptance lines. Documents are unchanged in this patch cycle.
 - [x] C1-T1: 2/2 acceptance lines verified. Both empty Risk cases fail before the fix; the original 16 tests remain unchanged.
-- [x] C1-T2: 2/2 acceptance lines pass. Both plan files warn and print a summary; fix commit bc114fc edits no tests.
+- [x] C1-T2: 2/2 acceptance lines pass. Both plan files warn and print a summary; fix commit 6871816 edits no tests.
 - [x] C1-T3: 3/3 acceptance lines verified. Zero and empty budgets fail before the fix; receipt-only additions stay clean.
-- [x] C1-T4: 2/2 acceptance lines pass. All 20 tests pass; fix commit 0e888de edits no tests.
+- [x] C1-T4: 2/2 acceptance lines pass. All 20 tests pass; fix commit ed4d766 edits no tests.
 - [x] B2, B3, B6: 22 CLI cases cover both Risk dispatch paths, both Budget lanes, blank values, zero, date gate and deviations.
 - [x] B1, B4–B5, B7–B15: cycle 1 evidence retained; the full suite passes. Out-of-scope work is untouched.
 - [x] Outcome: CLI guards observed on temporary Git repositories; required document checks passed in cycle 1. Manual, no verify skill.
@@ -26,8 +26,8 @@ Evidence: `receipts/c1-verification.md` and `receipts/c2-verification.md`.
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P1 | An empty Risk field crashes the checker | fix now | @ bc114fc (cycle 2) |
-| C1-2 | P1 | A zero Budget disables the overrun guard | fix now | @ 0e888de (cycle 2) |
+| C1-1 | P1 | An empty Risk field crashes the checker | fix now | @ 6871816 (cycle 2) |
+| C1-2 | P1 | A zero Budget disables the overrun guard | fix now | @ ed4d766 (cycle 2) |
 
 ## Cycle 2 findings
 None. Both earlier findings are resolved at every affected call site.

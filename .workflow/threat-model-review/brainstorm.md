@@ -1,6 +1,6 @@
 Command: workflow brainstorm threat-model-review
 Created: 2026-10-22 · Sonnet 5.5
-Base:    6aa7823
+Base:    2c491e7
 Inputs:  none
 Status: done
 

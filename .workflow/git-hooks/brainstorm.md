@@ -1,6 +1,6 @@
 Command: workflow brainstorm git-hooks
 Created: 2026-11-01 · Claude Sonnet 5.5
-Base:    e3b8e98
+Base:    2ff4c9b
 Inputs:  none
 Status:  done
 Mode: attended

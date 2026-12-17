@@ -1,6 +1,6 @@
 # delete-workflow
 Status: done
-Base: f2137fb
+Base: c1516a8
 Serves: none
 
 ## Problem
@@ -46,8 +46,8 @@ ROADMAP.md.
 |---|---|---|---|---|---|---|
 | 1 | workflow and the scripts only it uses are gone, all other suites pass, `git push` still scans for secrets in every repo with the hooks, and no surviving skill points at workflow. | repo | `test ! -e .github/skills/workflow -a ! -e skills/workflow`; the checkup, jflow and roadmap suites; `grep -rnwi workflow .github/skills skills README.md AGENTS.md .claude-plugin/plugin.json`, leaving out `tests/triggers.tsv`; rows 2 and 3 | Folder and link gone; suites OK; every grep match is plain English and names none of the skill, its commands, its files or `.workflow/`; rows 2 and 3 pass | new | red |
 | 2 | Goal 2: the new hook blocks a secret | throwaway repo with a bare remote | `jflow/scripts/hooks.py install`; push a commit holding a fake AWS key; push a clean commit; push again with gitleaks off PATH | Key push exits non-zero with a gitleaks finding; clean push succeeds; no-gitleaks push exits non-zero and names gitleaks | new | red |
-| 3 | Goal 2: old stubs upgrade, foreign hooks stay | repo A with stubs installed by `f2137fb:.github/skills/workflow/scripts/hooks.py`; repo B with a foreign `pre-push` | run the new install in each | A: `pre-push` names no `skills/workflow` path and no `pre-commit` stub is left; B: install exits 1 and the foreign hook is unchanged | new | red |
-| 4 | Goal 3: no impact row lost | `checkup/SKILL-IMPACT.md`, its archive, `skill-trials.py` | diff both moved files against their f2137fb copies; `skill-trials.py --sweep` with no `--impact` | Diffs show only path-reference lines; sweep exits 0 and lists the same trialing rows as `--impact` on the old file at f2137fb | new | red |
+| 3 | Goal 2: old stubs upgrade, foreign hooks stay | repo A with stubs installed by `c1516a8:.github/skills/workflow/scripts/hooks.py`; repo B with a foreign `pre-push` | run the new install in each | A: `pre-push` names no `skills/workflow` path and no `pre-commit` stub is left; B: install exits 1 and the foreign hook is unchanged | new | red |
+| 4 | Goal 3: no impact row lost | `checkup/SKILL-IMPACT.md`, its archive, `skill-trials.py` | diff both moved files against their c1516a8 copies; `skill-trials.py --sweep` with no `--impact` | Diffs show only path-reference lines; sweep exits 0 and lists the same trialing rows as `--impact` on the old file at c1516a8 | new | red |
 | 5 | Goal 4: seat readers use jflow | checkup `references/seats.md` and `references/report.md`, agent-docs, design, evals | grep each for `jflow.py seat` or `config.json`; grep evals for `jflow/references/check.md` | Every file matches; none names `ROUTING.md` | new | red |
 | 6 | Goal 5: run readers read `.jflow/` | retro, understand, memory.compact, memory.remember, plain, checkup `references/workspace.md` | grep each skill folder and `workspace.md` for `\.workflow` and `\.jflow` | 0 `.workflow` matches and at least 1 `.jflow` match in each | new | red |
 | 7 | Goal 6: README leads with jflow, no dead links | README.md, AGENTS.md | first command in README; resolve every relative link; run the AGENTS.md test command | First command is `jflow spec …`; 0 dead links; the command runs three suites, all OK | new | red |
@@ -58,4 +58,4 @@ ROADMAP.md.
 - Read the new README top once for plain language.
 
 ## Accepted
-- Row 1 · 91 historical ledger matches in checkup/SKILL-IMPACT.md and checkup/SKILL-IMPACT_ARCHIVE.md conflict with Row 4's byte-identical preservation bar · "B" · 2026-11-24 · 86e07ad
+- Row 1 · 91 historical ledger matches in checkup/SKILL-IMPACT.md and checkup/SKILL-IMPACT_ARCHIVE.md conflict with Row 4's byte-identical preservation bar · "B" · 2026-11-24 · 19a096a

@@ -1,6 +1,6 @@
 # spec-why
 Status: done
-Base: d6fad8b
+Base: e0fdab0
 Serves: Every change proved (hq PRODUCT.md)
 
 ## Problem

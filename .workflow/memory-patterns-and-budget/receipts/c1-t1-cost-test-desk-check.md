@@ -1,7 +1,7 @@
 Command: workflow execute memory-patterns-and-budget · C1-T1 desk check
 Created: 2026-10-26 · GPT-6.1 Sol
-Base: 85c04769d3048b89aae9765a271dfe7531c8d159
-Inputs: patch_plan.md @ d0066ee
+Base: 9774a004ac9d395aa6c298454e793531747c7d16
+Inputs: patch_plan.md @ 8fd1ce8
 Status: complete
 
 ## Method and baseline
@@ -31,12 +31,12 @@ No real memory page or AGENTS.md is written by this doc patch.
 ## Publication and final checks
 Local content check prints 1; size is 27,506 bytes, below 27,720. git diff --check passes.
 check-run.py reports 0 errors and 0 warnings before the skill commit.
-Skill-only commit: fec0e26. It adds one sentence and changes no other line or file.
+Skill-only commit: 169e2d1. It adds one sentence and changes no other line or file.
 The skill-creator quick validator rejects the existing dotted name memory.remember.
 agent-docs explicitly grandfathers memory.remember and memory.compact; frontmatter is unchanged.
 This existing naming limitation is outside C1-T1; the patch's own checks pass.
 gitleaks git --log-opts='@{u}..HEAD' --redact -v --no-banner exits 0: 1 commit, no leaks.
-git push origin main exits 0, publishing fec0e26.
+git push origin main exits 0, publishing 169e2d1.
 npx skills update -g exits 0, updating memory.compact, memory.remember and workflow.
 Both planned diff -q checks exit 0: installed memory.remember and memory.compact match the repo.
 Full patch Verify exits 0 after refresh, with the content count 1 and both installed-copy diffs silent.

@@ -1,6 +1,6 @@
 # jflow-next
 Status: done
-Base: ecdfea7
+Base: 04230a4
 
 ## Problem
 After every step, the session reads the prose "What is next" table in `SKILL.md` and works out the
@@ -39,7 +39,7 @@ jflow, in item 1.5.
 ## Proof
 | # | Claim | Surface | Check | Pass signal | Kind | Base |
 |---|---|---|---|---|---|---|
-| 1 | Goal 1, against saved good output | CLI on a worktree of each run commit | For every run commit of `drive-py-at-done`, `receipt-evidence-cap` and `jflow-config`, run HEAD's `next --json --repo <worktree>` | `step` equals the step of the following run commit. From jflow-config's check-3 at `3775002` through fix 4 at `1f0389c`, it is the cap stop: `role: "human"` with a blocker. The final done commits give `step: null` | new | red |
+| 1 | Goal 1, against saved good output | CLI on a worktree of each run commit | For every run commit of `drive-py-at-done`, `receipt-evidence-cap` and `jflow-config`, run HEAD's `next --json --repo <worktree>` | `step` equals the step of the following run commit. From jflow-config's check-3 at `d9dd2c7` through fix 4 at `9041faf`, it is the cap stop: `role: "human"` with a blocker. The final done commits give `step: null` | new | red |
 | 2 | Goal 1, every state | CLI on temp repos | One fixture for each state: no spec; drafting; ready with no code commit; code changed with no receipt; BROKEN or a defect; BLOCKED; UNREACHABLE; WAITING without `Live done:`; WAITING with it; all proved; `Status: done` | spec, spec, build, check, fix, human, human, live, check, done, null. Fix has session `builder` and a command naming the receipt path | new | red |
 | 3 | "Changed" means code | CLI on temp repo | After a clean receipt, commit only `.jflow/` files, then commit a code file | `done` after the `.jflow/` commit, `check` after the code commit | new | red |
 | 4 | Goals 1 and 4, cap | CLI on temp repo | Three checks that each follow a code change, with defects still open; a fourth receipt with no code change since the last; then `Checks allowed: 5` in `notes.md` | Human blocker at three. The rerun-only receipt doesn't count toward the cap. `Checks allowed: 5` gives `fix` | new | red |
@@ -49,7 +49,7 @@ jflow, in item 1.5.
 | 8 | Bad input | CLI | `next ../x` | Exits non-zero with a "bad slug" message and writes nothing | new | red |
 | 9 | Goal 3, docs | SKILL.md | `grep -n "What is next\|^\| no \`spec.md\`" SKILL.md`; `grep -n "jflow.py next" SKILL.md references/*.md` | The first grep finds no state table. The second shows that steps end by running `next` | new | red |
 | 10 | Must not break | CLI | Under Python 3.9: the jflow test suite, `next --json` on a fixture, then `summary jflow-config --json`, `seat check` and `seat check --builder-vendor openai` | Tests OK. `next` runs. The other three outputs match Base byte for byte | keep | green |
-| 11 | Budget | files | `git diff --numstat ecdfea7` on `jflow.py` and the tests; bytes of the files an agent reads | Script growth ≤ about 150 lines. Test growth ≤ script growth. Files an agent reads ≤ 50 KB, 36,591 bytes today | keep | green |
+| 11 | Budget | files | `git diff --numstat 04230a4` on `jflow.py` and the tests; bytes of the files an agent reads | Script growth ≤ about 150 lines. Test growth ≤ script growth. Files an agent reads ≤ 50 KB, 36,591 bytes today | keep | green |
 
 ## Human checks
 - none

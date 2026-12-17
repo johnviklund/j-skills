@@ -1,4 +1,4 @@
-# review-1 @ 24e45af36000816354f9a70da54c61f829322f90 · GPT-6 · effort unspecified
+# review-1 @ aadfcae34f1f4e31eb83f1f890615d59620c54a6 · GPT-6 · effort unspecified
 
 ## Defects
 - None.
@@ -7,7 +7,7 @@
 - None.
 
 ## Evidence
-- Read the spec, the diff from `f51994c` to the reviewed commit, and the surrounding parser and report code.
+- Read the spec, the diff from `4bfed95` to the reviewed commit, and the surrounding parser and report code.
 - The builder commit credits Claude Opus 5.5, so this review uses a different vendor.
 - All three `check.py` inputs printed `PASS` and exited 0: `null-message`, `string-block`, and `null-command`.
 - A review-only synthetic sweep made 710 field mutations across Claude, Codex, and Copilot transcripts beside two good sessions.

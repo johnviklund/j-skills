@@ -1,7 +1,7 @@
 Command: workflow plan slop-guards
 Created: 2026-10-08
-Base:    85b5b9e
-Inputs:  .workflow/slop-guards/brainstorm.md @ 8fa6782
+Base:    9b37304
+Inputs:  .workflow/slop-guards/brainstorm.md @ 51b314f
 Status:  done
 
 Docs read: none in scope (PRODUCT.md and DESIGN.md absent)
@@ -33,7 +33,7 @@ Seam: `check-run.py --repo <tmp> <slug>` output on fixture runs in a temp git re
 - [x] An acceptance line of 41 words → warn line containing `T1: acceptance line has 41 words` (B7)
 - [x] The no-Budget fixture with plan `Created: 2026-10-08` → summary `0 errors · 0 warnings` (B2)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k budget` (pre: new file)
-Skills: none · Status: done @ d5289bd
+Skills: none · Status: done @ c54ca2e
 Writer: Opus 5.5
 
 ### T2 — Ticket commits that overrun their budget get flagged
@@ -44,7 +44,7 @@ Seam: `check-run.py --repo <tmp> <slug>` output on fixture runs with ticket comm
 - [x] Logic ticket commit +12 code, +178 test lines, no Deviations line → ERROR containing `T1: tests +178 over 3× code +12` (B4)
 - [x] Same +12/+178 commit, plan `Created: 2026-10-08` → summary contains `0 errors` (B4)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k overrun` (pre: new file)
-Skills: none · Status: done @ b9381ca
+Skills: none · Status: done @ 8633f0d
 Writer: Opus 5.5
 
 ### T3 — Operator tickets carry a risk class
@@ -55,7 +55,7 @@ Seam: check-run output on fixture runs; `phase-2-plan.md` and `phase-3-execute.m
 - [x] `grep -cE '^\| .(cheap|costly|irreversible). \||no stated ceiling' phase-2-plan.md` → 4 (B6)
 - [x] `grep -c '.Risk:. class' phase-3-execute.md` → 1 (B13)
 Verify: `S=.github/skills/workflow; python3 -m unittest discover -s $S/scripts/tests -k operator; grep -cE '^\| .(cheap|costly|irreversible). \||no stated ceiling' $S/references/phase-2-plan.md; grep -c '.Risk:. class' $S/references/phase-3-execute.md` (pre: new file · 0 · 0)
-Skills: none · Status: done @ fbe43c1
+Skills: none · Status: done @ d699ed7
 Writer: Opus 5.5
 
 ### T4 — Review records size and checks for waste
@@ -66,7 +66,7 @@ Seam: check-run output on a fixture `review.md`; `phase-4-review.md` text
 - [x] `grep -cE '\*\*(Same-run waste|Reachability|Verify the verification|Blind first)\.\*\*' phase-4-review.md` → 4 (B14)
 - [x] `grep -cE '^(Size|Reachability): |^\| \*\*P1\*\*.*same-run waste' phase-4-review.md` → 3 (B14)
 Verify: `S=.github/skills/workflow; python3 -m unittest discover -s $S/scripts/tests -k review; grep -cE '\*\*(Same-run waste|Reachability|Verify the verification|Blind first)\.\*\*' $S/references/phase-4-review.md; grep -cE '^(Size|Reachability): |^\| \*\*P1\*\*.*same-run waste' $S/references/phase-4-review.md` (pre: new file · 0 · 0)
-Skills: none · Status: done @ d6280d0
+Skills: none · Status: done @ ddc45e6
 Writer: Opus 5.5
 
 ### T5 — Wrap retires what the run made obsolete
@@ -77,7 +77,7 @@ Seam: check-run output on fixture runs and repos, and on j-skills; `wrap.md` tex
 - [x] Review's `.workflow/` grep (phase-4-review.md:88) over `.github/` → 0 hits (B10)
 - [x] `grep -cE 'transient files, nothing is deleted from the run folder|^5b\. \*\*Retire' wrap.md` → 2 (B15)
 Verify: `S=.github/skills/workflow; python3 -m unittest discover -s $S/scripts/tests -k wrap; grep -rn --exclude-dir=.workflow --exclude-dir=understand --exclude='*.md' --exclude='*.txt' '\.workflow/' .github | wc -l; grep -cE 'transient files, nothing is deleted from the run folder|^5b\. \*\*Retire' $S/references/wrap.md` (pre: new file · 1 · 0)
-Skills: none · Status: done @ 6484bb8
+Skills: none · Status: done @ c1c2672
 Writer: Opus 5.5
 
 ### T6 — Hub and plan docs ask for the smallest diff and reuse
@@ -88,7 +88,7 @@ Seam: `SKILL.md` Ground rules and `references/phase-2-plan.md` text
 - [x] `grep -cE '^Size: |^Budget: code \+|^Decisions: ' phase-2-plan.md` → 3 (B1, B13)
 - [x] `grep -cE '\*\*Reuse findings\.\*\*|two or more near-copies|at most ~25 words' phase-2-plan.md` → 3 (B13)
 Verify: `S=.github/skills/workflow; grep -c '^- \*\*Simplicity\.\*\*' $S/SKILL.md; wc -l < $S/SKILL.md; grep -cE '^Size: |^Budget: code \+|^Decisions: ' $S/references/phase-2-plan.md; grep -cE '\*\*Reuse findings\.\*\*|two or more near-copies|at most ~25 words' $S/references/phase-2-plan.md` (pre: 0 · 173 · 0 · 0)
-Skills: none · Status: done @ 5a92358
+Skills: none · Status: done @ 7550f96
 Writer: Opus 5.5
 
 ### T7 — Tests stay proportional to the code
@@ -99,7 +99,7 @@ Seam: `references/tests.md`; `references/phase-3-execute.md` text, whose `Notice
 - [x] `grep -c 'tests are welcome' phase-3-execute.md` → 0 (B12)
 - [x] `grep -cE '^   Mutation: |only when a mutation survives' phase-3-execute.md` → 2 (B12)
 Verify: `S=.github/skills/workflow/references; grep -cE '^\*\*(Smallest seam|One concept per test|Parametrize variants|No test imports a test|Never assert source text|Prove it can fail|Test budget)\.\*\*' $S/tests.md; wc -l < $S/tests.md; grep -c 'tests are welcome' $S/phase-3-execute.md; grep -cE '^   Mutation: |only when a mutation survives' $S/phase-3-execute.md` (pre: 0 · 48 · 1 · 0)
-Skills: none · Status: done @ 0c1e7ac
+Skills: none · Status: done @ 12bd852
 Writer: Opus 5.5
 
 ### T8 — Credit the source and log the change
@@ -110,7 +110,7 @@ Seam: `THIRD-PARTY-NOTICES.md`, `SKILL-IMPACT.md`, MAINTAINING.md check-run row 
 - [x] `grep -cF 'tests 98.7k / code 73.6k = 1.34' SKILL-IMPACT.md` → 1 (B15)
 - [x] `grep -cF 'operator prep 470-770 lines' SKILL-IMPACT.md` → 1 (B15)
 Verify: `S=.github/skills/workflow; grep -c 'Copyright (c) 2025 Addy Osmani' THIRD-PARTY-NOTICES.md; grep -c 'https://github.com/addyosmani/agent-skills' THIRD-PARTY-NOTICES.md; grep -cF 'tests 98.7k / code 73.6k = 1.34' $S/SKILL-IMPACT.md; grep -cF 'operator prep 470-770 lines' $S/SKILL-IMPACT.md` (pre: 0 · 0 · 0 · 0)
-Skills: none · Status: done @ fb10679
+Skills: none · Status: done @ fd9da4d
 Writer: Opus 5.5
 
 ## Coverage

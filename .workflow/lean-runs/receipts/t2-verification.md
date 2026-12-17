@@ -1,7 +1,7 @@
 Command: workflow execute lean-runs
 Created: 2026-10-17
-Base: f8fdbd3
-Inputs: .workflow/lean-runs/plan.md @ b675349
+Base: d6b70a1
+Inputs: .workflow/lean-runs/plan.md @ fcec1b4
 Status: complete
 
 T2: Test ratios and Budget reasons

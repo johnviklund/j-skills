@@ -1,7 +1,7 @@
 Command: workflow review run-sizing
 Created: 2026-10-10
-Base:    38dea5df6e9017b0ef36d863fa457ab53206defd
-Inputs:  .workflow/run-sizing/plan.md @ 1dfb679
+Base:    af0b2085eb804e2abfbf2a3c18c2713f8b4d4287
+Inputs:  .workflow/run-sizing/plan.md @ bb012d4
 Status: done
 
 ## Coverage
@@ -21,8 +21,8 @@ Evidence: `receipts/c2-verification.md`; earlier acceptance evidence remains in 
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P1 | Six acceptance lines have no regression assertion | fix now | @ 36b844d (cycle 2) |
-| C1-2 | P1 | Wrap omits patch sessions from the run total | fix now | @ 69370a6 (cycle 2) |
+| C1-1 | P1 | Six acceptance lines have no regression assertion | fix now | @ b8e2682 (cycle 2) |
+| C1-2 | P1 | Wrap omits patch sessions from the run total | fix now | @ 20deb91 (cycle 2) |
 
 ## Cycle 2 findings
 None. Rechecked the acceptance boundary and every session-recording/counting site in the canonical workflow and checkup skills.

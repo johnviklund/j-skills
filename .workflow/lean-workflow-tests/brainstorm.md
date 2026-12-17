@@ -1,6 +1,6 @@
 Command: workflow improve tests - goal: fewer tests, same coverage
 Created: 2026-10-31 · claude-opus-5-5
-Base:    aefd430
+Base:    0ca519f
 Inputs:  none
 Status:   done
 Mode: attended
@@ -14,7 +14,7 @@ added tests +1,166 against code +623, and `test_run_worktree.py` is 597 lines fo
 The three files in `.github/skills/workflow/scripts/tests/` hold fewer tests and lines and run faster.
 Every line, branch arm, caught mutant and assertion they had at Base is still covered. Surface: the
 unittest `Ran N tests` line, `wc -l`, this run's receipts, and ROADMAP.md step 4.
-Base @ aefd430: 120 tests, 266 cases, 1,630 lines, 335 assertion calls, 60.1 s and 61.2 s.
+Base @ 0ca519f: 120 tests, 266 cases, 1,630 lines, 335 assertion calls, 60.1 s and 61.2 s.
 
 Terms: a **test** is one `def test_*`. A **case** is one `subTest`, or a test that has none. A
 **mutant** is a copy of a script with one deliberate small bug, and a test **catches** it when it fails.
@@ -33,7 +33,7 @@ Terms: a **test** is one `def test_*`. A **case** is one `subTest`, or a test th
   hold each of its assertions. Assertion counts are given per file, before and after.
 - B7 — ROADMAP.md step 4 → `Done 2026-…` with tests, cases, lines and suite time before and after.
   AGENTS.md states the measured suite time.
-- B8 — `git diff --stat aefd430..HEAD -- .github/skills/workflow/scripts/*.py` → empty.
+- B8 — `git diff --stat 0ca519f..HEAD -- .github/skills/workflow/scripts/*.py` → empty.
 
 ## Decisions
 - D1 — pursue F1–F8: F1 five date-only cases and two whole tests repeat others, since `Created:`

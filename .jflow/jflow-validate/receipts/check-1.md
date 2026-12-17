@@ -1,4 +1,4 @@
-# check-1 @ 17afb7a · claude-opus-5-5 · high
+# check-1 @ 7f00f93 · claude-opus-5-5 · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `jflow.py validate <slug> spec` on the 5 runs, `validate <slug> check` with each of the 16 receipts newest, in a scratch clone → 21 of 21 (wait-points check-1/2 row 7 hold `\|`) |

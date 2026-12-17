@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: 911e626
-Inputs: plan.md @ e192505
+Base: f080461
+Inputs: plan.md @ df9de7b
 Status: complete
 
 T5 fixture verification, writer GPT-6.1 Sol.

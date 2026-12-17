@@ -1,7 +1,7 @@
 Command: workflow plan retire-on-no-signal
 Created: 2026-11-01 · claude-opus-5-5
-Base:    d116760
-Inputs:  .workflow/retire-on-no-signal/brainstorm.md @ 952031e
+Base:    b5e8be9
+Inputs:  .workflow/retire-on-no-signal/brainstorm.md @ a85e4b1
 Status:  done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md)
@@ -39,7 +39,7 @@ Accept:
 - [x] `learning-worklog.md` lists `- [saved→skill] <row date> <skill> [words of the change] — <what it stopped>`; the `SKILL-IMPACT.md` header names `insurance: <incident>`; no row ends `| trial |` (B1, B4)
 Verify: `python3 -m unittest discover -s .github/skills/checkup/scripts/tests -p test_skill_trials.py && grep -q 'saved→skill\] <row date> <skill>' .github/skills/workflow/references/learning-worklog.md && grep -q 'insurance: <incident>' .github/skills/workflow/SKILL-IMPACT.md && ! grep -q '| trial |$' .github/skills/workflow/SKILL-IMPACT.md` (pre: new file · `NO TESTS RAN`, exit 5)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 3aeab1c
+Status: done @ 3592969
 Writer: GPT-6.1 Sol
 
 ### T2 — A finished trial is judged on saves and worklog numbers in `checkup seats`
@@ -54,7 +54,7 @@ Accept:
 - [x] `seats.md` *Skill trials* runs `scripts/skill-trials.py` and names `workflow improve` for a candidate; the tree-hash mapping text `git rev-parse <commit>:<skill folder>` is gone (B2)
 Verify: `python3 -m unittest discover -s .github/skills/checkup/scripts/tests -p test_skill_trials.py && grep -q 'scripts/skill-trials.py' .github/skills/checkup/references/seats.md && ! grep -q 'rev-parse <commit>:<skill folder>' .github/skills/checkup/references/seats.md` (pre: new file · `NO TESTS RAN`, exit 5)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 1ad5a7d
+Status: done @ e0c8211
 Writer: GPT-6.1 Sol
 
 ### T3 — The first sweep over this repo's open trials, confirmed by the human
@@ -68,7 +68,7 @@ Accept:
 - [x] after recording → `skill-trials.py --sweep .` prints no line starting `keep ·`, and each human answer has a `decisions.md` row (D3)
 Verify: `receipt: receipts/t3-sweep.txt — 37 rows · 0 tag lines; then the sweep shows no keep line` (pre: no receipt)
 Skills: none
-Status: done @ dcaedc4
+Status: done @ b0ec37e
 Writer: GPT-6.1 Sol
 
 ## Coverage

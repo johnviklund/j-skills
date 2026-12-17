@@ -1,6 +1,6 @@
 Command: workflow brainstorm unattended-mode
 Created: 2026-10-30 · Sonnet 5.5
-Base:    59d3763
+Base:    94f1670
 Inputs:  none
 Status:  done
 Mode:    attended

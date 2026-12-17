@@ -1,7 +1,7 @@
 Command: workflow plan next-step
 Created: 2026-10-29 · Opus 5.5
-Base:    19533a5
-Inputs:  .workflow/next-step/brainstorm.md @ 62e8c26
+Base:    23d3df3
+Inputs:  .workflow/next-step/brainstorm.md @ 366745f
 Status:  done
 Size: code 812 · tests 503 · ratio 0.62 · largest touched check-run.py 812 · over 1,000: none (new: next-step.py, test_next_step.py; skill `*.md` count as neither)
 Decisions: round 1 "all defaults": 1a fix:mechanical and fix:operator rows · 2a `Fixes: C<n>-<m> (P#)` on every patch ticket · 3a `--key` for checkup · round 2: 1a approve
@@ -41,7 +41,7 @@ Accept:
 - [x] the real ROUTING.md → both tables parse, all 13 routable keys resolve, `wc -c` ≤ 5,500 (B8)
 Verify: `cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests -p test_next_step.py && wc -c ROUTING.md` (pre: new file, NO TESTS RAN exit 5 · 5407)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 904f083
+Status: done @ 99a9600
 Writer: GPT-6.1 Sol
 ### T2 — Plan tickets route by lane, and an awaiting-human ticket names its handoff
 Delivers: B2, B3 · Blocked by: T1 · Lane: logic
@@ -53,7 +53,7 @@ Accept:
 - [x] same run with T3's Verify receipt `receipts/t3.txt` present → phase `execute`, ticket `T3`, blocker null (B3)
 Verify: `cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests -p test_next_step.py` (pre: new file, NO TESTS RAN exit 5)
 Skills: none
-Status: done @ 70fefa2
+Status: done @ 1210e1e
 Writer: GPT-6.1 Sol
 ### T3 — Fix tickets route by severity and lane
 Delivers: B5, B8 · Blocked by: T2 · Lane: logic
@@ -66,7 +66,7 @@ Accept:
 - [x] complete patch ticket with no `Fixes:` → check-run ERROR naming `C1-T1` and `Fixes: C<n>-<m> (P#)`; next-step exits 1 naming `C1-T1` (B5, B8)
 Verify: `cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests` (pre: 82 OK)
 Skills: none
-Status: done @ 17c8020
+Status: done @ da72a13
 Writer: GPT-6.1 Sol
 ### T4 — Review, wrap, parked and done follow the run's files
 Delivers: B4, B6, B7 · Blocked by: T3 · Lane: logic
@@ -81,7 +81,7 @@ Accept:
 - [x] brief `drafting` → phase `brainstorm`; brief `parked`, nothing else → phase `parked`, command `workflow plan x`; brief `done` → phase `done`, command null (B7)
 Verify: `cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests` (pre: 82 OK)
 Skills: none
-Status: done @ 53d959c
+Status: done @ 0235f92
 Writer: GPT-6.1 Sol
 ### T5 — Phases print the script's card, and checkup prints its model lines from it
 Delivers: B7, B8 · Blocked by: T4 · Lane: logic
@@ -94,7 +94,7 @@ Accept:
 - [x] `next-step.py` named in worktrees.md and checkup report.md; `Use the phase row's effort` 0 in report.md; `Fixes: C` ≥ 1 in phase-4-review.md (B7)
 Verify: `cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests -p test_next_step.py; grep -c 'next-step.py' SKILL.md references/worktrees.md ../checkup/references/report.md; grep -c "Use the phase row's effort" ../checkup/references/report.md; grep -c 'Fixes: C' references/phase-4-review.md; wc -c SKILL.md` (pre: NO TESTS RAN · 0 · 0 · 0 · 1 · 0 · 11191)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ a354025
+Status: done @ 1fbbd55
 Writer: GPT-6.1 Sol
 ## Coverage
 - B1 → T1 · B2 → T2 · B3 → T2 · B4 → T4 · B5 → T3 · B6 → T4 · B7 → T1, T4, T5 · B8 → T1, T3, T5

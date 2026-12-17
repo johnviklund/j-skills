@@ -1,7 +1,7 @@
 Command: workflow execute lean-runs
 Created: 2026-10-17
-Base:    e92cdbe
-Inputs:  .workflow/lean-runs/patch_plan.md @ aafea80
+Base:    79bff27
+Inputs:  .workflow/lean-runs/patch_plan.md @ 4644861
 Status:  complete
 
 ## C1-T1
@@ -15,6 +15,6 @@ Status:  complete
 - Restored the checker in a `finally` block. The final diff contains no checker changes.
 - Restored full suite: `python3 -B -m unittest discover -s .github/skills/workflow/scripts/tests` exits 0, 38 tests pass.
 - Checks: `python3 -B .github/skills/workflow/scripts/check-run.py lean-runs` exits 0, 0 errors and 0 warnings; `git diff --check` exits 0.
-- Commit: e92cdbe changes only the added case, tests +2/-1, code +0.
+- Commit: 79bff27 changes only the added case, tests +2/-1, code +0.
 - Try it: none; no screen changes. The CLI fixture and mutation prove the legacy lane rule.
 - Noticed: none. The pre-existing untracked test __pycache__/ remains untouched. Deferred C1-2 through C1-4 remain in review.md.

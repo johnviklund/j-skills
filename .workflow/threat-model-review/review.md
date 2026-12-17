@@ -1,10 +1,10 @@
 Command: workflow review threat-model-review
 Created: 2026-10-22 · Claude Opus 5.5
-Base:    0abe05e
-Inputs:  .workflow/threat-model-review/plan.md @ 4486102
+Base:    59924c7
+Inputs:  .workflow/threat-model-review/plan.md @ 097f2ce
 Status: done
 
-Reviewed against the repo reference `.github/skills/workflow/references/phase-4-review.md` @ 0abe05e (the installed copy predates T2).
+Reviewed against the repo reference `.github/skills/workflow/references/phase-4-review.md` @ 59924c7 (the installed copy predates T2).
 
 ## Coverage
 - [x] T1 — acceptance 5/5: suite 51 pass; greps = 1/1/1 (`phase-0-brainstorm.md:149-151`, template `:184`); 13,747 B ≤ 13,994; new test `test_check_run.py:101`
@@ -37,7 +37,7 @@ Threats: none — the brief and the diff add no boundary (Markdown and one unit 
 - Resolved: —
 
 ## Pre-existing / environmental
-- `f3b2581` (root `README.md`, +4) landed between the plan and T1. It is not a ticket commit and is unrelated to this run, so it was not reviewed here.
+- `55a61df` (root `README.md`, +4) landed between the plan and T1. It is not a ticket commit and is unrelated to this run, so it was not reviewed here.
 - The installed workflow copy (`~/.agents/skills/workflow`) has neither change until `npx skills update -g` runs after push (plan Risks).
 
 ## Cycle 1 verdict

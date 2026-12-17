@@ -5,8 +5,8 @@ Writer: GPT-6.1 Sol.
 
 ## C1-T1
 - Reuse search found one free-text parser, shlex.split in command_head, and no fallback helper.
-- Red commit eecbc49 adds two malformed-command cases. Both fail with No closing quotation.
-- Fix commit 9911caa changes only corrections.py and catches ValueError with command.split.
+- Red commit 57cf358 adds two malformed-command cases. Both fail with No closing quotation.
+- Fix commit ac6182a changes only corrections.py and catches ValueError with command.split.
 - StoreTests: 4 tests, OK. Full suites: workflow 126 OK; checkup 34 OK; exit 0.
 - Mutation removes the fallback by re-raising ValueError. The whole-file control passes 9 tests; the mutant fails.
 

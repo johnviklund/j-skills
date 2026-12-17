@@ -1,4 +1,4 @@
-# check-3 @ df19d36 · claude-opus-5-5 · high
+# check-3 @ c4a1a86 · claude-opus-5-5 · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/jflow-validate/drive.py 1` → 1: 21 of 21 rc=0 with no output |

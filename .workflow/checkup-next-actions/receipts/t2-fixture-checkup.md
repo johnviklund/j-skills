@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: 09a4fbe
-Inputs: plan.md @ e192505
+Base: 0c0739d
+Inputs: plan.md @ df9de7b
 Status: complete
 
 Final result from Claude Sonnet 5.5. Session 951d9ac6-a6a4-496c-8975-4ceba3bb26da. Cost USD 0.1944416. CLI exit 0. Raw stream: /tmp/checkup-fixture-checkup.stream.jsonl. This report is an observed failed result, not an accepted format.

@@ -1,12 +1,12 @@
 Command: workflow execute retire-date-gates
 Created: 2026-10-21 · GPT-6.1 Sol
-Base: 984abb3
-Inputs: .workflow/retire-date-gates/plan.md @ 6a2dec0
+Base: 6594f06
+Inputs: .workflow/retire-date-gates/plan.md @ 9ef5768
 Status: complete
 
 T1 implements B1–B6. Reuse search confirmed `Report.done` and `git_out`; no helper added.
 The `skills/workflow` path is a symlink; tracked edits live in `.github/skills/workflow`.
-Freshness against 6a2dec0: no changes in the tracked ticket files before execution.
+Freshness against 9ef5768: no changes in the tracked ticket files before execution.
 No AGENTS.md or root MEMORY.md exists. Read skills/workflow/MEMORY.md; no additional pages apply.
 Baseline uses the plan's command; this repo declares no separate build, lint or typecheck.
 

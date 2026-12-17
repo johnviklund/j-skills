@@ -1,16 +1,16 @@
 Command: workflow wrap memory-patterns-and-budget
 Created: 2026-10-26
-Base:    e4df252
-Inputs:  review.md @ e4df252
+Base:    53db7aa
+Inputs:  review.md @ 53db7aa
 Status:  done
 
 ## Summary
 `memory.compact` now reads the last ~10 done runs' `learnings.md` and proposes a page when two runs share a cause and a fix. `memory.remember` asks whether removing a new `AGENTS.md` rule would cause a mistake; a no routes it to a memory page or skill reference, and an operating rule it rejects still gets a memory home. Doc-only run: checked by greps and desk checks on the real `learnings.md` files, not live runs.
 
 ## What shipped
-- T1 → 94f353b: `memory.compact` proposes pages for repeated unpaged lessons.
-- T2 → 43588b3: `memory.remember` AGENTS.md cost test and line-cap rule.
-- C1-T1 → fec0e26: cost-rejected operating rules get a memory home (review C1-1, P1).
+- T1 → 19ff7a5: `memory.compact` proposes pages for repeated unpaged lessons.
+- T2 → 69ebe02: `memory.remember` AGENTS.md cost test and line-cap rule.
+- C1-T1 → 169e2d1: cost-rejected operating rules get a memory home (review C1-1, P1).
 - Trial rows for both skills in `SKILL-IMPACT.md`; judge is the next 3 runs.
 
 ## Review

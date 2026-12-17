@@ -1,21 +1,21 @@
 Command: workflow review run-sizing
 Created: 2026-10-10
-Base:    38dea5df6e9017b0ef36d863fa457ab53206defd
-Inputs:  .workflow/run-sizing/patch_plan.md @ e1bc18b8792c33efbb8c8930b3914c8c012e4f28
+Base:    af0b2085eb804e2abfbf2a3c18c2713f8b4d4287
+Inputs:  .workflow/run-sizing/patch_plan.md @ 505fa936c92697337acf46372ce2d93b096745e7
 Status:  complete
 
 ## Scope and checks
-- Patch range: `e1bc18b..38dea5d`; C1-T1 is `36b844d`, C1-T2 is `69370a6`.
+- Patch range: `505fa93..af0b208`; C1-T1 is `b8e2682`, C1-T2 is `20deb91`.
 - `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -v`: 31 tests pass, exit 0.
-- AST comparison against `e1bc18b`: all 37 assertions in 30 existing tests are unchanged; one boundary test is added.
-- `git diff 36b844d..69370a6 -- .github/skills/workflow/scripts/tests`: empty. The document fix leaves tests untouched.
-- `git diff --numstat 1dfb679..HEAD -- . ':(exclude).workflow'`: +27/-5 code, +51/-2 tests; net +71 excluding Markdown/text.
+- AST comparison against `505fa93`: all 37 assertions in 30 existing tests are unchanged; one boundary test is added.
+- `git diff b8e2682..20deb91 -- .github/skills/workflow/scripts/tests`: empty. The document fix leaves tests untouched.
+- `git diff --numstat bb012d4..HEAD -- . ':(exclude).workflow'`: +27/-5 code, +51/-2 tests; net +71 excluding Markdown/text.
 - Added escape-hatch scan: no hits. No touched file exceeds 1,000 lines.
 - Repository scan excluding `.git`, `.workflow`, `understand`, Markdown/text and bytecode: no `.workflow/` references.
 - Input freshness: all changes to the patch's named files are its two ticket commits. No new production file or guard.
 
 ## Independent mutation
-Temporary detached worktree: `/private/tmp/j-skills-run-sizing-c2` at `38dea5d`; removed after restoring and checking it clean.
+Temporary detached worktree: `/private/tmp/j-skills-run-sizing-c2` at `af0b208`; removed after restoring and checking it clean.
 At `.github/skills/workflow/scripts/check-run.py:300`, change `len(accepts) <= ACCEPT_MAX` to `< ACCEPT_MAX`.
 `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k six_acceptance -v` fails, exit 1.
 The assertion sees `T1: 6 acceptance lines; a ticket has 1-6` and `1 errors`, instead of `· 0 errors`.

@@ -1,7 +1,7 @@
 Command: workflow plan git-hooks
 Created: 2026-11-01 · Claude Opus 5.5
-Base:    90b7bd1
-Inputs:  .workflow/git-hooks/brainstorm.md @ e3b8e98
+Base:    980af2a
+Inputs:  .workflow/git-hooks/brainstorm.md @ 2ff4c9b
 Status:  done
 
 Docs read: none in scope, this repo has no PRODUCT.md or DESIGN.md
@@ -43,7 +43,7 @@ Accept:
 - [x] SKILL.md's artifact rule is one line naming the pre-commit hook; bootstrap.md step 5 runs `hooks.py install` (grep count 1 each)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p test_hooks.py -k PreCommit -k Install && grep -c 'pre-commit hook' .github/skills/workflow/SKILL.md && grep -c 'hooks.py install' .github/skills/workflow/references/bootstrap.md` (pre: new file, NO TESTS RAN exit 5 · greps 0)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ f1ed6eb
+Status: done @ d04d6c8
 Writer: GPT-6.1 Sol
 
 ### T2 — Refuse a push that carries a secret or skips the scan
@@ -58,7 +58,7 @@ Accept:
 - [x] SKILL.md's scan rule is one line naming the pre-push hook; secret-scan.md and README.md say the human pushes unscanned with `--no-verify`
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p test_hooks.py -k PrePush && grep -c 'pre-push hook' .github/skills/workflow/SKILL.md README.md && grep -c 'no-verify' .github/skills/workflow/references/secret-scan.md` (pre: new file, NO TESTS RAN exit 5 · greps 0)
 Skills: .github/skills/agent-docs/SKILL.md, .github/skills/plain/SKILL.md
-Status: done @ 2556e51
+Status: done @ e37dc65
 Writer: GPT-6.1 Sol
 
 ### T3 — checkup reports missing hooks and an open --no-verify
@@ -73,7 +73,7 @@ Accept:
 - [x] checkup `workspace.md` runs `hooks.py install --check`, `config.md` names the `--no-verify` line, SKILL.md's safe-fix list has the hook install (B7)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p test_hooks.py -k HookCheck && python3 -m unittest discover -s .github/skills/checkup/scripts/tests -k NoVerify && grep -c 'hooks.py install --check' .github/skills/checkup/references/workspace.md && grep -c 'no-verify' .github/skills/checkup/references/config.md && grep -c 'hooks.py install' .github/skills/checkup/SKILL.md` (pre: new file, NO TESTS RAN exit 5 · greps 0)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ cb2e649
+Status: done @ a829ec2
 Writer: GPT-6.1 Sol
 
 ## Coverage

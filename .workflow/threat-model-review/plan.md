@@ -1,7 +1,7 @@
 Command: workflow plan threat-model-review
 Created: 2026-10-22 · Claude Opus 5.5
-Base:    4486102
-Inputs:  .workflow/threat-model-review/brainstorm.md @ 6aa7823
+Base:    097f2ce
+Inputs:  .workflow/threat-model-review/brainstorm.md @ 2c491e7
 Status: done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md in this repo)
@@ -34,7 +34,7 @@ Accept:
 - [x] `wc -c references/phase-0-brainstorm.md` ≤ 13,994, the baseline plus 700 (B1)
 Verify: `python3 -m unittest discover -s skills/workflow/scripts/tests && f=skills/workflow/references/phase-0-brainstorm.md && grep -c '^## Trust boundaries' $f && grep -c 'outside input, auth or credentials, file or network writes, shell execution, new permissions' $f && grep -c 'touches none has no `## Trust boundaries`' $f && test $(wc -c < $f) -le 13994` (pre: fails — 50 tests pass, then 0 `## Trust boundaries` lines, exit 1)
 Skills: skills/agent-docs/SKILL.md
-Status: done @ b4866b1
+Status: done @ 4186169
 Writer: GPT-6.1 Sol
 
 ### T2 — Review runs the threat pass on each boundary
@@ -50,7 +50,7 @@ Accept:
 - [x] `wc -c references/phase-4-review.md` ≤ 13,953, the baseline plus 900 (B3)
 Verify: `f=skills/workflow/references/phase-4-review.md && grep -c 'outside input, auth or credentials, file or network writes, shell execution, new permissions' $f && grep -c 'who can send input, what it can reach, what it can change, what is logged, what fails open, what is the worst case' $f && grep -c '^Threats: none — the brief and the diff add no boundary' $f && grep -c 'a trigger the brief does not list' $f && test $(grep -c '^| \*\*P' $f) -eq 4 && grep -c 'unmitigated plausible threat' $f && sed -n 13p skills/workflow/SKILL-IMPACT.md | grep -c 'Trust boundaries.*| 3 runs | trialing |' && grep -ci 'trust boundar' skills/workflow/README.md && test $(wc -c < $f) -le 13953` (pre: fails — 0 trigger-string matches, exit 1; severity rows already 4)
 Skills: skills/agent-docs/SKILL.md
-Status: done @ 2460066
+Status: done @ 48a9d8e
 Writer: GPT-6.1 Sol
 
 ## Coverage

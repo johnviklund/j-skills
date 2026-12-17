@@ -6,7 +6,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
 
 ### escaped-defects · a defect that leaves with a run is recorded against it
 
-- **Status:** done 2026-11-25 cb5e063
+- **Status:** done 2026-11-25 c658566
 - **Problem:** A bug found after done is not recorded against the run that shipped it, so nobody can
   count escaped defects. Defects accepted at done are not tracked either: one work-repo run shipped
   a count that shows wrong data as correct, and another closed with all 12 rows accepted, then cost
@@ -24,7 +24,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
 
 ### delete-workflow · delete workflow and the scripts only it uses
 
-- **Status:** done 2026-11-25 af6b684
+- **Status:** done 2026-11-25 ff32904
 - **Problem:** Two skills do one job. workflow is 786 KB, its runs took 3 to 10 sessions and up to 7
   review cycles, and j-skills took 232 sessions in two weeks, mostly building rules for workflow.
   Checked on 16 Nov, six things still need it: the git hooks, `SKILL-IMPACT.md`, the `ROUTING.md`
@@ -44,7 +44,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
 
 ### headless-done-wait-point · conductor pauses cleanly for done-step doc and TODO approvals
 
-- **Status:** done 2026-11-24 7c8e242
+- **Status:** done 2026-11-24 1351bcc
 - **Problem:** Headless `conductor` runs abort with exit 1 (`no progress`) at `jflow done` whenever
   `done` asks to approve `PRODUCT.md`, `DESIGN.md`, `TODO.md` or `drive.py` verb edits, forcing a
   manual session resume. Seen in 3 of 3 recent conductor runs (`hq-py39`, `jflow-issue-pr-mode` and
@@ -57,7 +57,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
   `conductor SLUG --answer yes` without a manual CLI resume.
 - **Out of scope:** changing interactive `jflow done` questions or rewriting `jflow.py` beyond
   making room under its 30,000-byte cap.
-- **Budget:** 2 runs. Shipped in `j-skills` at `7c8e242` (`wait_point` in `jflow.py next --json` and
+- **Budget:** 2 runs. Shipped in `j-skills` at `1351bcc` (`wait_point` in `jflow.py next --json` and
   unattended `## Proposed edits` / `Yes: edits`) and in `conductor` at `a736248` (`conductor.py`
   reads `wait_point`, tells `done` it runs unattended, and exits 2 at `edits`).
 - **Run:** jflow · j-skills
@@ -65,7 +65,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
 
 ### jflow-next-properties · jflow's next-step rules are tested on generated run folders
 
-- **Status:** done 2026-11-22 e2d4eda
+- **Status:** done 2026-11-22 9493193
 - **Problem:** The conductor trusts `jflow.py next` to pick every step and every stop for the human,
   and that logic keeps breaking in small ways. On 9 Nov the jflow-next and wait-points runs needed
   five fixes to it, each found by a full check session and not by the 14 tests.
@@ -83,7 +83,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
 
 ### check-scope · check proves and reports, and leaves decisions to others
 
-- **Status:** done 2026-11-18 b39c9a9
+- **Status:** done 2026-11-18 1e58421
 - **Problem:** Check took longer than build and fix together in 13 of 28 runs, 2,217 against 1,490
   minutes in all, and wrote 381 Maybes in 111 checks, 3.4 a check, each a stop for the human before
   done. Check also decides instead of proving: one work-repo run had 5 cap raises, and in the three
@@ -110,7 +110,7 @@ Completed steps, moved from `ROADMAP.md` at wrap.
 
 ### jflow-size-room · a jflow change fits under the size test
 
-- **Status:** done 2026-11-17 18fdf49
+- **Status:** done 2026-11-17 1afcb40
 - **Problem:** The size test in `jflow/scripts/tests/test_validate.py` caps jflow at 50,000 bytes,
   and jflow measured 49,995 on 2026-11-17. Three changes already wait for room: the `spec-why`
   deferral in `TODO.md` and two check-scope ideas of about 72 words.

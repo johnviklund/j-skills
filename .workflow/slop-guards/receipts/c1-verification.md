@@ -1,7 +1,7 @@
 Command: workflow review slop-guards
 Created: 2026-10-08
-Base:    5c8f68a5e673e5fbc493060d8283fbe5bd2fb868
-Inputs:  plan.md @ 85b5b9e
+Base:    c9a15dd87f01cfdcf0a730697bcbc60ce2bdc173
+Inputs:  plan.md @ 9b37304
 Status:  complete
 
 ## Checks
@@ -11,7 +11,7 @@ Status:  complete
 - T6: 1 Simplicity block, 176 hub lines, 3 template fields, 3 reuse/acceptance matches.
 - T7: 7 test rules, 69 lines, 0 old phrases, 2 mutation matches. T8: four counts of 1.
 - Read the changed instructions against B11–B15, including operator risk, retire approval and full-suite recheck.
-- `git diff --numstat 85b5b9e..5c8f68a -- . ':(exclude).workflow'`: code +89/-3, tests +186/-0, ratio 2.09, net +272.
+- `git diff --numstat 9b37304..c9a15dd -- . ':(exclude).workflow'`: code +89/-3, tests +186/-0, ratio 2.09, net +272.
 - No touched file exceeds 1,000 lines. No added escape-hatch matches. No changed pre-existing tests.
 - Tracked non-receipt dependency scan found zero literal run-folder paths outside the run folders.
 - `python3 .github/skills/workflow/scripts/check-run.py --all`: 0 errors; existing 131-line plan warning; 0 repository warnings.
@@ -48,7 +48,7 @@ Class checks: empty Risk also crashes in patch_plan.md; an empty contract Budget
 `python3 .github/skills/workflow/scripts/check-run.py slop-guards` after writing the review and patch plan reports 0 errors, 1 existing plan-length warning, and 2 open fix-now findings.
 
 ## Mutation
-Created a local clone and detached worktree under a temporary directory at 5c8f68a. Changed only `check-run.py:370` from `tests > TEST_RATIO * code` to `tests <= TEST_RATIO * code`.
+Created a local clone and detached worktree under a temporary directory at c9a15dd. Changed only `check-run.py:370` from `tests > TEST_RATIO * code` to `tests <= TEST_RATIO * code`.
 Ran `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k test_overrun_tests_over_three_times_code_is_an_error` there.
 Result: exit 1, `Ran 1 test`, `FAILED (failures=1)` because the expected `ERROR ... tests +178 over 3× code +12` was absent.
 The temporary clone and worktree were removed. The primary checkout's code and tests were never edited.

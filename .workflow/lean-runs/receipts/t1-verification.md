@@ -1,7 +1,7 @@
 Command: workflow execute lean-runs
 Created: 2026-10-17
-Base: 151ba27
-Inputs: .workflow/lean-runs/plan.md @ b675349
+Base: 5a810d8
+Inputs: .workflow/lean-runs/plan.md @ fcec1b4
 Status: complete
 
 T1: Run size limits

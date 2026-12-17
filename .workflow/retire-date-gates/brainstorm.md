@@ -1,6 +1,6 @@
 Command: workflow brainstorm retire-date-gates
 Created: 2026-10-21 · Sonnet 5.5
-Base:    118ec61
+Base:    ef95d84
 Inputs:  none
 Status: done
 

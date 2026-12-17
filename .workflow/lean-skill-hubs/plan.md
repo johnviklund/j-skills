@@ -1,7 +1,7 @@
 Command: workflow plan lean-skill-hubs
 Created: 2026-10-28 · claude-opus-5-5
-Base:    2bc4427
-Inputs:  .workflow/lean-skill-hubs/brainstorm.md @ ed2c63b
+Base:    fdfcaa7
+Inputs:  .workflow/lean-skill-hubs/brainstorm.md @ 9f7fca5
 Status:  done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md in this repo)
@@ -34,7 +34,7 @@ Accept:
 - [x] fixture adds references/b.md unlinked from SKILL.md and a 101-line references/c.md with no contents list → exit 1, one line naming each file (B3)
 Verify: `cd .workflow/lean-skill-hubs/scripts && python3 -m unittest test_sentence_ledger` (pre: new file)
 Skills: none
-Status: done @ 526f6a4
+Status: done @ 8e75cc2
 Writer: GPT-6.1 Sol
 
 ### T2 — memory.remember keeps the shared rules and moves the branches
@@ -43,10 +43,10 @@ Budget: code +140 · tests +0
 Seam: `wc -c` and the ledger on `.github/skills/memory.remember`. New: `references/promote-to-skill.md` (step 2 skill bullets, step 1 plugin-name listing), `references/workflow-runs.md` (steps 3, 7), `references/limits.md` (*The AGENTS.md cost test*, *Keeping memory bounded*, headings kept). Rules lines that repeat earlier sections are cut as duplicates
 Accept:
 - [x] `wc -c` SKILL.md → at most 19,200, and `grep -c '^## Repeats escalate to enforcement$'` → 1 (B1, B4)
-- [x] ledger vs ed2c63b → `unaccounted 0`, exit 0, three new reference files each linked from SKILL.md (B2, B3)
-Verify: `wc -c .github/skills/memory.remember/SKILL.md && grep -c '^## Repeats escalate to enforcement$' .github/skills/memory.remember/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/memory.remember ed2c63b` (pre: 27506 · 1 · new file)
+- [x] ledger vs 9f7fca5 → `unaccounted 0`, exit 0, three new reference files each linked from SKILL.md (B2, B3)
+Verify: `wc -c .github/skills/memory.remember/SKILL.md && grep -c '^## Repeats escalate to enforcement$' .github/skills/memory.remember/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/memory.remember 9f7fca5` (pre: 27506 · 1 · new file)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ f7a16ad
+Status: done @ 5d5d900
 Writer: GPT-6.1 Sol
 
 ### T3 — memory.compact points at memory.remember for layers and page shape
@@ -55,10 +55,10 @@ Budget: code +10 · tests +0
 Seam: `wc -c` and the ledger on `.github/skills/memory.compact`; its Rules lines that repeat steps 1–6 are cut as duplicates
 Accept:
 - [x] `wc -c` SKILL.md → at most 14,500, and `## Memory Layers` names `memory.remember` and is under 6 lines (B1)
-- [x] ledger vs ed2c63b → `unaccounted 0`, exit 0 (B2)
-Verify: `wc -c .github/skills/memory.compact/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/memory.compact ed2c63b` (pre: 17119 · new file)
+- [x] ledger vs 9f7fca5 → `unaccounted 0`, exit 0 (B2)
+Verify: `wc -c .github/skills/memory.compact/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/memory.compact 9f7fca5` (pre: 17119 · new file)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ efc114a
+Status: done @ 57983c3
 Writer: GPT-6.1 Sol
 
 ### T4 — The workflow hub fits its own budget with every rule kept
@@ -67,10 +67,10 @@ Budget: code +30 · tests +0
 Seam: `wc -c`, the ledger and the existing suite on `.github/skills/workflow`, moves per D2
 Accept:
 - [x] `wc -c` SKILL.md → at most 11,500, and `references/secret-scan.md` is linked from SKILL.md (B1, B3)
-- [x] ledger vs ed2c63b → `unaccounted 0`, exit 0, and `python3 -m unittest discover -s scripts/tests` → `Ran 81 tests` OK (B2, B6)
-Verify: `wc -c .github/skills/workflow/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/workflow ed2c63b && (cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests)` (pre: 13238 · new file)
+- [x] ledger vs 9f7fca5 → `unaccounted 0`, exit 0, and `python3 -m unittest discover -s scripts/tests` → `Ran 81 tests` OK (B2, B6)
+Verify: `wc -c .github/skills/workflow/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/workflow 9f7fca5 && (cd .github/skills/workflow && python3 -m unittest discover -s scripts/tests)` (pre: 13238 · new file)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ fb6a5d2
+Status: done @ 59f2d52
 Writer: GPT-6.1 Sol
 
 ### T5 — checkup loads only the section a scope word asks for
@@ -79,11 +79,11 @@ Budget: code +260 · tests +0
 Seam: `wc -c`, the ledger and `yaml.safe_load` of the frontmatter on `.github/skills/checkup`; one `references/<scope>.md` per section, named for its scope word
 Accept:
 - [x] `wc -c` SKILL.md → at most 8,000; six files `references/{skills,memory,docs,workspace,config,seats}.md`, each linked from SKILL.md (B1, B3)
-- [x] ledger vs ed2c63b → `unaccounted 0`, exit 0 (B2)
+- [x] ledger vs 9f7fca5 → `unaccounted 0`, exit 0 (B2)
 - [x] parsed `description` → at most 778 characters, containing all seven quoted trigger phrases of Base (B5)
-Verify: `wc -c .github/skills/checkup/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/checkup ed2c63b && (cd .github/skills/checkup && python3 -m unittest discover -s scripts/tests)` (pre: 23975 · new file)
+Verify: `wc -c .github/skills/checkup/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/checkup 9f7fca5 && (cd .github/skills/checkup && python3 -m unittest discover -s scripts/tests)` (pre: 23975 · new file)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ b640a54
+Status: done @ 1854210
 Writer: GPT-6.1 Sol
 
 ### T6 — understand moves pictures and video detail to references
@@ -93,10 +93,10 @@ Seam: `wc -c`, the ledger and `grep` on `.github/skills/understand`; `git mv vid
 Accept:
 - [x] `wc -c` SKILL.md → at most 12,000; `references/pictures.md` and `references/video.md` linked from it; frontmatter byte-identical to Base (B1, B3)
 - [x] `grep -rn '<skill>/video.md\|in video.md' .github/skills` → 0 hits; build-video.py:158 names `references/video.md` (B4)
-- [x] ledger vs ed2c63b → `unaccounted 0`, exit 0 (B2)
-Verify: `wc -c .github/skills/understand/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/understand ed2c63b && grep -rn '<skill>/video.md\|in video.md' .github/skills` (pre: 15230 · new file · 3 hits)
+- [x] ledger vs 9f7fca5 → `unaccounted 0`, exit 0 (B2)
+Verify: `wc -c .github/skills/understand/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/understand 9f7fca5 && grep -rn '<skill>/video.md\|in video.md' .github/skills` (pre: 15230 · new file · 3 hits)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 6973783
+Status: done @ ff17560
 Writer: GPT-6.1 Sol
 
 ### T7 — verify splits by command, and the change is logged
@@ -106,22 +106,22 @@ Seam: `wc -c` and the ledger on `.github/skills/verify`; `workflow/SKILL-IMPACT.
 Accept:
 - [x] `wc -c` SKILL.md → at most 3,500; `references/create.md` and `references/maintain.md` linked from it; ledger `unaccounted 0`, exit 0 (B1, B2, B3)
 - [x] `SKILL-IMPACT.md` → 5 rows dated 2026-10-28 (4 at Base); the new one names all six skills, outcome `trialing` (F9)
-Verify: `wc -c .github/skills/verify/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/verify ed2c63b && grep -c '^| 2026-10-28 ' .github/skills/workflow/SKILL-IMPACT.md` (pre: 14934 · new file · 4)
+Verify: `wc -c .github/skills/verify/SKILL.md && python3 .workflow/lean-skill-hubs/scripts/sentence-ledger.py .github/skills/verify 9f7fca5 && grep -c '^| 2026-10-28 ' .github/skills/workflow/SKILL-IMPACT.md` (pre: 14934 · new file · 4)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 076d68d
+Status: done @ 7f72b5a
 Writer: GPT-6.1 Sol
 
 ### T8 — The installed copies match the repo
 Delivers: B1, B6, B7 · Blocked by: T7 · Lane: operator
 Budget: code +0 · tests +0
 Risk: cheap · Runner: agent after approval (standing: memory page j-skills-install-layout, "run `npx skills update -g` after every push")
-Seam: receipts/t8-install.txt. Handoff: with main pushed, run `npx skills update -g` in the background; then write to `receipts/t8-install.txt` the output of `diff -rq -x __pycache__ .github/skills/$s ~/.agents/skills/$s` for the six skills and agent-docs, both unittest suites, `check-run.py --all | grep -c ERROR`, and `git diff --quiet ed2c63b -- .github/skills/agent-docs; echo $?`
+Seam: receipts/t8-install.txt. Handoff: with main pushed, run `npx skills update -g` in the background; then write to `receipts/t8-install.txt` the output of `diff -rq -x __pycache__ .github/skills/$s ~/.agents/skills/$s` for the six skills and agent-docs, both unittest suites, `check-run.py --all | grep -c ERROR`, and `git diff --quiet 9f7fca5 -- .github/skills/agent-docs; echo $?`
 Accept:
 - [x] receipt → no `diff` output for any of the seven skills (B7)
 - [x] receipt → workflow `Ran 81 tests` OK · checkup `Ran 8 tests` OK · ERROR count 0 · agent-docs exit 0 (B6, B1)
 Verify: receipt: receipts/t8-install.txt — diff lines 0 · 81 OK · 8 OK · ERROR 0 · agent-docs 0 (pre: no receipt)
 Skills: none
-Status: done @ 778f70f
+Status: done @ 0e3c231
 Writer: GPT-6.1 Sol
 
 ## Coverage

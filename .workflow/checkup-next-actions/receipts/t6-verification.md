@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: 0c85ce8
-Inputs: plan.md @ ce84693
+Base: d8dbe8e
+Inputs: plan.md @ 45bec9f
 Status: complete
 
 T6 PASS. Writer GPT-6.1 Sol, high effort, confirmed by the live harness record.

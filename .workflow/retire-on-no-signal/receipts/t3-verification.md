@@ -1,6 +1,6 @@
 T3 verification
 - Approval: human answered 1a, approving all recommendations in notes/t3-choices.md.
-- Baseline: reused T2 final at 1ad5a7d; subsequent commits contain only this run's records.
+- Baseline: reused T2 final at e0c8211; subsequent commits contain only this run's records.
 - Reuse: existing skill-trials.py produced the sweep; no new helper or test.
 - Receipt: t3-sweep.txt has 37 label lines, 0 tag warnings, 11 keeps, 26 candidates, 0 insurance.
 - All 37 choices are answered rows in decisions.md.

@@ -18,7 +18,7 @@
 ## Fix 1 (check-1)
 - Defect 1: the edge-only stop now runs after the cap is known. At the cap, option B adds
   `Checks allowed: N+1` before the fix, so the fix leads to a check, not a second stop. Accept
-  stays first, as goal 2 asks. Following B by hand at `b5b2e13` with `Checks allowed: 4` led to
+  stays first, as goal 2 asks. Following B by hand at `00f3e24` with `Checks allowed: 4` led to
   `jflow check check-scope`.
 - Defect 2: the tag slot takes any bracket text, `[^]]*`, so `[needs-review]` is refused. A
   markdown link such as `[x](url)` has no `] ` and still counts as untagged.

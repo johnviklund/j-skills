@@ -1,6 +1,6 @@
 Command: workflow brainstorm checkup-next-actions
 Created: 2026-10-25 · Claude Opus 5.5
-Base:    080ecdf
+Base:    1fbd8f4
 Inputs:  none
 Status:  done
 

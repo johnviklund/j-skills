@@ -1,7 +1,7 @@
 Command: workflow plan run-ratio-and-retire
 Created: 2026-10-23 · Claude Opus 5.5
-Base:    cafdfaa
-Inputs:  .workflow/run-ratio-and-retire/brainstorm.md @ 43e006b
+Base:    8404d44
+Inputs:  .workflow/run-ratio-and-retire/brainstorm.md @ 1ac364f
 Status:  done
 
 Docs read: none in scope (workflow and checkup skills only; no PRODUCT.md or DESIGN.md)
@@ -32,12 +32,12 @@ Accept:
 - [x] same run plus `Ratio waived: run — fixture rewrite` under `## Deviations` → warn repeats `+151` and `fixture rewrite`; output has `0 errors` (B2)
 - [x] tests net +150 with code added +100, and tests net +99 with code added +0 → no line contains `run: tests net` (B3)
 - [x] logic and contract ticket, tests net +76, code +50, no waiver → warn `T1: tests net +76 over 1.5× code +50`; output has `0 errors` (B4)
-- [x] B1's run with T2 `Status: done @ 577a33a
+- [x] B1's run with T2 `Status: done @ fc9d7ef
 Writer: GPT-6.1 Sol` → no line contains `run: tests net` (B5)
 - [x] `receipts/t1-replay.txt`, the new gate over P1's 26 runs → 1 flagged: `live-run-guardrails` tests +679 · code added +442 (B8)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k ratio` and `receipts/t1-replay.txt` (pre: 7 passed · no receipt)
 Skills: none
-Status: done @ 577a33a
+Status: done @ fc9d7ef
 Writer: GPT-6.1 Sol
 
 ### T2 — docs state the run rule; checkup reports test growth
@@ -51,7 +51,7 @@ Accept:
 - [x] `receipts/t2-checkup-work-repo.md`, §6 test-growth commands on work-repo `50ef5321^..a5f0f341` → net tests +3535 · net code +2885 · ⚠️ with that recommendation (B7)
 Verify: `grep -c 'Ratio waived: run' .github/skills/workflow/references/{tests,phase-2-plan,phase-3-execute,phase-4-review}.md; grep -rnE 'Ratio waived: T#|error above 1\.5' .github/skills/workflow/references .github/skills/workflow/MAINTAINING.md .github/skills/workflow/scripts/check-run.py; grep -c 'Test growth' .github/skills/checkup/SKILL.md` (pre: 0 · 0 · 0 · 0 · 3 hits · 0)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ b8c24ce
+Status: done @ 9018d14
 Writer: GPT-6.1 Sol
 
 ## Coverage

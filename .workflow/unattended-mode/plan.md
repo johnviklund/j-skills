@@ -1,7 +1,7 @@
 Command: workflow plan unattended-mode
 Created: 2026-10-30 · Opus 5.5
-Base:    b02cf59
-Inputs:  .workflow/unattended-mode/brainstorm.md @ 59d3763
+Base:    fa12a78
+Inputs:  .workflow/unattended-mode/brainstorm.md @ 94f1670
 Status:  done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md)
@@ -37,7 +37,7 @@ Accept:
 - [x] Existing `test_next_step.py` and `test_check_run.py` cases → pass with no assertion edited (B7)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests && python3 -m unittest discover -s .github/skills/checkup/scripts/tests` (pre: 109 OK · 8 OK)
 Skills: none
-Status: done @ 39fe912
+Status: done @ e04eff3
 Writer: GPT-6.1 Sol
 
 ### T2 — unattended.md holds the rules; the hub points to it; version 3.0.0
@@ -52,7 +52,7 @@ Accept:
 - [x] `README.md` → `grep -c 'Version 3.0.0'` returns 1 and `grep -c 'Version 2.1'` returns 0 (B8)
 Verify: `W=.github/skills/workflow; grep -c 'references/unattended.md' $W/SKILL.md; grep -rl '^## Always stop' $W; grep -c '^| ID | Phase | Question | Default | Status | Answer |$' $W/references/unattended.md; grep -c '^Mode:' $W/references/phase-0-brainstorm.md; grep -c 'Version 3.0.0' $W/README.md` (pre: new file — 0 · none · not found · 0 · 0)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ b5b8642
+Status: done @ fdae78d
 Writer: GPT-6.1 Sol
 
 ## Coverage

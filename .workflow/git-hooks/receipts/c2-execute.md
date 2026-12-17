@@ -5,8 +5,8 @@ Writer: GPT-6.1 Sol
 ## C2-T1
 
 - Reused the PrePush fixture and git helper. No new helper.
-- Red commit: 4e10116. PrePush ran 4 tests; the new case failed because the push exited 0.
-- Fix commit: 0cf89fa. The fix changes hooks.py only; the red test stays untouched.
+- Red commit: 42f24b7. PrePush ran 4 tests; the new case failed because the push exited 0.
+- Fix commit: 2ae6505. The fix changes hooks.py only; the red test stays untouched.
 - PrePush: Ran 4 tests, OK. All hook tests: Ran 11 tests, OK.
 - The new case checks refusal, redaction, and absence of the feature ref on origin.
 - Mutation: plain `--remotes` replaces the named exclusion in a disposable copy.

@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: bfa6d38
-Inputs: plan.md @ e192505
+Base: 3ca4cdb
+Inputs: plan.md @ df9de7b
 Status: complete
 
 T2 runner: agent after approval. Risk: costly. User approved replan 2 options 2a and 3a on 2026-10-25, including these two fixture sessions with USD 1 cap each. No further approval needed for this scope.

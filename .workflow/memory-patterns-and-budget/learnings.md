@@ -1,7 +1,7 @@
 Command: workflow review memory-patterns-and-budget
 Created: 2026-10-26
-Base:    d0066ee
-Inputs:  review.md @ d0066ee
+Base:    8fd1ce8
+Inputs:  review.md @ 8fd1ce8
 Status: done
 
 ## Phase 4 — review (2026-10-26)

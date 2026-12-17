@@ -1,4 +1,4 @@
-# check-2 @ 4d109e8 · claude-opus-5-5 · high
+# check-2 @ 2459fc5 · claude-opus-5-5 · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `jflow.py validate <slug> spec` on the 5 runs, `validate <slug> check` with each of the 16 receipts newest, scratch clone → 21 of 21 rc=0, no output (wait-points check-1/2 row 7 hold `\|`) |
@@ -13,7 +13,7 @@
 | 10 | PROVED | `grep -n validate .github/skills/jflow/SKILL.md` → 120:`record` validates the spec, check and accept steps; fix reported problems before recording. |
 
 ## Defects
-- 1. `jflow.py` `validate`, `re.fullmatch(r"(?i)defect (\d+)", evidence)`: a BROKEN row citing two defects, `\| 4 \| BROKEN \| defect 1, defect 9 \|`, with no defect 9 → passes, record writes → `unknown defect 9`, as 17afb7a did. Evidence: run, wait-points copy → HEAD rc=0, 17afb7a rc=1
+- 1. `jflow.py` `validate`, `re.fullmatch(r"(?i)defect (\d+)", evidence)`: a BROKEN row citing two defects, `\| 4 \| BROKEN \| defect 1, defect 9 \|`, with no defect 9 → passes, record writes → `unknown defect 9`, as 7f00f93 did. Evidence: run, wait-points copy → HEAD rc=0, 7f00f93 rc=1
 
 ## Maybes
 - The same whole-cell rule also lets `defect 9.` and `see defect 9` through on BROKEN rows. These are off-template, so only the comma list above is reported as a defect.

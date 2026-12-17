@@ -1,6 +1,6 @@
 Command: workflow brainstorm memory-patterns-and-budget
 Created: 2026-10-26 · claude-sonnet-5-5
-Base:    068776cec34bf0efb0e2ec87204ab64378e62b53
+Base:    931287b1e98cb292b7af25d29427df0d9f1f11d9
 Inputs:  none
 Status: done
 

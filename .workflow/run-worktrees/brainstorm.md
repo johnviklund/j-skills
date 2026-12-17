@@ -1,6 +1,6 @@
 Command: workflow brainstorm run-worktrees
 Created: 2026-10-27 · claude-opus-5-5
-Base:    c3a29f1
+Base:    62f2434
 Inputs:  none
 Status:  done
 

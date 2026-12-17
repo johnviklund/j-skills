@@ -1,7 +1,7 @@
 Command: workflow plan retire-date-gates
 Created: 2026-10-21 · Claude Opus 5.5
-Base:    6a2dec0
-Inputs:  .workflow/retire-date-gates/brainstorm.md @ 6a2dec0
+Base:    9ef5768
+Inputs:  .workflow/retire-date-gates/brainstorm.md @ 9ef5768
 Status: done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md in this repo)
@@ -35,7 +35,7 @@ Accept:
 - [x] parked brief with `## Parked` and 9 behaviours → ERROR `9 behaviours; at most 8` (B6)
 Verify: `python3 -m unittest discover -s skills/workflow/scripts/tests` (pre: 44 passed)
 Skills: none
-Status: done @ fc99027
+Status: done @ 095c711
 Writer: GPT-6.1 Sol
 
 ### T2 — Docs drop the start dates
@@ -49,7 +49,7 @@ Accept:
 - [x] `agent-docs/SKILL.md` says finished runs get `header, sha and layout checks only` → 1 match (B7)
 Verify: `! grep -nE "_SINCE|LEGACY_TEST_RATIO|slop_gated" skills/workflow/scripts/check-run.py && ! grep -niE "older plans|earlier plans|from 2026|keep their rules" skills/workflow/references/{tests,phase-3-execute,phase-2-plan}.md skills/workflow/MAINTAINING.md skills/workflow/scripts/check-run.py && grep -c "every run not yet done" skills/workflow/MAINTAINING.md && grep -c "header, sha and layout checks only" skills/agent-docs/SKILL.md` (pre: fails, 9 date lines and 0 MAINTAINING match)
 Skills: skills/agent-docs/SKILL.md
-Status: done @ 281f4a9
+Status: done @ 2e66d4e
 Writer: GPT-6.1 Sol
 
 ## Coverage

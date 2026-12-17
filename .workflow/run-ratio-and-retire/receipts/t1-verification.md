@@ -1,7 +1,7 @@
 Command: workflow execute run-ratio-and-retire
 Created: 2026-10-23 · GPT-6.1 Sol
-Base: 35dbff6
-Inputs: .workflow/run-ratio-and-retire/plan.md @ cafdfaa
+Base: 5f2482e
+Inputs: .workflow/run-ratio-and-retire/plan.md @ 8404d44
 Status: complete
 
 T1 uses `growth()` for ticket budgets, the run gate and wrap net growth. The existing `waiver()` parser handles the run waiver.

@@ -1,7 +1,7 @@
 Command: workflow review growth-ratchets
 Created: 2026-10-18
-Base:    c4ce7f0
-Inputs:  .workflow/growth-ratchets/review.md @ c4ce7f0
+Base:    b6b01d3
+Inputs:  .workflow/growth-ratchets/review.md @ b6b01d3
 Status:  done
 
 ## Phase 4 — review (2026-10-18)

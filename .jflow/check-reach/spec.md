@@ -1,6 +1,6 @@
 # check-reach
 Status: done
-Base: 94f20b2
+Base: 8d60f87
 Serves: none
 
 ## Problem
@@ -32,7 +32,7 @@ pattern: 9 to 11 traced but exotic P0/P1s on 10 clean diffs.
 - Gate: none.
 
 ## Proof
-Rows 1 to 5 run in a scratch clone at `b5b2e13`, with `Checks allowed: 9` added to check-scope's
+Rows 1 to 5 run in a scratch clone at `00f3e24`, with `Checks allowed: 9` added to check-scope's
 `notes.md` and its `check-4.md` edited as each row says, with the HEAD `jflow.py`.
 
 | # | Claim | Surface | Check | Pass signal | Kind | Base |

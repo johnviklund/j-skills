@@ -29,4 +29,4 @@ Checks allowed: 5
   carried defect is still unfixed.
 - `next` also takes `--config`, shared with `seat`, so both resolve the same seat.
 - Row 1 replay: all 25 run commits of the three runs give the expected step, including the human
-  stop from `3775002` through `1f0389c`.
+  stop from `d9dd2c7` through `9041faf`.

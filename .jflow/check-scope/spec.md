@@ -1,6 +1,6 @@
 # check-scope
 Status: done
-Base: 02f4d66
+Base: 285903a
 Serves: none
 
 ## Problem
@@ -54,5 +54,5 @@ the commit that added its `check-1.md`, and a `check-2.md` built from it.
   with fewer Maybes.
 
 ## Accepted
-- Row 1 · Five post-shipping runs are still needed to measure the four bars · "option A" · 2026-11-17 · b9d49c8ac30b6831fa4d83458a1c4be5632f5726
-- Defect 1 · A numbered list below a bare `Checks allowed:` heading can override the last complete cap line · "option A" · 2026-11-17 · b9d49c8ac30b6831fa4d83458a1c4be5632f5726
+- Row 1 · Five post-shipping runs are still needed to measure the four bars · "option A" · 2026-11-17 · 450937bd5d92186ff97b026058359191793e376b
+- Defect 1 · A numbered list below a bare `Checks allowed:` heading can override the last complete cap line · "option A" · 2026-11-17 · 450937bd5d92186ff97b026058359191793e376b

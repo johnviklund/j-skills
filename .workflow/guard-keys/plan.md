@@ -1,7 +1,7 @@
 Command: workflow plan guard-keys
 Created: 2026-10-18
-Base:    bbf2d45
-Inputs:  .workflow/guard-keys/brainstorm.md @ 29c49c7
+Base:    f3c9fd7
+Inputs:  .workflow/guard-keys/brainstorm.md @ 9fb03d6
 Status:  done
 
 Docs read: none in scope (j-skills has no PRODUCT.md or DESIGN.md)
@@ -14,7 +14,7 @@ Decisions: 1a — one ticket approved as listed, with the 100-character line lim
 | F1 | The files live under `.github/skills/workflow/`; `skills/workflow` is a symlink to it. The installed copy `~/.agents/skills/workflow` is older than the repo and differs in all three references. | Edit the repo copy only. Wrap runs `npx skills update -g`. |
 | F2 | Reuse: `tests.md:39-40` already says "A guard that requires several lines gets one case per line missing alone", inside the deny-list paragraph. | B1 extends that sentence to keys. No new paragraph. |
 | F3 | Reuse: `phase-4-review.md:46-50`, the "Verify the verification" bullet, holds the reviewer's one mutation. Reachability (`:44-45`) already says "every new guard or check is shown failing once". | B2 goes into the Verify-the-verification bullet. |
-| F4 | `phase-3-execute.md:92-97` is the trimmed paragraph. Its lost wording is in `9974505^`: "Build what its acceptance lines describe, at its seam" and "a nearby bug, a tempting refactor, a missing feature — is one line under `## Deviations` and the ticket continues". | T1 restores those phrases word for word. |
+| F4 | `phase-3-execute.md:92-97` is the trimmed paragraph. Its lost wording is in `a71bff3^`: "Build what its acceptance lines describe, at its seam" and "a nearby bug, a tempting refactor, a missing feature — is one line under `## Deviations` and the ticket continues". | T1 restores those phrases word for word. |
 | F5 | B4's text today, `phase-3-execute.md:95-96`: "For plans created from 2026-10-19", "`Ratio waived: T# — <reason>`", "`Budget waived: T# — <reason>`" (1 each). | Each phrase must stay on one line so `grep` still finds it. |
 | F6 | C1-2 met its line cap by unwrapping: `phase-3-execute.md:92` is 157 characters. The three files wrap at about 100. A line count alone can be met the same way again (`MEMORY.md`, guard-key entry). | B5 also requires every added line to be ≤ 100 characters. |
 | F7 | `check-run.py` excludes `*.md` from ticket-commit budgets (`check-run.py:407`). `--all` today: 0 errors, exit 0. | Budget below counts doc lines; only `--all` and the net-line count enforce size. |
@@ -31,11 +31,11 @@ Accept:
 - [x] `grep -c` in `references/phase-4-review.md` for `every key the guard matches on` → 1 and for `mutate each` → 1 (B2)
 - [x] `grep -c` in `references/phase-3-execute.md` for `Build what its acceptance lines describe`, `a nearby bug, a tempting refactor, a missing feature`, `the ticket continues` → 1 each (B3)
 - [x] `grep -c` in `references/phase-3-execute.md` for `Ratio waived: T# — <reason>`, `Budget waived: T# — <reason>`, `plans created from 2026-10-19` → 1 each (B4)
-- [x] the three references since bbf2d45 → net ≤ +6 lines, 0 added lines over 100 characters; `check-run.py --all` → exit 0 (B5)
+- [x] the three references since f3c9fd7 → net ≤ +6 lines, 0 added lines over 100 characters; `check-run.py --all` → exit 0 (B5)
 - [x] `SKILL-IMPACT.md` → 1 row matching `guard-keys`, then `cycle 2` in its judge, ending `| trialing |` (B6)
-Verify: `W=.github/skills/workflow; R=$W/references; grep -c 'one case per key' $R/tests.md; grep -c 'every key the guard matches on' $R/phase-4-review.md; grep -c 'mutate each' $R/phase-4-review.md; for p in 'Build what its acceptance lines describe' 'a nearby bug, a tempting refactor, a missing feature' 'the ticket continues' 'Ratio waived: T# — <reason>' 'Budget waived: T# — <reason>' 'plans created from 2026-10-19'; do grep -c -- "$p" $R/phase-3-execute.md; done; git diff --numstat bbf2d45 -- $R/tests.md $R/phase-3-execute.md $R/phase-4-review.md | awk '{n+=$1-$2} END {print "net", n+0}'; git diff -U0 bbf2d45 -- $R/tests.md $R/phase-3-execute.md $R/phase-4-review.md | grep '^+[^+]' | awk 'length>101' | wc -l; grep -c '^| .*guard-keys.*cycle 2.*| trialing |$' $W/SKILL-IMPACT.md; python3 $W/scripts/check-run.py --all >/dev/null; echo "exit $?"` (pre: 0 · 0 · 0 · 0 · 0 · 0 · 1 · 1 · 1 · net 0 · 0 · 0 · exit 0)
+Verify: `W=.github/skills/workflow; R=$W/references; grep -c 'one case per key' $R/tests.md; grep -c 'every key the guard matches on' $R/phase-4-review.md; grep -c 'mutate each' $R/phase-4-review.md; for p in 'Build what its acceptance lines describe' 'a nearby bug, a tempting refactor, a missing feature' 'the ticket continues' 'Ratio waived: T# — <reason>' 'Budget waived: T# — <reason>' 'plans created from 2026-10-19'; do grep -c -- "$p" $R/phase-3-execute.md; done; git diff --numstat f3c9fd7 -- $R/tests.md $R/phase-3-execute.md $R/phase-4-review.md | awk '{n+=$1-$2} END {print "net", n+0}'; git diff -U0 f3c9fd7 -- $R/tests.md $R/phase-3-execute.md $R/phase-4-review.md | grep '^+[^+]' | awk 'length>101' | wc -l; grep -c '^| .*guard-keys.*cycle 2.*| trialing |$' $W/SKILL-IMPACT.md; python3 $W/scripts/check-run.py --all >/dev/null; echo "exit $?"` (pre: 0 · 0 · 0 · 0 · 0 · 0 · 1 · 1 · 1 · net 0 · 0 · 0 · exit 0)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ e478a17
+Status: done @ ee94ba2
 Writer: GPT-6.1 Sol
 
 ## Coverage

@@ -1,12 +1,12 @@
 Command: workflow execute guard-keys
 Created: 2026-10-18
-Base:    e478a17
-Inputs:  .workflow/guard-keys/plan.md @ bbf2d45
+Base:    ee94ba2
+Inputs:  .workflow/guard-keys/plan.md @ f3c9fd7
 Status:  complete
 
 ## T1 result
 Writer: GPT-6.1 Sol
-Commit: e478a17
+Commit: ee94ba2
 The writer gets one case per guard key. A reviewer finding an untested key checks every key.
 Execute again names the acceptance seam and unrelated work; assertion and waiver rules remain.
 
@@ -14,7 +14,7 @@ Execute again names the acceptance seam and unrelated work; assertion and waiver
 - Human chose baseline 1a: T1 content checks and `check-run.py --all`; no extra suite.
 - Before editing, T1's Verify printed six 0s, three 1s, net 0, width 0, trial 0, exit 0.
 - After editing, the same Verify printed nine 1s, net 5, width 0, trial 1, exit 0.
-- Each required phrase occurs once. The three references gain five net lines against bbf2d45.
+- Each required phrase occurs once. The three references gain five net lines against f3c9fd7.
 - No added reference line exceeds 100 characters. One guard-keys trial row covers the next 3 runs.
 - `python3 .github/skills/workflow/scripts/check-run.py --all`: exit 0, zero errors.
 - One existing warning remains: archived slop-guards plan has 127 lines against ~120.

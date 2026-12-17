@@ -1,12 +1,12 @@
 Command: workflow execute next-step
 Created: 2026-10-29
-Base: a8d8097
-Inputs: .workflow/next-step/plan.md @ 19533a5
+Base: b5b6691
+Inputs: .workflow/next-step/plan.md @ 23d3df3
 Status: complete
 
 ## T2 result
 - Writer: GPT-6.1 Sol, high. Primary checkout, main. Ref refresh succeeded after sandbox escalation; open returned `.`.
-- Ready and fresh: check-run reported 0 errors and 0 warnings. The only ticket-file changes since plan Base belong to T1 @ 904f083.
+- Ready and fresh: check-run reported 0 errors and 0 warnings. The only ticket-file changes since plan Base belong to T1 @ 99a9600.
 - Baseline: workflow 86 tests, checkup 8 tests, both OK. Final: workflow 89 tests in 39.972s, checkup 8 in 0.413s, both OK, exit 0.
 - Verify: test_next_step.py passed all 7 tests as part of the final suite. The two new behaviour tests first failed because plan routing was not implemented.
 - Contract selection returns T2, Heavy executor, OpenAI / GPT-6.1 Sol / xhigh, approval auto. An awaiting-human T3 names its committed handoff, prints a human card and resumes when its Verify receipt exists.

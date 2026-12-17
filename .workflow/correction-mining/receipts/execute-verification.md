@@ -2,14 +2,14 @@
 
 Writer: GPT-6.1 Sol · high
 
-T1 · Claude interrupts become a repeat report · Commit: 00623b1
+T1 · Claude interrupts become a repeat report · Commit: d800b00
 Changed: Reports repeated interrupts and the first human redirect, filtered by repository and age.
 Proof: ClaudeTests ran 5 tests, OK; live 30-day repeat matched 2 sessions and 3 times.
 Mutation: 16 individual parser mutations went red; unchanged control passed 5 tests.
 Try it: Run corrections.py from the repository; no screen changes.
 Noticed: none. Reuse search found config-scan's home overrides and subprocess fixtures; no transcript reader.
 
-T2 · Denials and the other two stores · Commit: a5cd7fc
+T2 · Denials and the other two stores · Commit: bf6c304
 Changed: Reads Claude denials, Codex interrupts, and human Copilot denials; skips subagents and unattended denials.
 Proof: StoreTests ran 3 tests, OK; both required suites passed on the final code.
 Mutation: 11 individual mutations went red; unchanged control passed 3 tests.
@@ -30,7 +30,7 @@ Live report: stores claude 129 files, codex 121 files, copilot 0 files.
 Live repeat: interrupt · no tool · 2 sessions · 3 times.
 No redirect text or transcript paths are retained in this receipt.
 
-T3 · checkup and retro run the script · Commit: 5683806
+T3 · checkup and retro run the script · Commit: cd389b9
 Changed: Checkup reports five correction repeats; retro cites matching keys as recurrence evidence.
 Proof: All six planned grep checks pass; workflow 126 tests OK; checkup 33 tests OK; exit 0.
 Mutation: none — doc or mechanical ticket. The content check failed before the edit and passed after it.
@@ -40,5 +40,5 @@ Reuse: Extended the existing seat checks and Recurring criterion; no helper or a
 
 T3 command: python3 -m unittest discover -s .github/skills/workflow/scripts/tests && python3 -m unittest discover -s .github/skills/checkup/scripts/tests
 T3 result: workflow Ran 126 tests in 56.338s, OK; checkup Ran 33 tests in 7.066s, OK; exit 0.
-Baseline reused: the preceding result on a5cd7fc; the only intervening commit changed this run's records.
+Baseline reused: the preceding result on bf6c304; the only intervening commit changed this run's records.
 All T3 acceptance lines pass. No redirect text was saved. Completed-run gate follows in check-run.py.

@@ -1,4 +1,4 @@
-Baseline reused: T3 final required suites passed at d508b3a; later commit 2876216
+Baseline reused: T3 final required suites passed at 141b982; later commit 63272c4
 changes only this run's plan.md. Workflow 114 tests in 90.098s OK; checkup 8 in 0.732s OK.
 Before: next-step 31 tests, 467 lines, 91 static assertion calls, 5 Traceback checks.
 After: next-step 29 tests, 453 lines, 69 static assertion calls, 1 Traceback check in fails().
@@ -15,4 +15,4 @@ Named Verify: next-step 29 tests in 9.762s OK, comparison lost 0; exit 0.
 Mutation proof in temporary copies: failure helper expected exit 1 inverted to 0 → red;
 diagnostic replaced with wrong diagnostic → red; forbidden Traceback replaced with empty string → red.
 Assertion relocation and strengthened failure checks: receipts/mapping.md.
-Production scripts unchanged from aefd430, checked with the three explicit script paths.
+Production scripts unchanged from 0ca519f, checked with the three explicit script paths.

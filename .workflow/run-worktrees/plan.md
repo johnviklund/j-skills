@@ -1,7 +1,7 @@
 Command: workflow plan run-worktrees
 Created: 2026-10-27 · Opus 5.5
-Base:    743eb2e
-Inputs:  .workflow/run-worktrees/brainstorm.md @ c3a29f1
+Base:    a435db3
+Inputs:  .workflow/run-worktrees/brainstorm.md @ 62f2434
 Status:  done
 Size: code 801 · tests 503 · ratio 0.63 · largest touched check-run.py 801, test_check_run.py 503 · over 1,000: none (new: run-worktree.py, test_run_worktree.py, references/worktrees.md)
 Decisions: 1a · 2a · 3a · machine switch: a run's worktree is rebuilt from `origin/run/<slug>` on any clone (asked 2026-10-27) · tickets 1a approved, plus the `SKILL.md` live-run grep fix in T4
@@ -40,7 +40,7 @@ Accept:
 - [x] a second clone with `origin/run/B` and no worktree → `where B` creates `.worktrees/B` at `origin/run/B`'s sha; a worktree behind it is fast-forwarded to that sha (B3)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p 'test_run_worktree.py' -k Open -k Where` (pre: new file — NO TESTS RAN)
 Skills: none
-Status: done @ 81aa880
+Status: done @ bde29cb
 Writer: GPT-6.1 Sol
 ### T2 — Wrap lands a worktree run on `main` and cleans it up
 Delivers: B5, B6 · Blocked by: T1 · Lane: logic
@@ -54,7 +54,7 @@ Accept:
 - [x] repo folder has an uncommitted edit to a file `run/B` changes → exit 1, `main`'s sha unchanged, output names that file (B5)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p 'test_run_worktree.py' -k Land` (pre: new file — NO TESTS RAN)
 Skills: none
-Status: done @ c601aa0
+Status: done @ 52388e2
 Writer: GPT-6.1 Sol
 ### T3 — Checks know a run's own worktree
 Delivers: B4, B8 · Blocked by: T1 · Lane: logic
@@ -68,7 +68,7 @@ Accept:
 - [x] `doctor` with `.worktrees/old` holding no live `.workflow/old/brainstorm.md` → one line naming `.worktrees/old` (B8)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k Checkout -k Doctor` (pre: NO TESTS RAN)
 Skills: none
-Status: done @ 7473b02
+Status: done @ 856a605
 Writer: GPT-6.1 Sol
 ### T4 — The phase rules send each step to the run's worktree
 Delivers: B1, B3, B5, B6, B7, B8 · Blocked by: T1, T2, T3 · Lane: mechanical
@@ -83,7 +83,7 @@ Accept:
 - [x] `grep -c 'run-worktree.py doctor' ../checkup/SKILL.md` → 1 (B8)
 Verify: `cd .github/skills/workflow && grep -o 'run-worktree.py \(open\|where\|land\|doctor\)' references/worktrees.md | sort -u | wc -l` (pre: new file — 0)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 27f1f39
+Status: done @ 4d5110b
 Writer: GPT-6.1 Sol
 ### T5 — Two runs side by side on a scratch repo, end to end
 Delivers: B7 · Blocked by: T4 · Lane: logic
@@ -96,7 +96,7 @@ Accept:
 - [x] wrap B after A wrapped → `main` contains B's ticket sha; `.worktrees/B` and `run/B` are gone
 Verify: `grep -c '^ok ' .workflow/run-worktrees/receipts/t5-dry-run.md` → 4 (pre: new file — exit 2)
 Skills: none
-Status: done @ b7d369a
+Status: done @ ca1f203
 Writer: GPT-6.1 Sol
 ## Coverage
 - Outcome → T5 (two runs on a scratch repo); B1 → T1, T4 · B2 → T1 · B3 → T1, T4 · B4 → T3 · B5 → T2, T4 · B6 → T2, T4 · B7 → T4, T5 · B8 → T3, T4

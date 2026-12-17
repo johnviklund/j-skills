@@ -1,6 +1,6 @@
 Command: workflow brainstorm lean-runs
 Created: 2026-10-17
-Base:    5ff0790
+Base:    5d47954
 Inputs:  none
 Status:  done
 

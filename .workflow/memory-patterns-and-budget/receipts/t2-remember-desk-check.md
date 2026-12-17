@@ -1,7 +1,7 @@
 Command: workflow execute memory-patterns-and-budget · T2 desk check
 Created: 2026-10-26 · GPT-6.1 Sol
-Base: c9101fffd42ff5f7bc6e2f4fb4cc76e855c92309
-Inputs: plan.md @ 2d3a44a
+Base: b9404f9cb51bf3922541e6abdd5cbf6d1c74f3ee
+Inputs: plan.md @ e0bb403
 Status: complete
 
 ## Method and baseline
@@ -46,4 +46,4 @@ Trigger/frontmatter wording is unchanged, so the approved desk checks cover this
 
 ## Green checks
 T2 Verify exits 0. Cost-test heading/reference count is 2; the seven other counts are 1.
-SKILL.md is 27,400 bytes, below 27,720. The skill commit 43588b3 contains only memory.remember/SKILL.md and SKILL-IMPACT.md.
+SKILL.md is 27,400 bytes, below 27,720. The skill commit 69ebe02 contains only memory.remember/SKILL.md and SKILL-IMPACT.md.

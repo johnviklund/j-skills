@@ -1,6 +1,6 @@
 Command: workflow brainstorm next-step
 Created: 2026-10-29 · Sonnet 5.5
-Base:    62e8c26
+Base:    366745f
 Inputs:  none
 Status:  done
 

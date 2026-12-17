@@ -1,7 +1,7 @@
 Command: workflow execute next-step · C2-T2
 Created: 2026-10-29 · GPT-6.1 Sol
-Base: 5c5e306
-Inputs: .workflow/next-step/patch_plan.md @ 688e443
+Base: 28a15ef
+Inputs: .workflow/next-step/patch_plan.md @ 4085f3f
 Status: complete
 
 Reused the existing check() and review() fixtures. No helper or production change.

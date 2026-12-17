@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: b8cc6c1
-Inputs: receipts/t2-fixture-verification.md @ 09a4fbe
+Base: 0a30769
+Inputs: receipts/t2-fixture-verification.md @ 0c0739d
 Status: complete
 
 The user selected 1a after the publication question, explicitly approving publication of the saved synthetic fixture report and verification receipts to public johnviklund/j-skills. The question disclosed that the receipts contain model output, session identifiers and local-environment metadata.

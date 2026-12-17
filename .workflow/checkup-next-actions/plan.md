@@ -1,7 +1,7 @@
 Command: workflow plan checkup-next-actions
 Created: 2026-10-25 · Claude Opus 5.5
-Base:    ce84693
-Inputs:  .workflow/checkup-next-actions/brainstorm.md @ 080ecdf
+Base:    45bec9f
+Inputs:  .workflow/checkup-next-actions/brainstorm.md @ 1fbd8f4
 Status:  done
 
 Docs read: none in scope (checkup and workflow skills only; no PRODUCT.md or DESIGN.md)
@@ -34,7 +34,7 @@ Accept:
 - [x] report.md order → questions, then at most 3 cards, then the safe-fix line; warnings that share one fix → one card (B7)
 Verify: `wc -c < skills/checkup/SKILL.md; grep -c '^## Output format\|Recommended next' skills/checkup/SKILL.md; grep -n '`plain`' skills/checkup/SKILL.md; grep -cE 'Why:|Reset:|Model:|Fallback:|Brainstorm partner|➡️|Model: human' skills/checkup/references/report.md; grep -cE 'Reads:|Sonnet|Opus|GPT' skills/checkup/references/report.md` (pre: 23646 · 3 · no output · new file · new file)
 Skills: .github/skills/agent-docs/SKILL.md, .github/skills/plain/SKILL.md
-Status: done @ bc2a0e2
+Status: done @ 88836b2
 Writer: GPT-6.1 Sol
 ### T3 — a costed finding is never dropped for needing a human call
 Delivers: B2, B7 · Blocked by: T1 · Lane: logic
@@ -46,7 +46,7 @@ Accept:
 - [x] report.md → a line allowing "No action earns a card" only when no ⚠️/🔴 names a cost; `grep -c 'No action earns a card'` → 1 (B7)
 Verify: `grep -c 'propose' skills/checkup/references/report.md; grep -c 'TODO.md' skills/checkup/references/report.md; grep -c 'No action earns a card' skills/checkup/references/report.md` (pre: 0 · 0 · 0)
 Skills: .github/skills/agent-docs/SKILL.md, .github/skills/plain/SKILL.md
-Status: done @ 51a1e53
+Status: done @ 4f73161
 Writer: GPT-6.1 Sol
 ### T4 — report.md: literal models, every evidence path, nothing after the safe-fix line
 Delivers: B2, B3, B6 · Blocked by: T3 · Lane: logic
@@ -59,7 +59,7 @@ Accept:
 - [x] §Safe-fix line → `grep -c 'Nothing follows the safe-fix line'` → 1 (B2)
 Verify: `R=skills/checkup/references/report.md; grep -c 'workflow/ROUTING.md' $R; grep -c 'never a seat name' $R; grep -c 'see Question' $R; grep -c 'Nothing follows the safe-fix line' $R; grep -cE 'Sonnet|Opus|GPT' $R` (pre: 0 · 0 · 0 · 0 · 0)
 Skills: .github/skills/agent-docs/SKILL.md, .github/skills/plain/SKILL.md
-Status: done @ bfa6d38
+Status: done @ 3ca4cdb
 Writer: GPT-6.1 Sol
 ### T5 — a fixture repo that holds the three live findings
 Delivers: B2, B6 · Blocked by: none · Lane: logic
@@ -70,7 +70,7 @@ Accept:
 - [x] the fixture holds an `AGENTS.md`, a `MEMORY.md` with one page, and a done `.workflow/` run, so every report section has something to read; no file copied from work-repo (B2)
 Verify: `S=.workflow/checkup-next-actions/scripts/make-fixture.sh; bash $S && bash $S && cd /tmp/checkup-fixture && git status --short | wc -l && git rev-list --count HEAD && wc -c < TODO.md && ls .agents/skills/verify-fixture/SKILL.md AGENTS.md MEMORY.md && ! test -e .claude` (pre: new file)
 Skills: none
-Status: done @ ee4c44e
+Status: done @ 0598b97
 Writer: GPT-6.1 Sol
 ### T6 — report.md: model lines without vendor, a stated fallback effort, an exact safe-fix line
 Delivers: B2, B3 · Blocked by: T4 · Lane: logic
@@ -83,7 +83,7 @@ Accept:
 - [x] §Safe-fix line → `grep -c 'exactly .Safe fixes: none applied.'` → 1 (B2)
 Verify: `R=skills/checkup/references/report.md; grep -c 'drop the vendor' $R; grep -c 'phase row.s effort' $R; grep -c 'tables whole' $R; grep -c 'exactly .Safe fixes: none applied.' $R; grep -cE 'Sonnet|Opus|GPT' $R` (pre: 0 · 0 · 0 · 0 · 0)
 Skills: .github/skills/agent-docs/SKILL.md, .github/skills/plain/SKILL.md
-Status: done @ b68c1ad
+Status: done @ fbc2eda
 Writer: GPT-6.1 Sol
 ### T2 — receipts: checkup on the fixture, then one card's prompt in a fresh session
 Delivers: B2, B3, B4, B6, B7 · Blocked by: T1, T3, T4, T5, T6 · Lane: operator

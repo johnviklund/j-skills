@@ -1,7 +1,7 @@
 Command: workflow review retire-date-gates
 Created: 2026-10-21 · Claude Opus 5.5
-Base:    98b87f9
-Inputs:  .workflow/retire-date-gates/plan.md @ 6a2dec0
+Base:    1175d8a
+Inputs:  .workflow/retire-date-gates/plan.md @ 9ef5768
 Status: done
 
 ## Coverage
@@ -18,12 +18,12 @@ Independence: cross-vendor (writer GPT-6.1 Sol, OpenAI · reviewer Claude Opus 5
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P1 | A done run no longer reports dangling ticket or Resolved shas | fix now | @ fbb1fdc (cycle 2) |
-| C1-2 | P1 | A brief parked mid-brainstorm now fails check-run | fix now | @ 2aac08b (cycle 2) |
+| C1-1 | P1 | A done run no longer reports dangling ticket or Resolved shas | fix now | @ c60d5db (cycle 2) |
+| C1-2 | P1 | A brief parked mid-brainstorm now fails check-run | fix now | @ b53c898 (cycle 2) |
 | C1-3 | P3 | agent-docs sentence reads as a condition | defer | stays in review.md |
 
 ## Cycle 2 findings
-Scope: fix diff 188f48a..98b87f9 plus each finding's class. Red commits 380c292 (4 failures) and c88dc8e (1 failure) fail at their sha; fix commits fbb1fdc and 2aac08b leave the test files untouched (`git diff <red>..<fix> -- '*tests*'` empty).
+Scope: fix diff 9bda608..1175d8a plus each finding's class. Red commits 6ff0b65 (4 failures) and cecfd92 (1 failure) fail at their sha; fix commits c60d5db and b53c898 leave the test files untouched (`git diff <red>..<fix> -- '*tests*'` empty).
 - C1-1 class: every sha pointer outside the header is walked for a done run: ticket `done @` in plan.md and patch_plan.md (check-run.py:696-710), finding `Resolved:` lines and the `## Resolved` table in review.md. Rule checks stay off (test asserts no `Size:`).
 - C1-2 class: section strictness is `complete`/`done` (check-run.py:197); the behaviour limit runs for any status except `drafting` (209). work-repo `topic-catalog-quality` (parked draft) → 0 errors, 6 missing-section warnings; the 9-behaviour parked test still errors.
 

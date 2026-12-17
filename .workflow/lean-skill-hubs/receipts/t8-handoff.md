@@ -1,7 +1,7 @@
 Command: workflow execute lean-skill-hubs
 Created: 2026-10-28 · GPT-6.1 Sol
-Base: 076e032
-Inputs: .workflow/lean-skill-hubs/plan.md @ 2bc4427
+Base: 3e06eb7
+Inputs: .workflow/lean-skill-hubs/plan.md @ fdfcaa7
 Status: complete
 
 T8 runs in `~/j-skills` after the verified commits reach `origin/main`.

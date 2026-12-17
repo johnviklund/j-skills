@@ -1,7 +1,7 @@
 Command: workflow wrap run-sizing
 Created: 2026-10-10
-Base:    38dea5df6e9017b0ef36d863fa457ab53206defd
-Inputs:  review.md @ 38dea5df6e9017b0ef36d863fa457ab53206defd
+Base:    af0b2085eb804e2abfbf2a3c18c2713f8b4d4287
+Inputs:  review.md @ af0b2085eb804e2abfbf2a3c18c2713f8b4d4287
 Status: done
 
 ## Phase 4 — review (2026-10-10)

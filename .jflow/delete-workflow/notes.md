@@ -14,7 +14,7 @@
   longer refuses a foreign `pre-commit`, because it no longer writes one.
 - **Hook tests.** `jflow/scripts/tests/test_hooks.py` is the old suite without its pre-commit
   cases, plus one test for the upgrade from an old stub. That fixture uses a made-up marker,
-  `# j-skills old hook`. Row 3 runs the real old install from `f2137fb`.
+  `# j-skills old hook`. Row 3 runs the real old install from `c1516a8`.
 - **Save tags.** `skill-trials.py` now reads `[saved→skill]` tags from `.jflow/*/notes.md`, not
   `.workflow/*/learnings.md`. No learnings file in this repo held a tag, so the sweep output is
   unchanged. `memory.remember/references/runs.md` says where the tag goes.

@@ -1,20 +1,20 @@
 Command: workflow wrap growth-ratchets
 Created: 2026-10-18
-Base:    30a648b
-Inputs:  .workflow/growth-ratchets/review.md @ 30a648b
+Base:    c2cf487
+Inputs:  .workflow/growth-ratchets/review.md @ c2cf487
 Status:  done
 
 ## Outcome
 `check-run.py` now compares net test growth with code additions, so rewrites and moves no longer trip the test ratio. Only a keyed `Ratio waived: T#` or `Budget waived: T#` line with a reason skips its check, and the output repeats the numbers. Plans created before 2026-10-19 keep the old added-line ratio and any-mention skip. This repo's `WORKLOG.md` moved to the root, so `check_worklog` finds its entries and `--all` reports 0 errors.
 
 ## Shipped
-- T1 net-test ratio and keyed waivers @ 1a65a10
-- T2 docs name the waiver keys; `WORKLOG.md` moves to the root @ 9974505
-- C1-T1 test for the waiver's ticket key @ ee191dc
-- C2-T1 test for the waiver's kind @ cfa48ca
+- T1 net-test ratio and keyed waivers @ 8d977d1
+- T2 docs name the waiver keys; `WORKLOG.md` moves to the root @ a71bff3
+- C1-T1 test for the waiver's ticket key @ 417311a
+- C2-T1 test for the waiver's kind @ a62d39c
 
 ## Review
-Cross-vendor: writer GPT-6.1 Sol, reviewer Opus 5.5. Three cycles, ship as-is @ a9bb5fe, 0 open. Cycle 1 found P1 C1-1 (ticket key untested), cycle 2 found P1 C2-1 (kind untested), both fixed by tests only. Cycle 3 needed the human's approval.
+Cross-vendor: writer GPT-6.1 Sol, reviewer Opus 5.5. Three cycles, ship as-is @ b66dd90, 0 open. Cycle 1 found P1 C1-1 (ticket key untested), cycle 2 found P1 C2-1 (kind untested), both fixed by tests only. Cycle 3 needed the human's approval.
 
 ## Deferred
 - C1-2 (P2): the execute doc dropped two rules to stay at net zero lines. Now in `TODO.md` under Review deferrals.

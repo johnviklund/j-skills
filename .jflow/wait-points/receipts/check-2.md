@@ -1,4 +1,4 @@
-# check-2 @ 2f8aaa8 · gpt-6.1-sol · high
+# check-2 @ fc04fa7 · gpt-6.1-sol · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/wait-points/drive.py 1` → human names gate; card human; committed yes -> live/builder |

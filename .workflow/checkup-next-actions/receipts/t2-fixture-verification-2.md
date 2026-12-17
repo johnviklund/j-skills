@@ -1,12 +1,12 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: 722d81a
-Inputs: plan.md @ ce84693
+Base: eb113e1
+Inputs: plan.md @ 45bec9f
 Status: complete
 
 T2 FAIL on the final approved fixture attempt. Writer GPT-6.1 Sol. No retry or dependent paid session.
 
-- Preflight: T6 and its ledger pushed to main, 722d81a. Gitleaks scanned two commits with no leaks. Global update refreshed checkup and workflow successfully; installed report.md matched the tracked file before the session. Copilot lists checkup enabled.
+- Preflight: T6 and its ledger pushed to main, eb113e1. Gitleaks scanned two commits with no leaks. Global update refreshed checkup and workflow successfully; installed report.md matched the tracked file before the session. Copilot lists checkup enabled.
 - Dry run: fixture rebuilt twice successfully. Clean tree, one commit, TODO.md 19,161 bytes, required files present, no .claude directory. Synthetic fixture only; no work-repo reads or commands.
 - Ran the exact approved checkup command once in default mode, Write/Edit/NotebookEdit disabled, USD 1 cap. CLI exit 0, result success, no permission denials. Cost USD 0.1371781, duration 18,769 ms. Technical completion is not acceptance.
 - PASS clause 1: two questions, one card, then exactly `Safe fixes: none applied.` as the final line. No duplicate card command.

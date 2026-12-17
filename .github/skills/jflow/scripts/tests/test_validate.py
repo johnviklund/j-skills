@@ -317,7 +317,7 @@ class Validation(unittest.TestCase):
             shutil.copytree(SCRIPT.parents[1], skill, ignore=shutil.ignore_patterns('tests', '__pycache__'))
             old = skill / 'scripts/jflow.py'
             old.write_bytes(subprocess.check_output(['git', '-C', str(ROOT), 'show',
-                                                    'd53d8d1:.github/skills/jflow/scripts/jflow.py']))
+                                                    'a888ec3:.github/skills/jflow/scripts/jflow.py']))
             for slug in RUNS:
                 for command in ('next', 'summary'):
                     with self.subTest(slug=slug, command=command):

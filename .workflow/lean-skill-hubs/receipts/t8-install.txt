@@ -1,12 +1,12 @@
 Command: workflow execute lean-skill-hubs
 Created: 2026-10-28 · GPT-6.1 Sol
-Base: 204838d
-Inputs: .workflow/lean-skill-hubs/plan.md @ 2bc4427
+Base: 8ccc03d
+Inputs: .workflow/lean-skill-hubs/plan.md @ fdfcaa7
 Status: complete
 
 Authorization: standing update approval in T8; push approval recorded in plan.md.
 $ git push origin main
-exit 0; origin/main advanced 48b83cb..204838d after a clean gitleaks scan.
+exit 0; origin/main advanced 25dbec7..8ccc03d after a clean gitleaks scan.
 $ npx skills update -g
 exit 0; updated 6 skills: checkup, memory.compact, memory.remember, understand, verify, workflow.
 Log: /tmp/lean-skill-hubs-install.log
@@ -38,7 +38,7 @@ $ (cd .github/skills/checkup && python3 -m unittest discover -s scripts/tests)
 exit 0; Ran 8 tests; OK
 $ python3 .github/skills/workflow/scripts/check-run.py --all
 exit 0; ERROR count 0; existing warnings unchanged.
-$ git diff --quiet ed2c63b -- .github/skills/agent-docs
+$ git diff --quiet 9f7fca5 -- .github/skills/agent-docs
 exit 0
 
 All seven installed copies match; diff lines 0.

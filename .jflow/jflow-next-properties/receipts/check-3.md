@@ -1,4 +1,4 @@
-# check-3 @ b782169 · gpt-6.2-sol · high
+# check-3 @ 8619ec0 · gpt-6.2-sol · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/jflow-next-properties/drive.py historical` → HEAD=0; buggy copies exited nonzero at seeds 1, 3, and 13 |

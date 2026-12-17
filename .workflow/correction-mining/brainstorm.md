@@ -1,6 +1,6 @@
 Command: workflow brainstorm correction-mining
 Created: 2026-11-01 · Sonnet 5.5
-Base:    7b58235
+Base:    9a215a8
 Inputs:  none
 Status:  done
 Mode: attended

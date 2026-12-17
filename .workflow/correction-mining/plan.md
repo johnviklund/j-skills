@@ -1,7 +1,7 @@
 Command: workflow plan correction-mining
 Created: 2026-11-01 · Opus 5.5
-Base:    83c2f24
-Inputs:  .workflow/correction-mining/brainstorm.md @ 7b58235
+Base:    e0fc14f
+Inputs:  .workflow/correction-mining/brainstorm.md @ 9a215a8
 Status:  done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md); ROADMAP.md row 3 by grep
@@ -38,7 +38,7 @@ Accept:
 - [x] In this repo on the real stores, `--days 30` → exit 0, a line starting `- interrupt · no tool · 2 sessions` (seen 2026-11-01, F7) (B7)
 Verify: `python3 -m unittest discover -s .github/skills/checkup/scripts/tests -p test_corrections.py -k ClaudeTests && python3 .github/skills/checkup/scripts/corrections.py --days 30 | grep -q '^- interrupt · no tool · 2 sessions'` (pre: new file)
 Skills: none
-Status: done @ 00623b1
+Status: done @ d800b00
 Writer: GPT-6.1 Sol
 
 ### T2 — Denials and the other two stores
@@ -53,7 +53,7 @@ Accept:
 - [x] Copilot denial `unattended_fallback` → no key; same denial from another `decisionSource` → `denial · shell · ls` (B4)
 Verify: `python3 -m unittest discover -s .github/skills/checkup/scripts/tests -p test_corrections.py -k StoreTests` (pre: new file)
 Skills: none
-Status: done @ a5cd7fc
+Status: done @ bf6c304
 Writer: GPT-6.1 Sol
 
 ### T3 — checkup and retro run the script
@@ -65,7 +65,7 @@ Accept:
 - [x] `retro/SKILL.md` *Recurring* runs `corrections.py`, counts a matching repeat as "seen twice", and cites its key, never its redirect text (B8)
 Verify: `grep -q 'corrections.py' .github/skills/checkup/references/seats.md && grep -q 'corrections.py' .github/skills/retro/SKILL.md && grep -q 'first 5' .github/skills/checkup/references/seats.md && grep -q 'no redirect line' .github/skills/checkup/references/seats.md && grep -q 'seen twice' .github/skills/retro/SKILL.md && grep -q 'never its redirect text' .github/skills/retro/SKILL.md` (pre: exit 1)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 5683806
+Status: done @ cd389b9
 Writer: GPT-6.1 Sol
 
 ## Coverage

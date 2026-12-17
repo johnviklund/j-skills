@@ -1,6 +1,6 @@
 Command: workflow brainstorm model-overrides
 Created: 2026-10-30 · Claude Sonnet 5.5
-Base:    f27a9e3
+Base:    baa1973
 Inputs:  none
 Status:  done
 Mode: attended

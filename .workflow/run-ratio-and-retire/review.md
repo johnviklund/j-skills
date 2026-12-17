@@ -1,7 +1,7 @@
 Command: workflow review run-ratio-and-retire
 Created: 2026-10-23 · Claude Opus 5.5
-Base:    d1f9b5f
-Inputs:  .workflow/run-ratio-and-retire/plan.md @ cafdfaa
+Base:    5671688
+Inputs:  .workflow/run-ratio-and-retire/plan.md @ 8404d44
 Status:  done
 
 ## Coverage
@@ -21,13 +21,13 @@ Threats: none — the brief and the diff add no boundary (local git reads only)
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P1 | Run gate skips plans whose done Status carries a note | fix now | @ 40f9e4f (cycle 2) |
+| C1-1 | P1 | Run gate skips plans whose done Status carries a note | fix now | @ d16f616 (cycle 2) |
 | C1-2 | P3 | Checkup counts run `scripts/` as code; the Code growth bullet excludes `.workflow` | defer (stays in review.md) | settled (cycle 2) |
 | C1-3 | P3 | Checkup leans on check-run internals with no test | defer (stays in review.md) | settled (cycle 2) |
 | C1-4 | P3 | B7 line gives tests ÷ code, not the tracked test-line total | defer (stays in review.md) | settled (cycle 2) |
 
 ## Cycle 2 findings
-- none. C1-1 re-checked at every site of its class: the three `done @ <sha>` readers in check-run.py (`:334`, `:425`, `:724`) all accept text after the sha; `replay.py` uses `startswith`. Red @ 7ac1df2 touches only the test file and fails without the fix; fix @ 40f9e4f touches only check-run.py (1 line). The `todo` and `awaiting-human` rows stay green, so the fix does not loosen what counts as done.
+- none. C1-1 re-checked at every site of its class: the three `done @ <sha>` readers in check-run.py (`:334`, `:425`, `:724`) all accept text after the sha; `replay.py` uses `startswith`. Red @ 4ea325b touches only the test file and fails without the fix; fix @ d16f616 touches only check-run.py (1 line). The `todo` and `awaiting-human` rows stay green, so the fix does not loosen what counts as done.
 
 ## Pre-existing / environmental
 - none

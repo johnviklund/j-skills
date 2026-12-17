@@ -1,6 +1,6 @@
 Command: workflow brainstorm guard-keys
 Created: 2026-10-18
-Base:    29c49c7
+Base:    9fb03d6
 Inputs:  none
 Status:  done
 

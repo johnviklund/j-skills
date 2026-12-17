@@ -1,7 +1,7 @@
 Command: workflow plan lean-runs
 Created: 2026-10-17
-Base:    b675349
-Inputs:  .workflow/lean-runs/brainstorm.md @ 5ff0790
+Base:    fcec1b4
+Inputs:  .workflow/lean-runs/brainstorm.md @ 5d47954
 Status:  done
 
 Docs read: none in scope (j-skills has no PRODUCT.md or DESIGN.md)
@@ -37,7 +37,7 @@ Accept:
 - [x] Brief with 9 behaviours and plan with 21 lines, both created 2026-10-16 → `0 errors` (B5)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k LimitTests` (pre: NO TESTS RAN)
 Skills: none
-Status: done @ 3c64d1b
+Status: done @ be677e6
 Writer: GPT-6.1 Sol
 
 ### T2 — Tests within 1.5× code, Budget reasons
@@ -51,7 +51,7 @@ Accept:
 - [x] Contract lane, plan created 2026-10-16, code +50 · tests +76 → `0 errors` (B5)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k RatioTests` (pre: NO TESTS RAN)
 Skills: none
-Status: done @ c07710e
+Status: done @ f7bacad
 Writer: GPT-6.1 Sol
 
 ### T3 — Docs state the new limits, one test per behaviour
@@ -62,10 +62,10 @@ Accept:
 - [x] phase-2-plan.md's *Inherited semantics* bullet contains "at risk" (B6)
 - [x] Workflow `*.md` and root README, minus SKILL-IMPACT/WORKLOG, lines joined: "15 behaviours", "5–15", "3×" → 0 (B7)
 - [x] `SKILL.md` contains "8 behaviours" and "20 acceptance lines"; `tests.md` contains "1.5×" (B7)
-- [x] `receipts/t3-net-lines.txt`: numstat of workflow `*.md` minus SKILL-IMPACT/WORKLOG, b675349..HEAD → net ≤ 0 (B8)
+- [x] `receipts/t3-net-lines.txt`: numstat of workflow `*.md` minus SKILL-IMPACT/WORKLOG, fcec1b4..HEAD → net ≤ 0 (B8)
 Verify: `W=.github/skills/workflow; grep -c "Each acceptance line is one test" $W/references/phase-2-plan.md; ls $W/*.md $W/references/*.md README.md | grep -vE 'SKILL-IMPACT|WORKLOG' | xargs cat | tr '\n' ' ' | tr -s ' ' | grep -oE '15 behaviours|5–15|3×' | wc -l` (pre: 1 · 5)
 Skills: none
-Status: done @ 2b6835a
+Status: done @ 8f02627
 Writer: GPT-6.1 Sol
 
 ## Coverage

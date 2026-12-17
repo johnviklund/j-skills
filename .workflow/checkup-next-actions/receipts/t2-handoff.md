@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: bc2a0e2
-Inputs: plan.md @ 3480338
+Base: 88836b2
+Inputs: plan.md @ 4eb84d7
 Status: complete
 
 T2 runner: agent after approval. Risk: cheap. Approval already recorded in plan Decisions 2a.

@@ -1,4 +1,4 @@
-# check-4 @ 6171cae293ea607154a35913d0922766e53a9031 · gpt-6.1-sol · high
+# check-4 @ aa4fd759822192aaccc71595eb71325e41699342 · gpt-6.1-sol · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/spec-why/drive.py 1` → 2/2 fresh runs keep the chosen cutoff, ask no answered why question, name Counts you can trust in Serves, and copy Solved when exactly. |

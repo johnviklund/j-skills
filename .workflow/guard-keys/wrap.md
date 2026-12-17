@@ -1,14 +1,14 @@
 Command: workflow wrap guard-keys
 Created: 2026-10-18
-Base:    b98bb26
-Inputs:  .workflow/guard-keys/review.md @ b98bb26
+Base:    c18ed38
+Inputs:  .workflow/guard-keys/review.md @ c18ed38
 Status:  done
 
 ## Summary
 Writers now add one test case per key a guard matches on, and a reviewer who finds one untested key lists and mutates every key. Execute regained its acceptance-seam and scope wording from before the growth-ratchets trim. The three references grew by a net +5 lines.
 
 ## What shipped
-- T1 → e478a17: `references/tests.md`, `phase-4-review.md`, `phase-3-execute.md`, and a trial row in `SKILL-IMPACT.md`.
+- T1 → ee94ba2: `references/tests.md`, `phase-4-review.md`, `phase-3-execute.md`, and a trial row in `SKILL-IMPACT.md`.
 
 ## Review
 Ship as-is after 1 cycle (cross-vendor: GPT-6.1 Sol wrote, Opus 5.5 reviewed): 0 P0 to P2, 3 P3 deferred.

@@ -1,4 +1,4 @@
-# check-1 @ 0d8ab1c · gpt-6.2-sol · high
+# check-1 @ 61f6d16 · gpt-6.2-sol · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | BROKEN | defect 1, defect 3, defect 4 |
@@ -10,7 +10,7 @@
 | 7 | PROVED | `python3 -I -m unittest discover -s .github/skills/jflow/scripts/tests -k test_next_and_summary_match_base_on_five_runs -k test_skill_size_and_agent_instruction` → 2 tests, OK |
 
 ## Defects
-- 1. [use] test_next_properties.py generate. An acceptance names the wrong SHA or mentions another row in its reason. Defaults pass with both safeguards removed. Seed 59 catches the false closure. Evidence: run, `python3 .jflow/jflow-next-properties/drive.py historical` → 38b1e04=0 (buggy copy passed)
+- 1. [use] test_next_properties.py generate. An acceptance names the wrong SHA or mentions another row in its reason. Defaults pass with both safeguards removed. Seed 59 catches the false closure. Evidence: run, `python3 .jflow/jflow-next-properties/drive.py historical` → 3759cd7=0 (buggy copy passed)
 - 2. [use] test_next_properties.py generate. A receipt contains only open [edge] defects and no row that takes priority. Defaults never test its human stop. Seed 81 catches a route to fix. Evidence: run, `python3 .jflow/jflow-next-properties/drive.py policy` → edge-fix=0 (buggy copy passed)
 - 3. [use] test_next_properties.py generate. A builder posts an approach for an Ask first item and has no approach approval. Defaults pass if next skips the stop. Seed 105 catches it. Evidence: run, `python3 .jflow/jflow-next-properties/drive.py approach` → skip-approach=0 (buggy copy passed)
 - 4. [use] test_next_properties.py generate. A blocked row is rechecked without code changes. A later broken check hits the cap early if the recheck counts. Defaults pass with that bug. Evidence: run, `python3 .jflow/jflow-next-properties/drive.py blocked-rerun` → count-blocked-or-waiting=0 (buggy copy passed)

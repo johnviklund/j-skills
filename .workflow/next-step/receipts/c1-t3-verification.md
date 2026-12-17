@@ -1,7 +1,7 @@
 Command: workflow execute next-step · C1-T3
 Created: 2026-10-29 · GPT-6.1 Sol
-Base: 0762b64
-Inputs: .workflow/next-step/patch_plan.md @ 1aa0b47
+Base: b1a16c7
+Inputs: .workflow/next-step/patch_plan.md @ f578e08
 Status: complete
 
 Reused the CLI fixture helpers and extended existing card and handoff cases. No new helper or next-step.py change.

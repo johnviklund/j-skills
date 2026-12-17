@@ -1,7 +1,7 @@
 # C1-T3 verification
 
 - Reuse search found no existing six-word summary helper. Two inline expressions serve both normal report branches.
-- Red: 711f01a. Focused new case fails because the candidate lines omit change words.
+- Red: a347021. Focused new case fails because the candidate lines omit change words.
 - Green: the focused suite runs 10 tests, OK, exit 0.
 - Normal output from this repo now distinguishes both same-date `understand` rows.
 - Sweep formatting and verdict wording stay unchanged.

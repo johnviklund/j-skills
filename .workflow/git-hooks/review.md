@@ -1,7 +1,7 @@
 Command: workflow review git-hooks
 Created: 2026-11-01 · Claude Opus 5.5
-Base:    a152e3e
-Inputs:  .workflow/git-hooks/plan.md @ 90b7bd1
+Base:    cd60405
+Inputs:  .workflow/git-hooks/plan.md @ 980af2a
 Status:  done
 
 ## Coverage
@@ -16,10 +16,10 @@ Status:  done
 - [x] C2-T1 — new two-remote test passes; M1 plain `--remotes`, M2 always `--remotes=<name>`, M4 gitleaks range plain, M5 condition inverted each fail a PrePush test
 - [x] C2-T2 — unknown-sha test passes; M3 guard disabled fails it
 - [x] C2-T3 — each probe reverted alone at `config-scan.py:181` fails the NoVerify test
-- [x] Red commits 860ebb2, 5d4f0a8, 4e10116 touch tests only; fix commits a2d308f, 1c09a05, 0cf89fa touch no test file
+- [x] Red commits 052174f, 99e2b36, 42f24b7 touch tests only; fix commits 1aba568, 6f68393, 2ae6505 touch no test file
 - [x] B1…B8 delivered · Outcome observed via manual run, no verify skill: real `git push` through the installed stub in `test_PrePush_secret_on_other_remote_is_refused` (two bare remotes) refuses, token absent, `origin` lacks the ref · out of scope untouched
 - [x] .workflow/ dependency check: no new hits · escape-hatch scan: no hits · new dependencies: none
-- [x] Full suites at a152e3e: workflow `Ran 124 tests` OK, checkup `Ran 9 tests` OK, exit 0
+- [x] Full suites at cd60405: workflow `Ran 124 tests` OK, checkup `Ran 9 tests` OK, exit 0
 Size: +157 code · +246 tests · ratio 1.57 · net +402 · over 1,000: none · `Ratio waived: run` accepted: each added case guards a regression a review reported
 Reachability: `hooks.py` → the installed stubs; `no_verify()` → `config-scan.py main()` · guards shown failing: M7, M10, M11, M14, M22, C1-T1 revert, M1–M5, both probe members
 Independence: cross-vendor (writer GPT-6.1 Sol / OpenAI · reviewer Claude Opus 5.5 / Anthropic)
@@ -29,15 +29,15 @@ Threats: config-scan → Claude settings · unchanged from cycle 1: reads only `
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P1 | pre-push lets a secret through when the push target holds a space | fix now | @ a2d308f (cycle 2) |
-| C1-2 | P1 | A repo without the hooks loses both rules | fix now | @ 8667607 (cycle 2) |
-| C1-3 | P1 | Four more hooks.py mutations survive | fix now | @ d6de8e2 (cycle 2) |
-| C1-4 | P2 | The --no-verify check accepts deny rules that block only the bare form | fix now | @ 1c09a05 (cycle 2) |
-| C1-5 | P2 | SKILL.md dropped a rule the hook does not cover | fix now | @ fb9bf81 (cycle 2) |
+| C1-1 | P1 | pre-push lets a secret through when the push target holds a space | fix now | @ 1aba568 (cycle 2) |
+| C1-2 | P1 | A repo without the hooks loses both rules | fix now | @ 8490506 (cycle 2) |
+| C1-3 | P1 | Four more hooks.py mutations survive | fix now | @ bb3ea46 (cycle 2) |
+| C1-4 | P2 | The --no-verify check accepts deny rules that block only the bare form | fix now | @ 6f68393 (cycle 2) |
+| C1-5 | P2 | SKILL.md dropped a rule the hook does not cover | fix now | @ dc54bdd (cycle 2) |
 | C1-6 | P3 | Minor, deferred (redundant `is_file()`, foreign-hook decode traceback, `git commit:*` false warning; the bare-URL item is fixed by C1-T1) | defer — stays here | settled (cycle 2) |
-| C2-1 | P1 | pre-push skips commits that are already on another remote | fix now | @ 0cf89fa (cycle 3) |
-| C2-2 | P1 | The new rev-list guard has no test | fix now | @ ffc3856 (cycle 3) |
-| C2-3 | P1 | Each --no-verify probe can regress alone unseen | fix now | @ 3368007 (cycle 3) |
+| C2-1 | P1 | pre-push skips commits that are already on another remote | fix now | @ 2ae6505 (cycle 3) |
+| C2-2 | P1 | The new rev-list guard has no test | fix now | @ a6fa824 (cycle 3) |
+| C2-3 | P1 | Each --no-verify probe can regress alone unseen | fix now | @ 12e4c7b (cycle 3) |
 | C2-4 | P3 | Manual fallback scan passes silently with no upstream (`SKILL.md:157`) | defer — stays here | settled (cycle 3) |
 
 ## Cycle 3 findings

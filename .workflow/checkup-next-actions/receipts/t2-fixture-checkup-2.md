@@ -1,7 +1,7 @@
 Command: workflow execute checkup-next-actions
 Created: 2026-10-25
-Base: 722d81a
-Inputs: plan.md @ ce84693
+Base: eb113e1
+Inputs: plan.md @ 45bec9f
 Status: complete
 
 Final fixture attempt, verbatim final result. T2 FAIL; see t2-fixture-verification-2.md.

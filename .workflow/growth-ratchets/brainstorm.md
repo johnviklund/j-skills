@@ -1,6 +1,6 @@
 Command: workflow brainstorm growth-ratchets
 Created: 2026-10-18
-Base:    1971256
+Base:    6e28d9f
 Inputs:  none
 Status:  done
 

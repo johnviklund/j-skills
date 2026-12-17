@@ -1,4 +1,4 @@
-# check-1 @ 1102462350a7aa4876c5f0e9c53083747c350b53 · gpt-6.1-sol · high
+# check-1 @ c239344808b9932b9366d02ef273d8ef74dc71eb · gpt-6.1-sol · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/spec-why/drive.py 1` → 2/2 fresh runs name Counts you can trust and copy Solved when exactly; neither re-asks an answered why, option or scope question. |

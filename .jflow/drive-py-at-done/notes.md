@@ -9,4 +9,4 @@
 - The `SKILL.md` tree line stays one line, so row 5's grep shows "deleted at done".
 - Fix for check-1 defect 1: a receipt's driver is restored from the newest commit that touched the
   receipt, not from its header sha, which names the tested code. On receipt-evidence-cap check-1 the
-  header sha 3ad0bd2 exits 128, and the receipt's commit 458473c restores the driver.
+  header sha 95f59cc exits 128, and the receipt's commit 593fcf5 restores the driver.

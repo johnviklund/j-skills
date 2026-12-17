@@ -1,7 +1,7 @@
 Command: workflow execute retire-date-gates
 Created: 2026-10-21 · GPT-6.1 Sol
-Base: 9bdfc3e
-Inputs: .workflow/retire-date-gates/plan.md @ 6a2dec0
+Base: 9d7e80f
+Inputs: .workflow/retire-date-gates/plan.md @ 9ef5768
 Status: complete
 
 T2 implements B7. Applied agent-docs and plain. No helper needed for this mechanical text edit.

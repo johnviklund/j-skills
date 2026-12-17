@@ -1,7 +1,7 @@
 Command: workflow wrap checkup-next-actions
 Created: 2026-10-25
-Base:    659d054
-Inputs:  review.md @ 659d054
+Base:    8669297
+Inputs:  review.md @ 8669297
 Status:  done
 
 ## Phase 4 — review (2026-10-25)

@@ -1,6 +1,6 @@
 # wait-points
 Status: done
-Base: 43121e6
+Base: 8b797a5
 
 ## Problem
 `jflow.py next --json` stops for the human only when rows are BLOCKED or UNREACHABLE and at the
@@ -54,7 +54,7 @@ as blockers. It comes before item 1.5, conductor driving jflow.
 | 6 | No false stops | CLI on temp repos | Ask first nothing, Gate none, no human checks or maybes: ready, built, proved. Also BROKEN with human checks, and WAITING with `Live done:` | `build`, `check`, `done`, `fix`, `check`: no human stop | keep | green |
 | 7 | Docs | skill files | `grep -n "Yes: \(gate\|approach\|done\)" SKILL.md references/*.md` | `SKILL.md` defines the `Yes:` line. `build.md` has the approach stop and `done.md` skips its wait on `Yes: done` | new | red |
 | 8 | Must not break | CLI | Under Python 3.9: the jflow test suite; then `summary jflow-config --json`, `seat check` and `seat check --builder-vendor openai` | Tests OK. The three outputs match Base byte for byte | keep | green |
-| 9 | Budget | files | `git diff --numstat 43121e6` on `jflow.py` and the tests; bytes of the files an agent reads | Script growth about 30 lines. Test growth no larger than script growth. Files an agent reads at or under 50 KB | keep | green |
+| 9 | Budget | files | `git diff --numstat 8b797a5` on `jflow.py` and the tests; bytes of the files an agent reads | Script growth about 30 lines. Test growth no larger than script growth. Files an agent reads at or under 50 KB | keep | green |
 
 ## Human checks
 - Mark item 1.4 in the hq roadmap. The missing credential is covered by BLOCKED rows, not by new code.

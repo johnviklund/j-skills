@@ -1,4 +1,4 @@
-# check-2 @ 1248986 · gpt-6.1-sol high
+# check-2 @ 5f78588 · gpt-6.1-sol high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | BROKEN | `python3 .jflow/delete-workflow/drive.py 1` → folders gone; 91 ledger matches name the retired skill/files. Row 4 preserves these rows, so the written bars conflict. Suites pass as row 7 records. |

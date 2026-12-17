@@ -9,4 +9,4 @@ Mutation: OperatorTests.test_operator_script_test_respects_risk: "T3: cheap oper
 Named Verify: 49 tests in 19.080s OK; compare.py base t3 reports lost 0 for every checked kind; exit 0.
 Coverage sets equal Base exactly, symmetric difference 0. Suite now has 114 tests and 258 cases.
 Corrected check-run catches retained: P2 361, messages 11, ratio 2; one timeout recorded separately.
-Production scripts unchanged from aefd430.
+Production scripts unchanged from 0ca519f.

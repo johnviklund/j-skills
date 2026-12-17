@@ -1,4 +1,4 @@
-# check-3 @ 86bd967e72b71c72f08b56aded2c23a96b0492af · gpt-6.1-sol · high
+# check-3 @ da3ca484bde47b1086106e69cb9e1b34676fe858 · gpt-6.1-sol · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `python3 .jflow/jflow-issue-pr-mode/drive.py rows` → entry-points test: ok |

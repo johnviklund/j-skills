@@ -1,6 +1,6 @@
 # jflow-config
 Status: done
-Base: bc5d3cb
+Base: 6bcfa09
 
 ## Problem
 The jflow seat table lives in SKILL.md prose, so a model change edits the skill, and
@@ -51,7 +51,7 @@ docs/jflow-standalone-and-hq-roadmap.md. Build waits for the trial verdict, no e
 | 7 | Goal 7 | CLI + file | Read flow.json; `seat` each step it lists; `seat bogus` | Every listed step resolves, its role matches flow.json; `bogus` exits non-zero | new | red |
 | 8 | Goal 1 | SKILL.md, references | `grep -n "claude-opus-5.5\|gpt-6.1-sol\|Opus 5.5 · high" .github/skills/jflow/SKILL.md .github/skills/jflow/references/*.md` | No seat values remain; SKILL.md tells the session to run `jflow.py seat` for the card | new | red |
 | 9 | Must not break | CLI | Under Python 3.9 (`uv python find 3.9`): jflow test suite, then `record` and `summary` on a temp run | Tests OK; record and summary output unchanged in shape | keep | green |
-| 10 | Budget | files | `git diff --numstat bc5d3cb -- .github/skills/jflow/scripts/jflow.py`; size of the skill folder without `__pycache__` | jflow.py net growth ≤ 90 lines; skill ≤ 50 KB (38,683 bytes today) | keep | green |
+| 10 | Budget | files | `git diff --numstat 6bcfa09 -- .github/skills/jflow/scripts/jflow.py`; size of the skill folder without `__pycache__` | jflow.py net growth ≤ 90 lines; skill ≤ 50 KB (38,683 bytes today) | keep | green |
 
 ## Human checks
 - none

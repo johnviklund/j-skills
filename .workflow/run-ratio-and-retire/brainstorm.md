@@ -1,6 +1,6 @@
 Command: workflow brainstorm run-ratio-and-retire
 Created: 2026-10-23 · Claude Opus 5.5
-Base:    43e006b
+Base:    1ac364f
 Inputs:  none
 Status:  done
 

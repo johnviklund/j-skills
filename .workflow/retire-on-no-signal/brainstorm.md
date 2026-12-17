@@ -1,6 +1,6 @@
 Command: workflow brainstorm retire-on-no-signal
 Created: 2026-11-01 · claude-sonnet-5-5
-Base:    952031e
+Base:    a85e4b1
 Inputs:  none
 Status:  done
 Mode: attended

@@ -1,7 +1,7 @@
 Command: workflow wrap retire-date-gates
 Created: 2026-10-22
-Base:    98b87f9
-Inputs:  .workflow/retire-date-gates/review.md @ 98b87f9
+Base:    1175d8a
+Inputs:  .workflow/retire-date-gates/review.md @ 1175d8a
 Status:  done
 
 # retire-date-gates — summary
@@ -9,10 +9,10 @@ Status:  done
 **Outcome.** `check-run.py` applies one rule set to every run that is not done, whatever its `Created:` date. The four `*_SINCE` gates and their legacy branches are gone. Done runs keep header, sha and layout checks only. Parked runs are checked like live ones, except a brief still drafting. The docs no longer say earlier plans keep their rules.
 
 **Shipped.**
-- T1 one rule set for every run not yet done → fc99027
-- T2 docs state the universal rules (no start dates) → 281f4a9
-- C1-T1 done runs keep the dangling-sha walk (C1-1) → fbb1fdc
-- C1-T2 parked drafts can be parked incomplete (C1-2) → 2aac08b
+- T1 one rule set for every run not yet done → 095c711
+- T2 docs state the universal rules (no start dates) → 2e66d4e
+- C1-T1 done runs keep the dangling-sha walk (C1-1) → c60d5db
+- C1-T2 parked drafts can be parked incomplete (C1-2) → b53c898
 
 **Review.** Ship as-is after 2 cycles; cycle 1 had two P1s, both fixed with red tests first. 50 tests pass. Net code -9, tests +59.
 

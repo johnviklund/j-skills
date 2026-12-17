@@ -1,16 +1,16 @@
 Command: workflow review unattended-mode
 Created: 2026-10-30 · Claude Opus 5.5
-Base:    fe33dbf
-Inputs:  .workflow/unattended-mode/plan.md @ b02cf59 · .workflow/unattended-mode/patch_plan.md @ a4d6991
+Base:    110b42b
+Inputs:  .workflow/unattended-mode/plan.md @ fa12a78 · .workflow/unattended-mode/patch_plan.md @ e81c347
 Status: done
 
-Scope, cycle 3: the fix diff a4d6991..fe33dbf, which is C2-T1 red 056a042 and fix f268f88, plus the C1-1 class.
+Scope, cycle 3: the fix diff e81c347..110b42b, which is C2-T1 red 3c4eaa5 and fix b6e3002, plus the C1-1 class.
 Cycle 3 approved by human: 2026-10-30 — option 1a, one more cycle fixing C1-1.
 
 ## Coverage
-- [x] C2-T1 — acceptance 5/5: the new test passes (`test_run_worktree.py:144`); 056a042 run alone fails its execute case (`'.worktrees/B' != '.'`); f268f88 changes no test file; the grep returns 1; no existing assertion edited
+- [x] C2-T1 — acceptance 5/5: the new test passes (`test_run_worktree.py:144`); 3c4eaa5 run alone fails its execute case (`'.worktrees/B' != '.'`); b6e3002 changes no test file; the grep returns 1; no existing assertion edited
 - [x] C1-1 class, both `started()` callers: `run-worktree.py:111` own run · `:119` another live run. Reproduced in a temp repo with a plan row then an execute row: own run A with dirty `src.py` → `.`; run B on a clean tree while A holds the execute row → `.worktrees/B`
-- [x] Mutations in a throwaway worktree on f268f88: `==`→`!=` killed (2 failures) · drop `exists()` killed (52) · early `return True`→`False` killed (1) · `any`→`all` survived (C3-1)
+- [x] Mutations in a throwaway worktree on b6e3002: `==`→`!=` killed (2 failures) · drop `exists()` killed (52) · early `return True`→`False` killed (1) · `any`→`all` survived (C3-1)
 - [x] Helper boundary: `checks.decisions` raises `ValueError` on a bad row; `run-worktree.py:213` catches only `RuntimeError, OSError, CalledProcessError` (C3-2)
 - [x] B1–B8 and the Outcome: `next-step.py` and `check-run.py` unchanged since cycle 1, so its observation on the real card stands · out of scope untouched
 - [x] .workflow/ dependency check — the fix diff adds no `.workflow/` literal; the same files as cycle 1
@@ -18,19 +18,19 @@ Cycle 3 approved by human: 2026-10-30 — option 1a, one more cycle fixing C1-1.
 Size: +56 code · +65 tests · ratio 1.16 · net +90 · over 1,000: none (check-run.py 882); the fix cycle alone is +3 code, +19 tests
 Reachability: no new file this cycle · guards shown failing: the execute-decision check in `started()`, removed → 1 failure
 Independence: cross-vendor (writer GPT-6.1 Sol, OpenAI · reviewer Claude Opus 5.5, Anthropic)
-Threats: unchanged from cycle 1 (text in git at 880e471); `open` now reads `decisions.md` cells as data and compares one column to a literal
+Threats: unchanged from cycle 1 (text in git at 26bf1f2); `open` now reads `decisions.md` cells as data and compares one column to a literal
 
 ## Resolved
 | Finding | Sev | Title | Disposition | Resolved |
 |---|---|---|---|---|
-| C1-1 | P2 | An unattended UI stop has no rule for the uncommitted ticket | fix now | @ f268f88 (cycle 3) |
-| C1-2 | P2 | The `decisions.md` entry in the card's Reads has no test | fix now | @ 2e8ad60 (cycle 2) |
-| C1-3 | P3 | An `answered` or `assumed` row with an empty Answer passes | defer — stays in review.md; text in git at `880e471` | settled (cycle 2) |
-| C1-4 | P3 | A done run hides a waiting row | defer — stays in review.md; text in git at `880e471` | settled (cycle 2) |
-| C1-5 | P3 | An answer does not say who gave it | defer — stays in review.md; text in git at `880e471` | settled (cycle 2) |
-| C1-6 | P3 | The hub's state table has no waiting-decision row | defer — stays in review.md; text in git at `880e471` | settled (cycle 2) |
+| C1-1 | P2 | An unattended UI stop has no rule for the uncommitted ticket | fix now | @ b6e3002 (cycle 3) |
+| C1-2 | P2 | The `decisions.md` entry in the card's Reads has no test | fix now | @ 7142b9f (cycle 2) |
+| C1-3 | P3 | An `answered` or `assumed` row with an empty Answer passes | defer — stays in review.md; text in git at `26bf1f2` | settled (cycle 2) |
+| C1-4 | P3 | A done run hides a waiting row | defer — stays in review.md; text in git at `26bf1f2` | settled (cycle 2) |
+| C1-5 | P3 | An answer does not say who gave it | defer — stays in review.md; text in git at `26bf1f2` | settled (cycle 2) |
+| C1-6 | P3 | The hub's state table has no waiting-decision row | defer — stays in review.md; text in git at `26bf1f2` | settled (cycle 2) |
 
-Cycle 1 also counted 1 more P3 without an ID; text in git at `880e471`. Cycle 2 had no new finding; its verdict is in git at `a4d6991`.
+Cycle 1 also counted 1 more P3 without an ID; text in git at `26bf1f2`. Cycle 2 had no new finding; its verdict is in git at `e81c347`.
 
 ## Cycle 3 findings
 ### P1 — The new test's one-row fixture lets `any`→`all` survive
@@ -40,7 +40,7 @@ Cycle 1 also counted 1 more P3 without an ID; text in git at `880e471`. Cycle 2 
 - Resolved: —
 
 ### P2 — A bad `decisions.md` in any live run makes `open` crash with a traceback
-- Evidence: a temp repo where run A's `decisions.md` has status `approved` and run B is unstarted → `run-worktree.py open B` prints a Python traceback ending `ValueError: …/A/decisions.md: D1: unknown decision status approved`, exit 1. Before f268f88, `open B` ignored A's file. `next-step.py:207` catches `ValueError`; `run-worktree.py:213` does not.
+- Evidence: a temp repo where run A's `decisions.md` has status `approved` and run B is unstarted → `run-worktree.py open B` prints a Python traceback ending `ValueError: …/A/decisions.md: D1: unknown decision status approved`, exit 1. Before b6e3002, `open B` ignored A's file. `next-step.py:207` catches `ValueError`; `run-worktree.py:213` does not.
 - Remedy: add `ValueError` to the except tuple at `run-worktree.py:213`, plus one `OpenTests` case asserting exit 1 and the file name on stderr with no `Traceback`. About 1 code and 8 test lines. Failing closed is right: `open` cannot tell whether A occupies the primary checkout.
 - Disposition: defer → `TODO.md` at wrap — human chose option 1b, 2026-10-30
 - Resolved: —

@@ -1,7 +1,7 @@
 Command: workflow plan lean-workflow-tests
 Created: 2026-10-31 · claude-opus-5-5
-Base:    9a77cd3
-Inputs:  .workflow/lean-workflow-tests/brainstorm.md @ aefd430
+Base:    d0d982a
+Inputs:  .workflow/lean-workflow-tests/brainstorm.md @ 0ca519f
 Status:   done
 Docs read: none in scope; no PRODUCT.md or DESIGN.md. ROADMAP.md §Goal: keep the code base and test suites from growing unchecked
 Size: code 0 skill lines touched (scripts 1,355 measured, unchanged) + 426 run-tool lines moved from prototypes/ · tests 1,630 · largest touched test_run_worktree.py 597 · over 1,000: none
@@ -10,7 +10,7 @@ Decisions: 1a approve T1-T5 as listed · 2a message-string mutants cover only st
 ## Findings
 | # | What is true | What it changes |
 |---|---|---|
-| F1 | Baseline @ 9a77cd3: workflow suite 120 tests OK in 52.3 s, checkup 8 OK. Tests 54 · 31 · 35, assertion calls 89 · 91 · 155, lines 566 · 467 · 597 match the brief. `git diff --stat aefd430..HEAD -- .github/skills/workflow/scripts` is empty | The tree is still Base, so T1 measures Base at HEAD. The brief's 60.1 s and 61.2 s came from another machine state, so T1 measures Base time again as a median of three |
+| F1 | Baseline @ d0d982a: workflow suite 120 tests OK in 52.3 s, checkup 8 OK. Tests 54 · 31 · 35, assertion calls 89 · 91 · 155, lines 566 · 467 · 597 match the brief. `git diff --stat 0ca519f..HEAD -- .github/skills/workflow/scripts` is empty | The tree is still Base, so T1 measures Base at HEAD. The brief's 60.1 s and 61.2 s came from another machine state, so T1 measures Base time again as a median of three |
 | F2 | The Base coverage map and mutation results exist only in `/tmp` (`covmap-before/`, `mut-before-*.json`) and have no message-string or `1.5` mutants | T1 regenerates Base into `receipts/` before any test changes |
 | F3 | `check-run.py:66` counts only `*.md` and `*.txt` as receipts; P2's raw JSON is 3.8 MB | Raw tool output stays in `/tmp`; receipts are sorted `.txt` item lists, one item per line |
 | F4 | The scripts hold 1,249 non-docstring fragments; 149 whole strings sit inside diagnostic calls: `rep.error/warn/note/missing_sha`, `print`, `sys.exit`, `raise ValueError/RuntimeError`. The one float is `TEST_RATIO = 1.5` at `check-run.py:63` | A message-string mutant wraps one string in a diagnostic call as `"XX" + s + "XX"`; the float mutants are `1.4` and `1.6`. All 1,249 strings would add about an hour per run |
@@ -41,7 +41,7 @@ Accept:
 - [x] `receipts/time-base.txt` → three workflow-suite times with nothing else running, and their median
 Verify: `cd .workflow/lean-workflow-tests && python3 scripts/compare.py base base` (pre: new file)
 Skills: none
-Status: done @ 6bdf81d
+Status: done @ b4a4a1c
 Writer: GPT-6.1 Sol
 ### T2 — run-worktree tests fold behind shared helpers; the checkout test moves to check-run
 Delivers: B2, B4, B5, B6 · Blocked by: T1 · Lane: logic
@@ -53,7 +53,7 @@ Accept:
 - [x] `receipts/mapping.md` → a row per removed test naming the test and case holding each assertion; run-worktree assertions 155 → N (B6)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p 'test_[cr]*.py' && (cd .workflow/lean-workflow-tests && python3 scripts/compare.py base t2)` (pre: 89 tests OK, then compare.py new file)
 Skills: none
-Status: done @ e86f78a
+Status: done @ 2d3b0a5
 Writer: GPT-6.1 Sol
 ### T3 — check-run tests: date-only cases and duplicates gone, single cases in tables
 Delivers: B1, B4, B5, B6 · Blocked by: T2 · Lane: logic
@@ -66,7 +66,7 @@ Accept:
 - [x] `receipts/mapping.md` → a row per removed test and per merged test of check-run; assertions 89 → N (B6)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p test_check_run.py && (cd .workflow/lean-workflow-tests && python3 scripts/compare.py base t3)` (pre: 54 tests OK, then compare.py new file)
 Skills: none
-Status: done @ d508b3a
+Status: done @ 141b982
 Writer: GPT-6.1 Sol
 ### T4 — next-step tests: routing tests folded, failure checks share one helper
 Delivers: B3, B4, B5, B6 · Blocked by: T3 · Lane: logic
@@ -78,7 +78,7 @@ Accept:
 - [x] `receipts/mapping.md` → a row per removed test and per merged test of next-step; assertions 91 → N (B6)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p test_next_step.py && (cd .workflow/lean-workflow-tests && python3 scripts/compare.py base t4)` (pre: 31 tests OK, then compare.py new file)
 Skills: none
-Status: done @ 6c4b4ca
+Status: done @ b7e3198
 Writer: GPT-6.1 Sol
 ### T5 — Close: full comparison, suite time, ROADMAP step 4 and AGENTS.md
 Delivers: B4, B5, B7, B8 · Blocked by: T4 · Lane: mechanical
@@ -88,10 +88,10 @@ Accept:
 - [x] `compare.py base final` on a full run of all three scripts → `lost 0` for every script and kind (B4, B5)
 - [x] ROADMAP.md step 4 → `Done 2026-…` with tests, cases, lines and median suite time, Base and after (B7)
 - [x] AGENTS.md → `The workflow suite takes about N s`, N from `receipts/time-final.txt` (B7)
-- [x] `git diff --stat aefd430..HEAD -- ` the three scripts → empty (B8)
-Verify: `git diff --quiet aefd430..HEAD -- .github/skills/workflow/scripts/check-run.py .github/skills/workflow/scripts/next-step.py .github/skills/workflow/scripts/run-worktree.py && grep -q '^| 4 |.*Done 2026-' ROADMAP.md && grep -qE 'workflow suite takes about [0-9]+ s' AGENTS.md && (cd .workflow/lean-workflow-tests && python3 scripts/compare.py base final)` (pre: diff quiet, then ROADMAP grep fails)
+- [x] `git diff --stat 0ca519f..HEAD -- ` the three scripts → empty (B8)
+Verify: `git diff --quiet 0ca519f..HEAD -- .github/skills/workflow/scripts/check-run.py .github/skills/workflow/scripts/next-step.py .github/skills/workflow/scripts/run-worktree.py && grep -q '^| 4 |.*Done 2026-' ROADMAP.md && grep -qE 'workflow suite takes about [0-9]+ s' AGENTS.md && (cd .workflow/lean-workflow-tests && python3 scripts/compare.py base final)` (pre: diff quiet, then ROADMAP grep fails)
 Skills: none
-Status: done @ a13c5a2
+Status: done @ 7fd5378
 Writer: GPT-6.1 Sol
 ## Coverage
 - Outcome → T5: the full-suite compare, the ROADMAP row and the timing receipts

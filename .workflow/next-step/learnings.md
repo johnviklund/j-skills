@@ -1,7 +1,7 @@
 Command: workflow review next-step
 Created: 2026-10-29
-Base:    1aa0b47
-Inputs:  review.md @ 1aa0b47
+Base:    f578e08
+Inputs:  review.md @ f578e08
 Status:  done
 
 ## Phase 4 — review (2026-10-29)
@@ -10,9 +10,9 @@ Status:  done
 - [durable→eval] code-review — the receipt pattern `receipt:\s*(receipts/…)` refuses ``receipt: `receipts/x.md` ``, a form the repo's own plans use, so an operator ticket stays blocked after its receipt lands; missed by the writer (GPT-6.1 Sol), caught by the reviewer (Claude Opus 5.5) in cycle 1 (C1-2). [routed → strict-reviewer exam set 2026-10-30]
 
 ## Phase 4 — review cycle 2 (2026-10-29)
-- [durable→memory] Third occurrence in this run of a reader narrower than the corpus (after C1-1 and C1-2): next-step now reads every review cycle, but finding ids are positions, and the real fold form in `.workflow/run-worktrees/review.md` at 68cbf30 shifts them (C2-1). When a fix widens what a parser reads, test it on a real artifact in that wider state. [routed → workflow tests.md 'Fixtures copy the real form' 2026-10-30]
+- [durable→memory] Third occurrence in this run of a reader narrower than the corpus (after C1-1 and C1-2): next-step now reads every review cycle, but finding ids are positions, and the real fold form in `.workflow/run-worktrees/review.md` at 3e67413 shifts them (C2-1). When a fix widens what a parser reads, test it on a real artifact in that wider state. [routed → workflow tests.md 'Fixtures copy the real form' 2026-10-30]
 - [durable→memory] A shared predicate proves nothing for a caller with no test. C1-T1 moved check-run's open-finding gate, which wrap reads, onto `open_finding` and cited "test_check_run.py passes unchanged" as proof, but no test asserted that note, so inverting the gate stayed green (C2-2). Mutate each caller of a shared helper, not only the new one. [routed → workflow tests.md 'Fixtures copy the real form' 2026-10-30]
-- [durable→eval] code-review — after the fix that reads every review cycle, the blocker names finding ids by position, so once earlier findings fold into `## Resolved` it asks for a resolved finding (run-worktrees @ 68cbf30: "Resolve C2-1" while C2-2 is open); missed by the writer (GPT-6.1 Sol), caught by the reviewer (Claude Opus 5.5) in cycle 2 (C2-1). [routed → strict-reviewer exam set 2026-10-30]
+- [durable→eval] code-review — after the fix that reads every review cycle, the blocker names finding ids by position, so once earlier findings fold into `## Resolved` it asks for a resolved finding (run-worktrees @ 3e67413: "Resolve C2-1" while C2-2 is open); missed by the writer (GPT-6.1 Sol), caught by the reviewer (Claude Opus 5.5) in cycle 2 (C2-1). [routed → strict-reviewer exam set 2026-10-30]
 
 ## Phase 4 — review cycle 3 (2026-10-29)
 - [durable→memory] Fourth occurrence in this run of a test narrower than the real artifact (after C1-1, C1-2, C2-1). C2-T1 proved the fix on the real run-worktrees review in a receipt, but the committed test built its `## Resolved` table without the blank line every real table ends in, so deleting the filter that skips that line stays green (C3-1). A receipt run on a real file does not guard the suite: copy the real form into the fixture, blank lines included. [routed → workflow tests.md 'Fixtures copy the real form' 2026-10-30]

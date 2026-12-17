@@ -1,4 +1,4 @@
-# check-1 @ e08114c · claude-opus-5.5 · high
+# check-1 @ 880a21b · claude-opus-5.5 · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `jflow.py seat {spec,build,fix,done,check}` in a fresh git repo → Opus 5.5 medium, fallback null for four; check: gpt-6.1-sol high, fallback gpt-6-astra high |
@@ -10,10 +10,10 @@
 | 7 | PROVED | `seat` for every step in flow.json → role matches for all 7; `seat bogus` → exit 1, `unknown flow step` |
 | 8 | PROVED | `grep -n "claude-opus-5.5\|gpt-6.1-sol\|Opus 5.5 · high" SKILL.md references/*.md` → no match (exit 1); SKILL.md:30 and :108 point to `jflow.py seat` |
 | 9 | BROKEN | defect 1 |
-| 10 | PROVED | `git diff --numstat bc5d3cb -- .../jflow.py` → `81 2` (net +79 ≤ 90); skill files without `__pycache__` → 49,932 bytes ≤ 50 KB |
+| 10 | PROVED | `git diff --numstat 6bcfa09 -- .../jflow.py` → `81 2` (net +79 ≤ 90); skill files without `__pycache__` → 49,932 bytes ≤ 50 KB |
 
 ## Defects
-- 1. `scripts/jflow.py` `secret()` applied to all of argv in `main()`: slug `task-list`, or `--repo /tmp/example/projects/long_repository_directory` → `secret-like argument refused`, exit 1 → record, summary and seat run as at bc5d3cb. Evidence: run, `jflow.py record task-list spec --model claude-opus-5.5 --effort high` → `secret-like argument refused`; bc5d3cb exits 0
+- 1. `scripts/jflow.py` `secret()` applied to all of argv in `main()`: slug `task-list`, or `--repo /tmp/example/projects/long_repository_directory` → `secret-like argument refused`, exit 1 → record, summary and seat run as at 6bcfa09. Evidence: run, `jflow.py record task-list spec --model claude-opus-5.5 --effort high` → `secret-like argument refused`; 6bcfa09 exits 0
 
 ## Maybes
 - Checker and builder vendors differ: GPT-6.1 Sol built, Opus 5.5 checked, which is the configured other-vendor seat.

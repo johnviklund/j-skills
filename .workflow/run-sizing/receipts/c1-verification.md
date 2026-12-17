@@ -1,7 +1,7 @@
 Command: workflow review run-sizing
 Created: 2026-10-10
-Base:    e1bc18b8792c33efbb8c8930b3914c8c012e4f28
-Inputs:  .workflow/run-sizing/plan.md @ 1dfb679
+Base:    505fa936c92697337acf46372ce2d93b096745e7
+Inputs:  .workflow/run-sizing/plan.md @ bb012d4
 Status:  complete
 
 ## Acceptance and regression
@@ -12,13 +12,13 @@ Status:  complete
 - Six acceptance lines: 0 errors, 0 warnings. Seven: `T1: 7 acceptance lines; a ticket has 1-6`, 1 error.
 - Budgets 20, 30, 30, 50: median 30, 1 merge warning. Budgets 60, 80, 80, 120: median 80, 0 warnings.
 - AST assertion counts by existing test method: 24 methods, 28 assertions before and after; none changed.
-- `git diff --numstat 1dfb679..e1bc18b -- . ':(exclude).workflow'`: code +27/-5, tests +47/-2; net +67 excluding markdown.
+- `git diff --numstat bb012d4..505fa93 -- . ':(exclude).workflow'`: code +27/-5, tests +47/-2; net +67 excluding markdown.
 - Largest touched file: `check-run.py`, 697 lines. No touched file exceeds 1,000 lines.
 - Escape-hatch scan of added lines: 0. Tracked source scan for `.workflow/`, excluding markdown, text, run folders, and understand output: 0.
 - `git diff --check`: exit 0. Git history on named skill files contains only T1, T2, and T3 commits after the plan Base.
 
 ## Mutation checks
-Temporary detached worktree: `/private/tmp/j-skills-run-sizing-review`, based on e1bc18b. No mutation is committed; each is restored afterward.
+Temporary detached worktree: `/private/tmp/j-skills-run-sizing-review`, based on 505fa93. No mutation is committed; each is restored afterward.
 
 1. In `scripts/check-run.py:465`, replace `and not any(` with `and any(` in the cycle approval guard.
    Run `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k Cycle` from that worktree.

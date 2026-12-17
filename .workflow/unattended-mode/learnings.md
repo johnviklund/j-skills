@@ -1,7 +1,7 @@
 Command: workflow review unattended-mode
 Created: 2026-10-30
-Base:    f719a10
-Inputs:  review.md @ f719a10
+Base:    2b1003b
+Inputs:  review.md @ 2b1003b
 Status:  done
 
 ## Phase 4 — review (2026-10-30)

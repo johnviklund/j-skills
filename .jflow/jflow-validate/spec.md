@@ -1,6 +1,6 @@
 # jflow-validate
 Status: done
-Base: d53d8d1
+Base: a888ec3
 
 ## Problem
 jflow agents, and the conductor sessions that run them, write `spec.md`, receipts and `## Accepted`

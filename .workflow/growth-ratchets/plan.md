@@ -1,7 +1,7 @@
 Command: workflow plan growth-ratchets
 Created: 2026-10-18
-Base:    d62b5d0
-Inputs:  .workflow/growth-ratchets/brainstorm.md @ 1971256
+Base:    0e6c4aa
+Inputs:  .workflow/growth-ratchets/brainstorm.md @ 6e28d9f
 Status:  done
 
 Docs read: none in scope (j-skills has no PRODUCT.md or DESIGN.md)
@@ -38,7 +38,7 @@ Accept:
 - [x] Plan created 2026-10-18, tests +130 code +60 → ERROR containing `tests +130 over 1.5× code +60`; a bare `- T1 note` Deviations line → `0 errors` (B6)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k growth` (pre: NO TESTS RAN)
 Skills: none
-Status: done @ 1a65a10
+Status: done @ 8d977d1
 Writer: GPT-6.1 Sol
 
 ### T2 — docs name tests net and the waiver keys; WORKLOG.md moves to the root
@@ -47,12 +47,12 @@ Seam: the workflow docs, `check-run.py --all` in j-skills, `git diff --numstat`
 Accept:
 - [x] `grep -c 'Ratio waived: T'` in `references/tests.md` and `references/phase-3-execute.md` → 1 each; `grep -c 'tests net'` in `references/phase-2-plan.md` → 1 (B8)
 - [x] `explain exceptions under` and `log the reason under` across the skill folder's `*.md` and `*.py`, SKILL-IMPACT.md excluded → 0 occurrences (B8)
-- [x] Net lines of `README.md` and the skill folder's `*.md` since d62b5d0, excluding `**/SKILL-IMPACT.md` and `**/WORKLOG.md` → net ≤ 0 (B8)
-- [x] `ls WORKLOG.md` → present; `.github/skills/workflow/WORKLOG.md` → absent; `git log --follow WORKLOG.md` → shows the lean-runs entry commit 5d5eba7 (B7)
+- [x] Net lines of `README.md` and the skill folder's `*.md` since 0e6c4aa, excluding `**/SKILL-IMPACT.md` and `**/WORKLOG.md` → net ≤ 0 (B8)
+- [x] `ls WORKLOG.md` → present; `.github/skills/workflow/WORKLOG.md` → absent; `git log --follow WORKLOG.md` → shows the lean-runs entry commit 665100a (B7)
 - [x] `check-run.py --all` → 0 lines containing `has no entry` (B7)
-Verify: `W=.github/skills/workflow; grep -c 'Ratio waived: T' $W/references/tests.md $W/references/phase-3-execute.md; grep -c 'tests net' $W/references/phase-2-plan.md; grep -rhoE --include='*.md' --include='*.py' --exclude=SKILL-IMPACT.md 'explain exceptions under|log the reason under' $W | wc -l; git diff --numstat d62b5d0 -- README.md ":(glob)$W/**/*.md" ':(exclude,glob)**/SKILL-IMPACT.md' ':(exclude,glob)**/WORKLOG.md' | awk '{n+=$1-$2} END {print "net", n+0}'; ls WORKLOG.md $W/WORKLOG.md 2>&1; python3 $W/scripts/check-run.py --all | grep -c 'has no entry'` (pre: 0 · 0 · 0 · 3 · net 0 · root WORKLOG.md missing, skill copy present · 2)
+Verify: `W=.github/skills/workflow; grep -c 'Ratio waived: T' $W/references/tests.md $W/references/phase-3-execute.md; grep -c 'tests net' $W/references/phase-2-plan.md; grep -rhoE --include='*.md' --include='*.py' --exclude=SKILL-IMPACT.md 'explain exceptions under|log the reason under' $W | wc -l; git diff --numstat 0e6c4aa -- README.md ":(glob)$W/**/*.md" ':(exclude,glob)**/SKILL-IMPACT.md' ':(exclude,glob)**/WORKLOG.md' | awk '{n+=$1-$2} END {print "net", n+0}'; ls WORKLOG.md $W/WORKLOG.md 2>&1; python3 $W/scripts/check-run.py --all | grep -c 'has no entry'` (pre: 0 · 0 · 0 · 3 · net 0 · root WORKLOG.md missing, skill copy present · 2)
 Skills: none
-Status: done @ 9974505
+Status: done @ a71bff3
 Writer: GPT-6.1 Sol
 
 ## Coverage

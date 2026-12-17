@@ -1,6 +1,6 @@
 # jflow-next-properties
 Status: done
-Base: d546f8c
+Base: a2dca9b
 Serves: none
 
 ## Problem
@@ -33,7 +33,7 @@ Rows 1 to 3 run the new property test command in scratch copies of the repo with
 
 | # | Claim | Surface | Check | Pass signal | Kind | Base |
 |---|---|---|---|---|---|---|
-| 1 | one command generates random run folders and fails if `next` skips a wait point, counts a rerun of only BLOCKED or WAITING rows toward the cap, or lets an Accepted or `Yes:` line clear anything other than what it names; it fails on at least one of the five past bugs. | `unittest` | run the new property test command at `HEAD`, then in scratch copies restoring the `2f8aaa8` `None`-prefix Maybe bug, the `38b1e04` acceptance sha and prose bug, and the `f6fb039` acceptance commit-order bug | exits 0 at `HEAD` and exits non-zero on all three buggy copies | new | red |
+| 1 | one command generates random run folders and fails if `next` skips a wait point, counts a rerun of only BLOCKED or WAITING rows toward the cap, or lets an Accepted or `Yes:` line clear anything other than what it names; it fails on at least one of the five past bugs. | `unittest` | run the new property test command at `HEAD`, then in scratch copies restoring the `fc04fa7` `None`-prefix Maybe bug, the `3759cd7` acceptance sha and prose bug, and the `d66dd38` acceptance commit-order bug | exits 0 at `HEAD` and exits non-zero on all three buggy copies | new | red |
 | 2 | Generated runs catch a rerun-cap counting bug and a `Yes:` cross-clearing bug | `unittest` | run the property test command in scratch copies where `counted` counts every receipt and where `yes()` accepts any `Yes:` line | exits non-zero on both buggy copies | new | red |
 | 3 | Generated runs catch violations of the `next` rules added since 17 Nov | `unittest` | run the property test command in scratch copies restoring first `Checks allowed:` line, `[edge]` before `BLOCKED` or `UNREACHABLE`, `[edge]`-only routed to `fix`, and `accepted_late` disabled | exits non-zero on all four buggy copies | new | red |
 | 4 | A failure prints its seed and generated run summary, and rerunning with that seed reproduces the failure | `unittest` | capture failure output from a buggy copy in row 1, then rerun the property test command with the printed seed env var | output prints the seed and run summary, and the rerun fails on the same case | new | red |
@@ -45,4 +45,4 @@ Rows 1 to 3 run the new property test command in scratch copies of the repo with
 - none
 
 ## Accepted
-- Defect 1 · the fixture drops GIT_CONFIG_GLOBAL with the other GIT_* variables, so a global pre-commit hook can run in its scratch repos · "option A" · 2026-11-22 · b782169753ab52dbaf6ec32a15b0440bbbe5ef3f
+- Defect 1 · the fixture drops GIT_CONFIG_GLOBAL with the other GIT_* variables, so a global pre-commit hook can run in its scratch repos · "option A" · 2026-11-22 · 8619ec0b2d700f6ea14dc634e6bea365b0995ffc

@@ -1,4 +1,4 @@
-# check-2 @ f376c4b · claude-opus-5.5 · high
+# check-2 @ 5b06104 · claude-opus-5.5 · high
 | # | Verdict | Evidence |
 |---|---|---|
 | 1 | PROVED | `jflow.py seat {spec,build,fix,done,check}` in a fresh git repo → claude-opus-5.5 medium, fallback None for four; check: gpt-6.1-sol high, fallback gpt-6-astra high |
@@ -10,10 +10,10 @@
 | 7 | PROVED | `seat` for each of 7 flow.json steps → 7 role matches; `seat bogus` → exit 1, `unknown flow step` |
 | 8 | PROVED | the row's `grep -n` on SKILL.md and references/*.md → exit 1, no match; SKILL.md:29 `Run ... jflow.py seat <step> and copy its assignment into each card` |
 | 9 | BROKEN | defect 1 |
-| 10 | PROVED | `git diff --numstat bc5d3cb -- .../jflow.py` → `83 3` (net +80 ≤ 90); skill files without `__pycache__` → 49,962 bytes ≤ 50,000 |
+| 10 | PROVED | `git diff --numstat 6bcfa09 -- .../jflow.py` → `83 3` (net +80 ≤ 90); skill files without `__pycache__` → 49,962 bytes ≤ 50,000 |
 
 ## Defects
-- 1. `scripts/jflow.py` `secret()` via `main()` record scan: slug `sk-ui`, a valid `SLUG`, has no character before `sk-` → `secret-like argument refused`, exit 1 → record it as bc5d3cb does. Evidence: run, `jflow.py record sk-ui spec --model m --effort high` → refused; bc5d3cb exit 0
+- 1. `scripts/jflow.py` `secret()` via `main()` record scan: slug `sk-ui`, a valid `SLUG`, has no character before `sk-` → `secret-like argument refused`, exit 1 → record it as 6bcfa09 does. Evidence: run, `jflow.py record sk-ui spec --model m --effort high` → refused; 6bcfa09 exit 0
 
 ## Maybes
 - Checker vendor differs from builder: GPT-6.1 Sol built and fixed, Opus 5.5 checked, the seat `seat check --builder-vendor openai` returns.

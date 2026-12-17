@@ -1,7 +1,7 @@
 Command: workflow plan run-sizing
 Created: 2026-10-10
-Base:    1dfb679
-Inputs:  .workflow/run-sizing/brainstorm.md @ 0ba7236
+Base:    bb012d4
+Inputs:  .workflow/run-sizing/brainstorm.md @ f8fab51
 Status: done
 
 Docs read: none in scope (no PRODUCT.md, no DESIGN.md)
@@ -34,7 +34,7 @@ Accept:
 - [x] that +60 … +120 plan → note `median code Budget 80 over 4 tickets` (B3)
 - [x] a ticket with 7 acceptance lines → ERROR `7 acceptance lines; a ticket has 1-6` (B4)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -k Sizing` (pre: Ran 0 tests, OK)
-Skills: none · Status: done @ 1d56b03
+Skills: none · Status: done @ b2f7c5e
 Writer: Opus 5.5
 
 ### T2 — a third review cycle needs the human's approval; review allows two
@@ -46,7 +46,7 @@ Accept:
 - [x] the same review.md Created 2026-10-09 → no Cycle 3 ERROR (B7)
 - [x] phase-4-review.md: `one fix ticket with two commits`, `Red: <sha>`, `**Cycle bound — two.**`, `A P0 always escalates` all present; MAINTAINING.md, README.md say two cycles (B10)
 Verify: `S=.github/skills/workflow; python3 -m unittest discover -s $S/scripts/tests -k Cycle; grep -oE 'one fix ticket with two commits|Red: <sha>|\*\*Cycle bound — two\.\*\*|A P0 always escalates' $S/references/phase-4-review.md | sort -u | wc -l; grep -c 'at most two cycles' $S/MAINTAINING.md; grep -c 'at most two patch cycles' $S/README.md; grep -ciE 'three (patch )?cycles|Cycle bound — three' $S/references/phase-4-review.md $S/MAINTAINING.md $S/README.md` → OK · 4 · 1 · 1 · 0 · 0 · 0 (pre: Ran 0 tests, OK · 0 · 0 · 0 · 1 · 1 · 1)
-Skills: none · Status: done @ d3ce44c
+Skills: none · Status: done @ 21717fe
 Writer: Opus 5.5
 
 ### T3 — plan and execute rules, session counts, trial log
@@ -58,7 +58,7 @@ Accept:
 - [x] `up to 3 tickets per session`: ROUTING.md 1, README.md 2; `sessions` on the Run: line in learning-worklog.md, checkup; wrap.md `Session N:` 1 (B11)
 - [x] SKILL-IMPACT.md: a `run-sizing` row with `loosens`; the Slop guards row has `lines per behaviour`; `lines per ticket fall` 0 (B12)
 Verify: `S=.github/skills/workflow; R=$S/references; grep -oE '\*\*Right-sized\.\*\*|under about 40 code lines|8 is a ceiling|as a relation' $R/phase-2-plan.md | sort -u | wc -l; grep -c 'five minutes' $R/phase-2-plan.md; grep -oE 'same model and effort|after 3 tickets|Session N: T#|spend or a target depends on it' $R/phase-3-execute.md | sort -u | wc -l; grep -c 'ticket per session' $R/phase-3-execute.md; grep -c 'up to 3 tickets per session' $S/ROUTING.md $S/README.md; grep -c '<sessions> sessions' $R/learning-worklog.md; grep -c 'tickets · sessions · review cycles' .github/skills/checkup/SKILL.md; grep -c 'Session N:' $R/wrap.md; grep -c 'run-sizing.*loosens' $S/SKILL-IMPACT.md; grep -c 'Slop guards.*lines per behaviour' $S/SKILL-IMPACT.md; grep -c 'lines per ticket fall' $S/SKILL-IMPACT.md; grep -c 'usually 2–5 tickets, at most eight' $S/README.md` → 4 · 0 · 4 · 0 · 1, 2 · 1 · 1 · 1 · 1 · 1 · 0 · 2 (pre: 0 · 1 · 0 · 1 · 0, 0 · 0 · 0 · 0 · 0 · 0 · 1 · 0)
-Skills: none · Status: done @ f3d885e
+Skills: none · Status: done @ 06afa11
 Writer: Opus 5.5
 
 ## Coverage

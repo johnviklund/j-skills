@@ -1,15 +1,15 @@
 Command: workflow wrap slop-guards
 Created: 2026-10-08
-Base:    752ad6be9407e21c684b5345dbcfc0121c7e1e36
-Inputs:  review.md @ 752ad6b
+Base:    f6f0b79d09c8cc8f1bae6396b329a5eeae7796b9
+Inputs:  review.md @ f6f0b79
 Status:  done
 
 ## Outcome
 The workflow now pushes back on run size. Plans carry a `Size:` block and a `Budget:` per ticket; `check-run.py` warns on overruns and errors on test bloat, missing review `Size:` and missing wrap `Retired:`. The docs teach smallest diff, search-before-writing, proportional tests, and retiring obsolete code.
 
 ## Shipped (ticket → commit)
-T1 d5289bd · T2 b9381ca · T3 fbe43c1 · T4 d6280d0 · T5 6484bb8 · T6 5a92358 · T7 0c1e7ac · T8 fb10679
-Patch cycle: C1-T1 6e8efc9/bc114fc (empty `Risk:` crash) · C1-T3 dd167fe/0e888de (zero `Budget`).
+T1 c54ca2e · T2 8633f0d · T3 d699ed7 · T4 ddc45e6 · T5 c1c2672 · T6 7550f96 · T7 12bd852 · T8 fd9da4d
+Patch cycle: C1-T1 dd0eb1d/6871816 (empty `Risk:` crash) · C1-T3 62625fb/ed4d766 (zero `Budget`).
 
 ## Review
 Cross-vendor (OpenAI reviewer, Opus 5.5 writer). 2 cycles; C1 found 2 P1s, both fixed; C2 ship as-is, 0 open.

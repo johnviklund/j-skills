@@ -1,7 +1,7 @@
 Command: workflow execute next-step · C3-T1
 Created: 2026-10-30 · GPT-6.1 Sol
-Base: 3b72722
-Inputs: .workflow/next-step/patch_plan.md @ 10f7539
+Base: 5c4b15a
+Inputs: .workflow/next-step/patch_plan.md @ ff5217b
 Status: complete
 
 Reused the existing folded-findings test and review() fixture. The two Resolved-table fixture sites match the plan; no helper or production change.
@@ -13,4 +13,4 @@ Reused the existing folded-findings test and review() fixture. The two Resolved-
 - Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p test_next_step.py`. Runs 25 tests, `OK`, exit 0.
 - Mutation: delete the same filter in a fresh isolated copy. Both `test_folded_resolved_findings_keep_open_ids` subtests fail with `IndexError: list index out of range`; 25 tests, `FAILED (failures=2)`, exit 1. Both cases catch the mutation, 2 of 2.
 - Final full suites: workflow 109 tests, `OK`; checkup 8 tests, `OK`; exit 0. Same command as baseline.
-- Commit 3b72722 changes only test_next_step.py and SKILL-IMPACT.md. check-run.py is unchanged. Assertions are unchanged. Code net +0, tests net +1, within budget. No deviation.
+- Commit 5c4b15a changes only test_next_step.py and SKILL-IMPACT.md. check-run.py is unchanged. Assertions are unchanged. Code net +0, tests net +1, within budget. No deviation.

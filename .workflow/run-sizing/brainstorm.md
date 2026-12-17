@@ -1,6 +1,6 @@
 Command: workflow brainstorm run-sizing
 Created: 2026-10-10
-Base:    0ba7236
+Base:    f8fab51
 Inputs:  none
 Status: done
 

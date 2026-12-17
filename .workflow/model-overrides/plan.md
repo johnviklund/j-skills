@@ -1,7 +1,7 @@
 Command: workflow plan model-overrides
 Created: 2026-10-30 · Opus 5.5
-Base:    43bd7b2
-Inputs:  .workflow/model-overrides/brainstorm.md @ f27a9e3
+Base:    036d1d0
+Inputs:  .workflow/model-overrides/brainstorm.md @ baa1973
 Status:  done
 
 Docs read: none in scope (no PRODUCT.md or DESIGN.md; workflow `SKILL.md` run table and provenance rule, `MAINTAINING.md` §File layout · §Run folder rules · size table, `README.md` §Trying a new model)
@@ -40,7 +40,7 @@ Accept:
 - [x] the same three rows → check-run exits 1 with an `ERROR` line naming the key; B1's routing.md → `0 errors · 0 warnings` (B6)
 Verify: `python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p 'test_next_step.py' && python3 -m unittest discover -s .github/skills/workflow/scripts/tests -p 'test_check_run.py'` (pre: 26 OK · 52 OK)
 Skills: none
-Status: done @ d9a0f8f
+Status: done @ 7960bc8
 Writer: GPT-6.1 Sol
 
 ### T2 — The skill docs name routing.md for the human and the agent
@@ -53,7 +53,7 @@ Accept:
 - [x] SKILL.md stays in its line budget → `wc -l < SKILL.md` ≤ 180 (now 180)
 Verify: `cd .github/skills/workflow && grep -c 'routing\.md' SKILL.md MAINTAINING.md README.md; wc -l < SKILL.md` (pre: 0 · 0 · 0 · 180)
 Skills: .github/skills/agent-docs/SKILL.md
-Status: done @ 4db8014
+Status: done @ 8404a4a
 Writer: GPT-6.1 Sol
 
 ## Coverage

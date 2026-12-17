@@ -1,8 +1,8 @@
 # C2-T1 verification
 
 Writer: GPT-6.1 Sol
-Red: 81bd914. Tests only, 13 added lines. The two new cases fail on the old parser.
-Fix: a8b72da. Parser only, 5 added lines and 2 removed. Test files untouched.
+Red: 13eb867. Tests only, 13 added lines. The two new cases fail on the old parser.
+Fix: 271b870. Parser only, 5 added lines and 2 removed. Test files untouched.
 
 Reuse search confirmed `rows()` is the only impact-table parser. The other split calls read run artifacts.
 Fixtures cover escaped pipes in backticks, multiple escaped pipes, and a five-cell archive row at line 3.

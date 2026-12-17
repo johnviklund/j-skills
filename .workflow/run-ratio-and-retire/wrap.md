@@ -1,7 +1,7 @@
 Command: workflow wrap run-ratio-and-retire
 Created: 2026-10-23
-Base:    d1f9b5f
-Inputs:  .workflow/run-ratio-and-retire/review.md @ d1f9b5f
+Base:    5671688
+Inputs:  .workflow/run-ratio-and-retire/review.md @ 5671688
 Status:  done
 
 # run-ratio-and-retire — summary
@@ -9,9 +9,9 @@ Status:  done
 **Outcome.** `check-run.py` now judges test growth once per run, when the last ticket is done: tests net above 1.5× code added is an error unless `## Deviations` holds `Ratio waived: run — <reason>`. The per-ticket ratio is a warning. `checkup` prints each repo's test growth beside code growth and points at `workflow improve` when tests outgrow code.
 
 **Shipped.**
-- T1 run-level test gate, `growth()` helper shared by three callers → 577a33a
-- T2 docs state the run rule; checkup test-growth line → b8c24ce
-- C1-T1 gate counts done statuses that carry a note after the sha (C1-1) → 40f9e4f (red test 7ac1df2)
+- T1 run-level test gate, `growth()` helper shared by three callers → fc9d7ef
+- T2 docs state the run rule; checkup test-growth line → 9018d14
+- C1-T1 gate counts done statuses that carry a note after the sha (C1-1) → d16f616 (red test 4ea325b)
 
 **Review.** Ship as-is after 2 cycles; cycle 1 had one P1 (fixed). 49 tests pass. Net code +16, tests +1. Replay over 26 runs flags 1 (`live-run-guardrails`).
 

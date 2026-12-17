@@ -1,6 +1,6 @@
 Command: workflow improve .github/skills - goal: simpler, same behaviour
 Created: 2026-10-28 · claude-opus-5-5
-Base:    ed2c63b
+Base:    9f7fca5
 Inputs:  none
 Status:  done
 

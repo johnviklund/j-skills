@@ -1,5 +1,5 @@
 T2 verification
-- Baseline reused from T1 at 3aeab1c; only run records changed afterward.
+- Baseline reused from T1 at 3592969; only run records changed afterward.
 - Red: 6 tests; new verdict cases failed because normal mode printed nothing.
 - Verify: 6 tests OK; both seats documentation grep checks passed.
 - Final suites: workflow 124 tests in 55.859s, OK; checkup 15 tests in 3.129s, OK; exit 0.

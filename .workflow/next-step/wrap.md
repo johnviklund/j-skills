@@ -1,7 +1,7 @@
 Command: workflow wrap next-step
 Created: 2026-10-30
-Base:    8bfbbf0
-Inputs:  review.md @ 91a5e68
+Base:    dc65e9d
+Inputs:  review.md @ 9c7609b
 Status:  done
 
 # next-step — wrap
@@ -9,12 +9,12 @@ Status:  done
 **Outcome.** `next-step.py` now decides every phase's next step from the run's files and ROUTING.md. The closing card, `workflow next` and `workflow status` print its output, and `--json` (schema 1) serves an outside conductor. ROUTING.md has keyed tables, patch tickets carry `Fixes: C<n>-<m> (P#)`, and checkup copies its model lines from `--key`. Roadmap step 1 of the v3 goal is done.
 
 **Shipped.**
-- T1 ROUTING parses, plan card · 904f083
-- T2 ticket lanes and operator handoffs · 70fefa2
-- T3 fix tickets by severity and lane · 17c8020
-- T4 review, wrap, parked, done · 53d959c
-- T5 phases print the script's card; checkup `--key` · a354025
-- Patch cycles 1–3: C1-T1..T5 (e6a8e5d, f2bba2b, 0762b64, 6e87503, 08048cb), C2-T1/T2 (eac69f8, 5c5e306), C3-T1 (3b72722)
+- T1 ROUTING parses, plan card · 99a9600
+- T2 ticket lanes and operator handoffs · 1210e1e
+- T3 fix tickets by severity and lane · da72a13
+- T4 review, wrap, parked, done · 0235f92
+- T5 phases print the script's card; checkup `--key` · 1fbbd55
+- Patch cycles 1–3: C1-T1..T5 (bc38245, 311c179, b1a16c7, db794e3, fa5e2e0), C2-T1/T2 (a080958, 28a15ef), C3-T1 (5c4b15a)
 
 **Review.** Ship as-is at cycle 4, cross-vendor (writer GPT-6.1 Sol, reviewer Opus 5.5). 8 findings fixed (C1-1..5, C2-1, C2-2, C3-1); 0 overturned. Open P3s (C1-6, C2-3, C3-2, C4-1) stay in `review.md`.
 

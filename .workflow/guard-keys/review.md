@@ -1,19 +1,19 @@
 Command: workflow review guard-keys
 Created: 2026-10-18
-Base:    b98bb26
-Inputs:  .workflow/guard-keys/plan.md @ bbf2d45
+Base:    c18ed38
+Inputs:  .workflow/guard-keys/plan.md @ f3c9fd7
 Status:  done
 
 ## Coverage
-- [x] T1 — acceptance 6/6 checked: T1's Verify rerun at b98bb26 prints nine 1s, net 5, width 0, trial 1, exit 0
+- [x] T1 — acceptance 6/6 checked: T1's Verify rerun at c18ed38 prints nine 1s, net 5, width 0, trial 1, exit 0
 - [x] B1–B6 delivered · Outcome observed in the repo copy of the three references and `SKILL-IMPACT.md:12`, read by hand; no verify skill, and none is needed for a doc-only run · out of scope untouched: the diff touches only the three references and `SKILL-IMPACT.md`
-- [x] B3 wording matches `9974505^:phase-3-execute.md:92-95` word for word; B4's waiver lines keep their meaning (`phase-3-execute.md:97-100`)
+- [x] B3 wording matches `a71bff3^:phase-3-execute.md:92-95` word for word; B4's waiver lines keep their meaning (`phase-3-execute.md:97-100`)
 - [x] .workflow/ dependency check: 0 hits
 Size: +0 code · +0 tests · ratio n/a (every touched file is `*.md`) · net +5 reference lines (+17 −11 with `SKILL-IMPACT.md`) · over 1,000: none
 Reachability: no new file · guards shown failing: M2, M3, M4 (below)
 Independence: cross-vendor (writer GPT-6.1 Sol, OpenAI · reviewer Claude Opus 5.5, Anthropic)
 Escape-hatch scan: 1 hit, `: any` in the `SKILL-IMPACT.md` row's prose ("Judge: any"); not code
-Regression proof: the receipt-rule diff bbf2d45..HEAD is empty, so no suite run is needed
+Regression proof: the receipt-rule diff f3c9fd7..HEAD is empty, so no suite run is needed
 
 Mutations, each in a throwaway worktree and rerun through T1's Verify:
 - M1 delete ", differing only in that key" from `tests.md:33` → Verify stays green (P3-1)

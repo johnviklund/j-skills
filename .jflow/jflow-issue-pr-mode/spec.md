@@ -1,6 +1,6 @@
 # jflow-issue-pr-mode
 Status: done
-Base: 4a396e5
+Base: 2b8dc34
 Serves: none
 
 ## Problem
