@@ -1,10 +1,10 @@
-# j-skills
+# J Skills
 
-Thirteen skills for working with coding agents in Claude Code, Codex CLI and GitHub Copilot CLI.
-Use `jflow` to take a code change from spec to pushed, proved code. Use the other skills when you
-need a roadmap, an explanation, app checks, saved lessons or help improving how you work.
+J Skills is a collection of 13 reusable instructions for AI coding assistants. Each skill gives your assistant a specific job, such as explaining a failing test, planning a feature, or checking a running app. They work with Claude Code, Codex CLI, and GitHub Copilot CLI.
 
-**Start with one change. You do not need to run every skill each time.**
+The main skill, **jflow**, helps you agree on what success looks like before an agent writes code. For a CSV export, that might mean filtering a table, downloading the file, and checking that it contains only the visible rows. A fresh agent performs that check and reports what it found.
+
+You can use one skill on its own. [Conductor](https://github.com/johnviklund/conductor) can automate the handoffs between jflow steps, and [HQ](https://github.com/johnviklund/hq) helps you follow work across repositories.
 
 [Install the skills](#setup) · [Follow a change](#follow-one-change-from-spec-to-done) ·
 [Choose a skill](#which-skill-do-i-need) · [Read the details](#skill-reference)
@@ -16,7 +16,7 @@ Send this as a chat message:
 
 ```text
 jflow spec export-csv
-I want users to download the current table as a CSV file.
+Let users download only the visible rows of a filtered table as a CSV file.
 ```
 
 `export-csv` is the **run name**, also called a slug. Choose a short name for your own change.
@@ -34,8 +34,8 @@ Send **one message at a time**. Wait for the result before continuing, and keep 
 |---|---|---|---|
 | 1. Say what to build | `jflow spec export-csv` | A one-page spec with a Proof table: what a pass looks like | Answer questions and confirm the spec |
 | 2. Build it | `jflow build export-csv` | The whole change, with tests, in one session | Answer any question it stops on |
-| 3. Prove it | `jflow check export-csv` | A fresh session on another vendor runs each Proof row on the real thing, then attacks what the table never asked | Decide on any row it could not prove |
-| 4. Ship it | `jflow done export-csv` | Final checks, updated `TODO.md` and `ROADMAP.md`, saved lessons and a push | Approve any doc edits it proposes |
+| 3. Prove it | `jflow check export-csv` | A fresh agent tests each requirement on the running app or actual output, then looks for missed cases | Decide on any row it could not prove |
+| 4. Finish the change | `jflow done export-csv` | Final checks, updated `TODO.md` and `ROADMAP.md`, saved lessons and a push | Approve any doc edits it proposes |
 
 When a check finds a defect, the card sends you back to the build session to fix it, then to a
 new check. Every step ends with a **closing card**: the model to pick, whether to start a fresh
@@ -291,8 +291,7 @@ Use it before you give jflow's check seat to a new model, or before you keep a c
   false alarm, so a model that flags everything does not score well.
 - Some cases are real bugs a check missed. Others are planted in diffs that already shipped, so
   the exam can run before any real miss happens.
-- The cases live in a separate private repo, `j-skills-evals`, because they copy code from your
-  repos. See *Setup*.
+- The [reviewer tests](#optional-reviewer-tests) require access to private examples.
 - Only jflow's check seat is tested this way. Other seats are judged on real runs in `WORKLOG.md`.
 
 ### verify
@@ -352,9 +351,9 @@ done
 Copilot started inside a clone of this repo reads the clone's `.github/skills` instead of the
 installed copies. That is how to try an edit before installing it.
 
-The reviewer exam cases live in a private repo, cloned at the fixed path `~/.agents/j-skills-evals`. The
-skills find it there because the installed skills are copies, not git checkouts. The cases copy
-code from private repos, so they must never go into this public repo:
+### Optional reviewer tests
+
+You can skip this step for normal use, including the CSV example. The `evals` skill uses a private set of reviewer tests because some cases include code from private projects. Only maintainers with access need to clone it.
 
 ```sh
 gh repo clone johnviklund/j-skills-evals ~/.agents/j-skills-evals
