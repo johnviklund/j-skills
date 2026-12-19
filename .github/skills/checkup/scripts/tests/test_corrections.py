@@ -8,6 +8,8 @@ import tempfile
 import time
 import unittest
 
+from env_helper import clean_env
+
 SCRIPT = Path(__file__).resolve().parents[1] / 'corrections.py'
 
 
@@ -31,7 +33,7 @@ class Fixture(unittest.TestCase):
         self.repo = Path(self.tmp.name) / 'repo'
         self.home.mkdir()
         self.repo.mkdir()
-        subprocess.run(['git', 'init', '-q', str(self.repo)], check=True)
+        subprocess.run(['git', 'init', '-q', str(self.repo)], check=True, env=clean_env())
 
     def write(self, records, name='a', cwd=None, age=0, store='claude'):
         roots = {'claude': f'.claude/projects/r/{name}.jsonl',
@@ -46,9 +48,9 @@ class Fixture(unittest.TestCase):
         os.utime(path, (stamp, stamp))
 
     def report(self, *args, cwd=None):
-        env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME')}
+        env = clean_env({'HOME': str(self.home)}, drop=('CLAUDE_CONFIG_DIR', 'CODEX_HOME'))
         r = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd or self.repo,
-                           env={**env, 'HOME': str(self.home)}, capture_output=True, text=True)
+                           env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout
 

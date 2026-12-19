@@ -4,6 +4,7 @@ import subprocess
 import sys
 import unittest
 
+from env_helper import clean_env
 import test_jflow as fixture
 import test_local as tl
 
@@ -21,7 +22,7 @@ class FileMode(unittest.TestCase):
 
     def run_jflow(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *args, "--repo", str(self.repo)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=clean_env())
 
     def log(self):
         p = self.run_dir / "run.jsonl"

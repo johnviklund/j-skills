@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
+
 SCRIPT = Path(__file__).resolve().parents[1] / "jflow.py"
 
 ITEMS = """# Reliability
@@ -42,7 +44,7 @@ class Checklist(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.repo), *args], check=True,
-                              capture_output=True, text=True).stdout.strip()
+                              capture_output=True, text=True, env=clean_env()).stdout.strip()
 
     def commit(self, msg, files):
         for name, text in files.items():
@@ -54,7 +56,7 @@ class Checklist(unittest.TestCase):
 
     def checklist(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), "checklist", *args, "--repo", str(self.repo)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=clean_env())
 
     def test_row_1_prints_only_items_the_diff_triggers(self):
         base = self.commit("items", {"RELIABILITY.md": ITEMS})

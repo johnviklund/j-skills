@@ -7,6 +7,8 @@ import tempfile
 import textwrap
 import unittest
 
+from env_helper import clean_env
+
 SKILLS = pathlib.Path(__file__).resolve().parents[3]
 REMEMBER = (SKILLS / "memory.remember/SKILL.md").read_text()
 COMPACT = (SKILLS / "memory.compact/SKILL.md").read_text()
@@ -37,7 +39,7 @@ class MemoryLayoutTests(unittest.TestCase):
         gitconfig = self.tmp / "gitconfig"
         gitconfig.write_text("[user]\n\tname = t\n\temail = t@example.com\n"
                              "[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n")
-        self.env = {**os.environ, "GIT_CONFIG_GLOBAL": str(gitconfig), "GIT_CONFIG_NOSYSTEM": "1"}
+        self.env = clean_env(git_config_global=gitconfig)
 
     def git(self, cwd, *args):
         return subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True,

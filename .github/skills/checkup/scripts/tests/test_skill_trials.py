@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from env_helper import clean_env
+
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "skill-trials.py"
 
 
@@ -33,7 +35,8 @@ class SkillTrialsTests(unittest.TestCase):
 
     def scan(self, *args):
         result = subprocess.run([sys.executable, str(SCRIPT), "--impact", str(self.impact),
-                                 *args, str(self.a), str(self.b)], capture_output=True, text=True)
+                                 *args, str(self.a), str(self.b)], capture_output=True, text=True,
+                                env=clean_env())
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.splitlines()
 
@@ -167,7 +170,7 @@ class SkillTrialsTests(unittest.TestCase):
             (installed, ["--sweep"], 0, "· 1 save ·")]:
             with self.subTest(script=script, args=args):
                 result = subprocess.run([sys.executable, str(script), *args], cwd=self.a,
-                                        capture_output=True, text=True)
+                                        capture_output=True, text=True, env=clean_env())
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertIn(needle, result.stdout if code == 0 else result.stderr)
 
@@ -218,9 +221,10 @@ class SkillTrialsTests(unittest.TestCase):
         self.rows(self.row())
         self.worklog()
         self.worklog(repo=self.b)
-        subprocess.run(["git", "init", "-q", str(self.a)], check=True)
-        subprocess.run(["git", "-C", str(self.a), "config", "--local", "jflow.mode", "github"], check=True)
-        neutral, no_path = self.root / "neutral", {**os.environ, "PATH": ""}
+        subprocess.run(["git", "init", "-q", str(self.a)], check=True, env=clean_env())
+        subprocess.run(["git", "-C", str(self.a), "config", "--local", "jflow.mode", "github"], check=True,
+                       env=clean_env())
+        neutral, no_path = self.root / "neutral", clean_env({"PATH": ""})
         neutral.mkdir()
         for name, cwd, args, env, expected in [
             ("cwd is github repo", self.a, [], None, gh),
@@ -232,7 +236,7 @@ class SkillTrialsTests(unittest.TestCase):
              "candidate · 2026-11-01 · jflow · 0 saves · push guard · numbers not better (before 4.0 → after 4.0)")]:
             with self.subTest(name):
                 result = subprocess.run([sys.executable, str(SCRIPT), "--impact", str(self.impact), *map(str, args)],
-                                        cwd=cwd, env=env, capture_output=True, text=True)
+                                        cwd=cwd, env=env or clean_env(), capture_output=True, text=True)
                 self.assertEqual((result.returncode, result.stderr), (0, ""))
                 self.assertEqual(result.stdout.splitlines()[0].split(" · ")[-1] if "sweep" not in name
                                  else result.stdout.splitlines()[0], expected)
@@ -248,7 +252,49 @@ class SkillTrialsTests(unittest.TestCase):
                            (7, self.row(change="push | guard"))]:
             with self.subTest(cells=cells):
                 self.impact.with_name("SKILL-IMPACT_ARCHIVE.md").write_text("# Archive\n\n" + row)
-                result = subprocess.run([sys.executable, str(SCRIPT), "--impact", str(self.impact), str(self.a)], capture_output=True, text=True)
+                result = subprocess.run([sys.executable, str(SCRIPT), "--impact", str(self.impact), str(self.a)],
+                                        capture_output=True, text=True, env=clean_env())
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("SKILL-IMPACT_ARCHIVE.md:3", result.stderr)
                 self.assertIn(f"got {cells}", result.stderr)
+
+
+class IsolationTests(unittest.TestCase):
+    def test_inherited_git_and_jflow_env_ignored(self):
+        tests_dir = pathlib.Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            hooks_dir, hook_log = root / "hooks", root / "hooks.log"
+            hooks_dir.mkdir()
+            for hook in ("pre-commit", "commit-msg", "post-commit", "pre-push"):
+                p = hooks_dir / hook
+                p.write_text(f'#!/bin/sh\necho {hook} >> "{hook_log}"\nexit 1\n')
+                p.chmod(0o755)
+            gitconfig = root / "global.gitconfig"
+            gitconfig.write_text(f"[jflow]\n\tmode = github\n[core]\n\thooksPath = {hooks_dir}\n")
+            jflow_cfg = root / "jflow.json"
+            jflow_cfg.write_text('{"schema_version": 1, "mode": "github"}\n')
+            polluted = {
+                **os.environ,
+                "PYTHONPATH": str(tests_dir),
+                "GIT_DIR": str(root / "missing-git-dir"),
+                "GIT_CONFIG_GLOBAL": str(gitconfig),
+                "GIT_CONFIG_PARAMETERS": f"'core.hooksPath={hooks_dir}' 'jflow.mode=github'",
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "core.hooksPath",
+                "GIT_CONFIG_VALUE_0": str(hooks_dir),
+                "JFLOW_CONFIG": str(jflow_cfg),
+                "JFLOW_GH_LOCAL": "1",
+                "JFLOW_TRUSTED_DECISIONS": str(root / "bad-decisions.jsonl"),
+                "GH_REPO": "evil/repo",
+            }
+            targets = [
+                "test_config_scan.ConfigScanTests.test_secret_is_red_when_tracked_and_never_printed",
+                "test_corrections.ClaudeTests.test_ClaudeTests_repo_subdirectory",
+                "test_memory_layout.MemoryLayoutTests.test_rule_picks_an_ordinary_brain_folder_in_the_active_worktree",
+                "test_skill_trials.SkillTrialsTests.test_removal_candidate_routing_by_mode",
+            ]
+            result = subprocess.run([sys.executable, "-m", "unittest", *targets],
+                                    cwd=tests_dir, env=polluted, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(hook_log.exists(), hook_log.read_text() if hook_log.exists() else "")

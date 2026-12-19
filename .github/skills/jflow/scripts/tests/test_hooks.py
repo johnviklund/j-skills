@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 
+from env_helper import clean_env
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 
 
@@ -21,8 +23,7 @@ class HookRepo(unittest.TestCase):
         self.repo.mkdir()
         self.home = self.root / 'home'
         self.home.mkdir()
-        self.env = {**os.environ, 'HOME': str(self.home), 'CODEX_HOME': str(self.home / '.codex'),
-                    'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull}
+        self.env = clean_env({'HOME': str(self.home), 'CODEX_HOME': str(self.home / '.codex')})
         self.scripts = self.root / 'skill' / 'scripts'
         shutil.copytree(SCRIPTS, self.scripts, ignore=shutil.ignore_patterns('tests', '__pycache__'))
         self.git('init', '-q')

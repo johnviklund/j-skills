@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
 import test_github as tg
 import test_local as tl
 from test_jflow import RECEIPT, SPEC
@@ -33,11 +34,11 @@ class FileMode(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True,
-                              text=True).stdout.strip()
+                              text=True, env=clean_env()).stdout.strip()
 
     def run_jflow(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *args, "--repo", str(self.repo)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=clean_env())
 
     def ok(self, *args):
         out = self.run_jflow(*args)

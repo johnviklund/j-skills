@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
+
 SCRIPT = Path(__file__).resolve().parents[1] / "jflow.py"
 
 STUB = r'''#!{python}
@@ -154,7 +156,7 @@ class GitHubMode(unittest.TestCase):
 
     def git(self, repo, *args):
         return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
-                              text=True).stdout.strip()
+                              text=True, env=clean_env()).stdout.strip()
 
     def head(self, repo=None):
         return self.git(repo or self.repo, "rev-parse", "HEAD")
@@ -173,7 +175,7 @@ class GitHubMode(unittest.TestCase):
         self.state.write_text(json.dumps(s))
 
     def run_jflow(self, *args, path=None, env=None, repo=None, cwd=None):
-        full = {k: v for k, v in os.environ.items() if k not in ("JFLOW_CONFIG", "JFLOW_GH_LOCAL")}
+        full = clean_env(drop=("JFLOW_GH_LOCAL",))
         full.update(PATH=str(path or self.bin), GH_STUB=str(self.state), **(env or {}))
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd or repo or self.repo, env=full,
                               capture_output=True, text=True)
@@ -670,13 +672,13 @@ class GitHubMode(unittest.TestCase):
         # Default: allowed on public repo without --confirmed
         self.record("spec", "--file", spec_file)
         # Opt-in via git config: refused without --confirmed, allowed with --confirmed
-        subprocess.run(["git", "-C", str(self.repo), "config", "jflow.confirmPublicWrites", "true"], check=True)
+        self.git(self.repo, "config", "jflow.confirmPublicWrites", "true")
         out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", spec_file)
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("--confirmed", out.stderr)
         self.record("spec", "--file", spec_file, "--confirmed")
         # Opt-in via config JSON: accepted by seat validation and enforces --confirmed
-        subprocess.run(["git", "-C", str(self.repo), "config", "--unset", "jflow.confirmPublicWrites"], check=True)
+        self.git(self.repo, "config", "--unset", "jflow.confirmPublicWrites")
         (self.repo / ".jflow").mkdir(exist_ok=True)
         (self.repo / ".jflow/config.json").write_text(json.dumps({"schema_version": 1, "confirm_public_writes": True}))
         self.ok("seat", "build")
@@ -687,7 +689,7 @@ class GitHubMode(unittest.TestCase):
 
     def add_origin_default(self, branch="main"):
         remote = self.tmp / "origin.git"
-        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True, env=clean_env())
         self.git(self.repo, "remote", "add", "origin", str(remote))
         self.git(self.repo, "checkout", "-qB", branch)
         self.git(self.repo, "push", "-q", "origin", branch)
