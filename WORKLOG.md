@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-20 · #43 · Isolate test suites in linked worktrees and inherited environments · gemini-4-neon
+- Resolved shared Git objects through `git rev-parse --git-path objects` in `test_validate.py`, forced file mode for historical `next` and `summary` tests under `jflow.mode=github`, and stripped inherited `GIT_*`, `JFLOW_*`, and `GH_REPO` settings with skill-local test helpers and regression tests across `checkup`, `jflow`, and `roadmap` so parallel worktree runs pass without setup noise.
+- Commits: 473bd1b
+- jflow: 5 sessions · 0 fix rounds · 5 rows · 0 accepted · check clean · net code +0 · tests +259 · docs +0
+
 ## 2026-12-13 · #55 · Switch board workflow from pull_request_target to pull_request · gemini-4-neon
 - Moved `.github/workflows/board.yml` from `pull_request_target` to `pull_request` with default-branch checkout, `HQ_SKIP_LABELS` forwarding, and a boolean `HAS_BOARD_TOKEN` checkout guard so same-repo PRs sync board cards without `startup_failure` and fork PRs skip cleanly.
 - Commits: 9e308e0, e6b080e
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - New `jflow.py checklist <slug>` or `--base <sha>` reads an optional `RELIABILITY.md`, matches each item's `Paths:` globs and `Match:` regex against `Base..HEAD`, and prints only the items that fire. A bad item fails and names its line. `references/check.md` has the checker run it during Attack, so past-incident rules no longer need room in the size-capped prompt. The code is in `scripts/jflow_checklist.py`.
 - Commits: dcb75d7 7559e20
 - jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 4 defects · net code +128 · tests +133 · docs +3
-
-## 2026-11-27 · #4 retro-reads-scores · retro and memory.compact read each run's run.jsonl and optional hq scores · claude-opus-5-5
-- `retro` treats `run.jsonl` as its first source and opens a run's report with a `Run:` line of measured sessions, checks, fix rounds, defects, accepted, escaped, hours and seat models; a bare session with no `run.jsonl` omits the line. `memory.compact` picks the 10 newest done runs by their `done` line and reads `escaped` lines as signals; a `done` line counts only after the run's last `spec` line. Both read GitHub-mode runs through `jflow.py show` and run `hq scores` only when `hq` is on `PATH`.
-- Commits: 90d0944 839f9d7
-- jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 1 defects · net code +0 · tests +0 · docs +20

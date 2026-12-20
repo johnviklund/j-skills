@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -5,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
 import test_jflow as fixture
 
 SCRIPT = fixture.SCRIPT
@@ -24,7 +26,7 @@ class Validation(unittest.TestCase):
         args = [sys.executable, str(SCRIPT), command, 'demo', step, '--repo', str(self.repo)]
         if command == 'record':
             args += ['--model', 'test', '--effort', 'high']
-        return subprocess.run(args, capture_output=True, text=True)
+        return subprocess.run(args, capture_output=True, text=True, env=clean_env())
 
     def assert_clean(self, step):
         result = self.cli(step)
@@ -40,8 +42,13 @@ class Validation(unittest.TestCase):
         self.assertIn(fault, '\n'.join(lines))
 
     def test_historical_specs_and_all_sixteen_receipts(self):
-        objects = self.repo / '.git/objects/info/alternates'
-        objects.write_text(str(ROOT / '.git/objects') + '\n')
+        git_objects = subprocess.check_output(
+            ['git', '-C', str(ROOT), 'rev-parse', '--git-path', 'objects'],
+            env=clean_env(), text=True,
+        ).strip()
+        alternates = self.repo / self.git('rev-parse', '--git-path', 'objects/info/alternates')
+        alternates.parent.mkdir(parents=True, exist_ok=True)
+        alternates.write_text(str((ROOT / git_objects).resolve()) + '\n')
         count = 0
         for slug in RUNS:
             source = ROOT / '.jflow' / slug
@@ -177,7 +184,7 @@ class Validation(unittest.TestCase):
         # Stage the raw Git path without relying on the filesystem to accept it.
         blob = self.git('rev-parse', 'HEAD:app.py').encode('ascii')
         subprocess.run(['git', 'update-index', '-z', '--index-info'], cwd=self.repo,
-                       input=b'100644 ' + blob + b'\tscratch-\xff.py\0', check=True)
+                       input=b'100644 ' + blob + b'\tscratch-\xff.py\0', check=True, env=clean_env())
         self.git('commit', '-qm', 'notes and a raw Git path')
         self.assert_clean('check')
 
@@ -312,18 +319,25 @@ class Validation(unittest.TestCase):
         self.assert_bad('spec', 'cannot read file')
 
     def test_next_and_summary_match_base_on_five_runs(self):
+        env = clean_env({
+            'GIT_CONFIG_COUNT': '1',
+            'GIT_CONFIG_KEY_0': 'jflow.mode',
+            'GIT_CONFIG_VALUE_0': 'jflow',
+        })
         with tempfile.TemporaryDirectory() as tmp:
             skill = Path(tmp) / 'jflow'
             shutil.copytree(SCRIPT.parents[1], skill, ignore=shutil.ignore_patterns('tests', '__pycache__'))
             old = skill / 'scripts/jflow.py'
-            old.write_bytes(subprocess.check_output(['git', '-C', str(ROOT), 'show',
-                                                    'a888ec3:.github/skills/jflow/scripts/jflow.py']))
+            old.write_bytes(subprocess.check_output(
+                ['git', '-C', str(ROOT), 'show', 'a888ec3:.github/skills/jflow/scripts/jflow.py'],
+                env=clean_env(),
+            ))
             for slug in RUNS:
                 for command in ('next', 'summary'):
                     with self.subTest(slug=slug, command=command):
                         args = [command, slug, '--json', '--repo', str(ROOT)]
-                        before = subprocess.check_output([sys.executable, str(old)] + args)
-                        after = subprocess.check_output([sys.executable, str(SCRIPT)] + args)
+                        before = subprocess.check_output([sys.executable, str(old)] + args, env=env)
+                        after = subprocess.check_output([sys.executable, str(SCRIPT)] + args, env=env)
                         self.assertEqual(after, before)
 
     def test_skill_size_and_agent_instruction(self):
@@ -338,3 +352,63 @@ class Validation(unittest.TestCase):
         lines = [line for line in (SCRIPT.parents[1] / 'SKILL.md').read_text().splitlines() if 'validate' in line]
         self.assertEqual(len(lines), 1)
         self.assertTrue(all(word in lines[0] for word in ('record', 'spec', 'check', 'accept')))
+
+
+class IsolationTests(unittest.TestCase):
+    def test_linked_worktree_and_inherited_env_isolation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clone, wt = root / 'clone', root / 'worktree'
+            base_env = clean_env()
+            subprocess.run(['git', 'clone', '-q', '--shared', str(ROOT), str(clone)], check=True, env=base_env)
+            subprocess.run(['git', '-C', str(clone), 'worktree', 'add', '-q', '--detach', str(wt)],
+                           check=True, env=base_env)
+            # Mirror current test files into the linked worktree so edits under test run there.
+            wt_tests = wt / '.github/skills/jflow/scripts/tests'
+            shutil.rmtree(wt_tests)
+            shutil.copytree(Path(__file__).resolve().parent, wt_tests)
+            subprocess.run(['git', '-C', str(wt), 'config', '--local', 'jflow.mode', 'github'],
+                           check=True, env=base_env)
+
+            hooks_dir, hook_log = root / 'hooks', root / 'hooks.log'
+            hooks_dir.mkdir()
+            for hook in ('pre-commit', 'commit-msg', 'post-commit', 'pre-push', 'post-checkout'):
+                p = hooks_dir / hook
+                p.write_text(f'#!/bin/sh\necho {hook} >> "{hook_log}"\nexit 1\n')
+                p.chmod(0o755)
+            gitconfig = root / 'global.gitconfig'
+            gitconfig.write_text(f'[jflow]\n\tmode = github\n[core]\n\thooksPath = {hooks_dir}\n')
+            jflow_cfg = root / 'jflow.json'
+            jflow_cfg.write_text('{"schema_version": 1, "mode": "github"}\n')
+            bin_dir, gh_log = root / 'bin', root / 'gh.log'
+            bin_dir.mkdir()
+            gh = bin_dir / 'gh'
+            gh.write_text(f'#!/bin/sh\necho "$@" >> "{gh_log}"\nexit 1\n')
+            gh.chmod(0o755)
+
+            polluted = {
+                **os.environ,
+                'PATH': f'{bin_dir}{os.pathsep}{os.environ.get("PATH", "")}',
+                'PYTHONPATH': str(wt_tests),
+                'GIT_DIR': str(root / 'missing-git-dir'),
+                'GIT_CONFIG_GLOBAL': str(gitconfig),
+                'GIT_CONFIG_PARAMETERS': f"'core.hooksPath={hooks_dir}' 'jflow.mode=github'",
+                'GIT_CONFIG_COUNT': '1',
+                'GIT_CONFIG_KEY_0': 'core.hooksPath',
+                'GIT_CONFIG_VALUE_0': str(hooks_dir),
+                'JFLOW_CONFIG': str(jflow_cfg),
+                'JFLOW_GH_LOCAL': '1',
+                'JFLOW_TRUSTED_DECISIONS': str(root / 'bad-decisions.jsonl'),
+                'GH_REPO': 'evil/repo',
+            }
+            targets = [
+                'test_validate.Validation.test_historical_specs_and_all_sixteen_receipts',
+                'test_validate.Validation.test_next_and_summary_match_base_on_five_runs',
+                'test_hooks.HookCheckTests.test_HookCheck_dry_run_and_installed',
+                'test_seats.Seats.test_defaults_and_flow',
+            ]
+            result = subprocess.run([sys.executable, '-m', 'unittest', *targets],
+                                    cwd=wt, env=polluted, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(gh_log.exists(), gh_log.read_text() if gh_log.exists() else '')
+            self.assertFalse(hook_log.exists(), hook_log.read_text() if hook_log.exists() else '')

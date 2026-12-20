@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
+
 SCRIPT = Path(__file__).resolve().parents[1] / "jflow.py"
 
 SPEC = """# demo
@@ -73,7 +75,7 @@ class RunRecord(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.repo), *args], check=True,
-                              capture_output=True, text=True).stdout.strip()
+                              capture_output=True, text=True, env=clean_env()).stdout.strip()
 
     def commit(self, msg):
         self.git("add", "-A")
@@ -81,7 +83,7 @@ class RunRecord(unittest.TestCase):
 
     def jflow(self, *args):
         out = subprocess.run([sys.executable, str(SCRIPT), *args, "--repo", str(self.repo)],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, env=clean_env())
         self.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout.strip()
 
@@ -107,11 +109,11 @@ print(net, 5)
                 (self.repo / "cases/test.py").write_text("assert True\n" * growth)
                 self.commit(step)
                 check = subprocess.run([sys.executable, checker, base], cwd=self.repo, capture_output=True,
-                                       text=True, check=True)
+                                       text=True, check=True, env=clean_env())
                 before = log.read_text() if log.exists() else ""
                 result = subprocess.run([sys.executable, SCRIPT, "record", "demo", step, "--model", "m",
                                          "--effort", "high", "--test-budget", *check.stdout.split()],
-                                        cwd=self.repo, capture_output=True, text=True)
+                                        cwd=self.repo, capture_output=True, text=True, env=clean_env())
                 if growth > 5:
                     self.assertIn("warning", check.stderr)
                     self.assertNotEqual(result.returncode, 0)
@@ -294,7 +296,8 @@ print(net, 5)
 
     def test_check_without_receipt_fails(self):
         out = subprocess.run([sys.executable, str(SCRIPT), "record", "demo", "check", "--model", "m",
-                              "--effort", "high", "--repo", str(self.repo)], capture_output=True, text=True)
+                              "--effort", "high", "--repo", str(self.repo)], capture_output=True, text=True,
+                             env=clean_env())
         self.assertNotEqual(out.returncode, 0)
         self.assertFalse((self.run_dir / "run.jsonl").exists())
 
@@ -492,7 +495,7 @@ print(net, 5)
         self.commit("build")
         self.assertEqual(self.next("--builder-vendor", "openai")["model"]["vendor"], "anthropic")
         out = subprocess.run([sys.executable, str(SCRIPT), "next", "../x", "--repo", str(self.repo)],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, env=clean_env())
         self.assertEqual((out.returncode, "bad slug" in out.stderr), (1, True))
         self.assertEqual(self.git("status", "--porcelain"), "")
 

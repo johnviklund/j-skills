@@ -4,6 +4,7 @@ import subprocess
 import sys
 import unittest
 
+from env_helper import clean_env
 import test_jflow as fixture
 
 SCRIPT = fixture.SCRIPT
@@ -31,7 +32,7 @@ class Escaped(unittest.TestCase):
 
     def escaped(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), "escaped", *args, "--repo", str(self.repo)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=clean_env())
 
     def test_rows_1_2_appends_each_bug_and_summary_counts_them(self):
         before = self.done_run()
@@ -133,13 +134,13 @@ class Escaped(unittest.TestCase):
                     repo = Path(tmp) / name
                     repo.mkdir(parents=True)
                     for cmd in (["init", "-q"], ["config", "user.name", "t"], ["config", "user.email", "t@t"]):
-                        subprocess.run(["git", "-C", str(repo), *cmd], check=True)
+                        subprocess.run(["git", "-C", str(repo), *cmd], check=True, env=clean_env())
                     (repo / ".jflow/demo").mkdir(parents=True)
                     (repo / ".jflow/demo/spec.md").write_text("# demo\nStatus: done\n")
-                    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-                    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+                    subprocess.run(["git", "-C", str(repo), "add", "."], check=True, env=clean_env())
+                    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True, env=clean_env())
                     out = subprocess.run([sys.executable, str(SCRIPT), "escaped", "demo", "path bug", "--repo", str(repo)],
-                                         capture_output=True, text=True)
+                                         capture_output=True, text=True, env=clean_env())
                     self.assertEqual(out.returncode, 0, out.stderr)
                     self.assertEqual(json.loads(out.stdout)["text"], "path bug")
 

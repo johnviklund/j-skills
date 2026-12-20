@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
 import test_github as tg
 
 # Before the shared stub: log every call, fail when told to, and serve pull request writes.
@@ -52,7 +53,7 @@ class LocalMode(unittest.TestCase):
         (self.bin / "gitleaks").write_text("#!/bin/sh\necho \"$@\" >> \"$GITLEAKS_LOG\"\nexit ${GITLEAKS_EXIT:-0}\n")
         (self.bin / "gitleaks").chmod(0o755)
         self.remote, self.log, self.leaks = self.tmp / "remote.git", self.tmp / "gh.log", self.tmp / "leaks.log"
-        subprocess.run(["git", "init", "-q", "--bare", str(self.remote)], check=True)
+        subprocess.run(["git", "init", "-q", "--bare", str(self.remote)], check=True, env=clean_env())
         self.git(self.repo, "remote", "add", "origin", str(self.remote))
         s = self.load()
         s["issues"]["32"] = {"number": 32, "title": "Outer host", "body": "Original body"}

@@ -15,6 +15,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from env_helper import clean_env
+
 SCRIPT = Path(__file__).resolve().parents[1] / "jflow.py"
 _spec = importlib.util.spec_from_file_location("jflow_under_test", SCRIPT)
 J = importlib.util.module_from_spec(_spec)
@@ -180,9 +182,8 @@ def generate(seed, repo):
 class NextProperties(unittest.TestCase):
     def test_generated_runs_follow_next_rules(self):
         self.assertGreater(RUNS, 0, "JFLOW_PROP_RUNS must be positive")
-        # A caller's GIT_DIR or hash default must not reach the fixtures or next.
-        env = {key: v for key, v in os.environ.items() if not key.startswith("GIT_")}
-        with mock.patch.dict(os.environ, dict(env, GIT_DEFAULT_HASH="sha1"), clear=True):
+        # A caller's GIT_*, jflow/GH env vars, or global git config must not reach fixtures or next.
+        with mock.patch.dict(os.environ, clean_env({"GIT_DEFAULT_HASH": "sha1"}), clear=True):
             self.check_runs()
 
     def check_runs(self):

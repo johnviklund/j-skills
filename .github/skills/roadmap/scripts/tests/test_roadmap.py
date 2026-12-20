@@ -9,9 +9,30 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import roadmap  # noqa: E402
+
+STRIP_EXACT = frozenset({
+    "JFLOW_CONFIG",
+    "JFLOW_GH_LOCAL",
+    "JFLOW_TRUSTED_DECISIONS",
+    "GH_REPO",
+})
+
+
+def clean_env(extra=None):
+    """Return os.environ stripped of inherited Git, jflow, and GH_REPO settings."""
+    env = {
+        k: v for k, v in os.environ.items()
+        if not k.startswith("GIT_") and k not in STRIP_EXACT
+    }
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    if extra:
+        env.update(extra)
+    return env
 
 ITEM = """\
 ### {slug} · {outcome}
@@ -51,6 +72,9 @@ def roadmap_text(next_lines, groups):
 
 class Run(unittest.TestCase):
     def setUp(self):
+        patcher = mock.patch.dict(os.environ, clean_env(), clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "ROADMAP.md")
@@ -260,7 +284,6 @@ class FakeGh(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = tmp.name
         self.repo = os.path.join(self.dir, "repo")
-        subprocess.run(["git", "init", "-q", self.repo], check=True)
         bin_dir = os.path.join(self.dir, "bin")
         os.mkdir(bin_dir)
         with open(os.path.join(bin_dir, "gh"), "w") as f:
@@ -268,12 +291,19 @@ class FakeGh(unittest.TestCase):
         os.chmod(os.path.join(bin_dir, "gh"), 0o755)
         self.log = os.path.join(self.dir, "gh.log")
         self.fixture = os.path.join(self.dir, "issues.json")
-        env = {"PATH": bin_dir + os.pathsep + os.environ["PATH"], "FAKE_GH_LOG": self.log,
-               "FAKE_GH_JSON": self.fixture, "FAKE_GH_FAIL": ""}
-        old = {k: os.environ.get(k) for k in env}
-        os.environ.update(env)
-        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-                                 for k, v in old.items()])
+        patcher = mock.patch.dict(
+            os.environ,
+            clean_env({
+                "PATH": bin_dir + os.pathsep + os.environ.get("PATH", ""),
+                "FAKE_GH_LOG": self.log,
+                "FAKE_GH_JSON": self.fixture,
+                "FAKE_GH_FAIL": "",
+            }),
+            clear=True,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
         cwd = os.getcwd()
         os.chdir(self.repo)
         self.addCleanup(os.chdir, cwd)
@@ -547,3 +577,44 @@ class MultiRepoTest(FakeGh):
         os.environ["GH_REPO"] = "a/beta"
         self.addCleanup(os.environ.pop, "GH_REPO")
         self.assertEqual(stale(), 1)
+
+
+class IsolationTest(unittest.TestCase):
+    def test_inherited_env_ignored_while_explicit_gh_repo_works(self):
+        tests_dir = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks_dir, hook_log = os.path.join(tmp, "hooks"), os.path.join(tmp, "hooks.log")
+            os.mkdir(hooks_dir)
+            for hook in ("pre-commit", "commit-msg", "post-commit", "pre-push"):
+                path = os.path.join(hooks_dir, hook)
+                with open(path, "w") as f:
+                    f.write(f'#!/bin/sh\necho {hook} >> "{hook_log}"\nexit 1\n')
+                os.chmod(path, 0o755)
+            gitconfig = os.path.join(tmp, "global.gitconfig")
+            with open(gitconfig, "w") as f:
+                f.write(f"[jflow]\n\tmode = github\n[core]\n\thooksPath = {hooks_dir}\n")
+            jflow_cfg = os.path.join(tmp, "jflow.json")
+            with open(jflow_cfg, "w") as f:
+                f.write('{"schema_version": 1, "mode": "github"}\n')
+            polluted = {
+                **os.environ,
+                "PYTHONPATH": tests_dir,
+                "GIT_DIR": os.path.join(tmp, "missing-git-dir"),
+                "GIT_CONFIG_GLOBAL": gitconfig,
+                "GIT_CONFIG_PARAMETERS": f"'core.hooksPath={hooks_dir}' 'jflow.mode=github'",
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "core.hooksPath",
+                "GIT_CONFIG_VALUE_0": hooks_dir,
+                "JFLOW_CONFIG": jflow_cfg,
+                "JFLOW_GH_LOCAL": "1",
+                "JFLOW_TRUSTED_DECISIONS": os.path.join(tmp, "bad-decisions.jsonl"),
+                "GH_REPO": "evil/repo",
+            }
+            targets = [
+                "test_roadmap.CheckTest.test_valid_roadmap_is_silent",
+                "test_roadmap.MultiRepoTest.test_check_2_current_repo_is_the_one_gh_reads",
+            ]
+            result = subprocess.run([sys.executable, "-m", "unittest", *targets],
+                                    cwd=tests_dir, env=polluted, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(os.path.exists(hook_log))

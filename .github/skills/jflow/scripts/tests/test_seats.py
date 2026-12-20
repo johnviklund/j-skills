@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
+
 SKILL = Path(__file__).resolve().parents[2]
 
 
@@ -14,9 +16,9 @@ class Seats(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name)
-        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True, env=clean_env())
         (self.repo / ".jflow").mkdir()
-        self.env = dict(os.environ, JFLOW_CONFIG="")
+        self.env = clean_env()
 
     def run_cli(self, *args, ok=True):
         out = subprocess.run([sys.executable, str(SKILL / "scripts/jflow.py"), *args,

@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from env_helper import clean_env
+
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config-scan.py")
 # Built at runtime so this file holds no secret-shaped string of its own.
 ANTHROPIC_KEY = "sk-" + "ant-" + "api03-" + "Ab1" * 10
@@ -19,7 +21,7 @@ class ConfigScanTests(unittest.TestCase):
         self.home = os.path.join(self.tmp.name, "home")
         os.makedirs(self.repo)
         os.makedirs(self.home)
-        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        subprocess.run(["git", "init", "-q", self.repo], check=True, env=clean_env())
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -32,9 +34,9 @@ class ConfigScanTests(unittest.TestCase):
         return path
 
     def run_scan(self, **env):
-        clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "CODEX_HOME")}
+        clean = clean_env({"HOME": self.home, **env}, drop=("CLAUDE_CONFIG_DIR", "CODEX_HOME"))
         result = subprocess.run([sys.executable, SCRIPT], cwd=self.repo, capture_output=True, text=True,
-                                env={**clean, "HOME": self.home, **env})
+                                env=clean)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip().splitlines()
 
@@ -85,7 +87,7 @@ class ConfigScanTests(unittest.TestCase):
 
     def test_secret_is_red_when_tracked_and_never_printed(self):
         self.write(self.repo, ".claude/settings.json", {"env": {"ANTHROPIC_API_KEY": ANTHROPIC_KEY}})
-        subprocess.run(["git", "add", ".claude/settings.json"], cwd=self.repo, check=True)
+        subprocess.run(["git", "add", ".claude/settings.json"], cwd=self.repo, check=True, env=clean_env())
         self.write(self.home, ".codex/config.toml",
                    f'[mcp_servers.gh.env]\nGITHUB_TOKEN = "{GITHUB_TOKEN}"\n')
         out = self.run_scan()

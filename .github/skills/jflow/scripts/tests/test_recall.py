@@ -5,6 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from env_helper import clean_env
 import test_jflow as fixture
 import test_learn as tlearn
 import test_local as tl
@@ -50,7 +51,7 @@ class FileMode(unittest.TestCase):
 
     def run_jflow(self, *args, repo=None):
         return subprocess.run([sys.executable, str(SCRIPT), *args, "--repo", str(repo or self.repo)],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=clean_env())
 
     def knows(self, mode="ok", repo=None):
         repo = repo or self.repo
@@ -120,7 +121,7 @@ class FileMode(unittest.TestCase):
         deep.mkdir(parents=True)
         for args in (("init", "-q"), ("-c", "user.email=t@x", "-c", "user.name=t", "commit", "-q", "--allow-empty",
                                       "-m", "base")):
-            subprocess.run(["git", "-C", str(deep), *args], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(deep), *args], check=True, capture_output=True, env=clean_env())
         (deep / ".jflow").mkdir()
         self.knows("sha", repo=deep)
         for extra, says in ((["--query", "leak " + SECRET], "secret-like"),
