@@ -1,6 +1,6 @@
 # J Skills
 
-J Skills is a collection of 13 reusable instructions for AI coding assistants. Each skill gives your assistant a specific job, such as explaining a failing test, planning a feature, or checking a running app. They work with Claude Code, Codex CLI, and GitHub Copilot CLI.
+J Skills is a collection of 14 reusable instructions for AI coding assistants. Each skill gives your assistant a specific job, such as explaining a failing test, planning a feature, or checking a running app. They work with Claude Code, Codex CLI, and GitHub Copilot CLI.
 
 The main skill, **jflow**, helps you agree on what success looks like before an agent writes code. For a CSV export, that might mean filtering a table, downloading the file, and checking that it contains only the visible rows. A fresh agent performs that check and reports what it found.
 
@@ -55,6 +55,7 @@ Choose the row that matches your situation.
 | A code change specified, built and proved | [jflow](#jflow) | `jflow spec export-csv` | A one-page spec with a Proof table, then the change, built and proved on the real thing |
 | Steering docs for a repo: the north star, the design and the roadmap | [bootstrap](#bootstrap) | `bootstrap PRD.md` | `PRODUCT.md`, `DESIGN.md`, `ROADMAP.md` and `TODO.md`, each holding one thing |
 | A roadmap that says where to start and why each item matters | [roadmap](#roadmap) | `roadmap item admins cannot see the key numbers` | One item with the problem, its evidence and a way to tell it is solved; `roadmap tidy` finds stale and overlapping items |
+| A tidied Next batch run across repos, several items at once | [jflow-auto](#jflow-auto) | `jflow-auto --plan` | A read-only launch plan; without `--plan`, one approval, then approved conductor runs and a status report |
 | A pure UI or UX change to a screen, without a full run | [design](#design) | `design settings-page - goal: group the options` | Rendered mockups to pick from, then the built change with before/after screenshots |
 | A simpler explanation right now | [plain](#plain) | `plain Why did this test fail?` | A short answer in chat |
 | A visual explanation to keep or share | [understand](#understand) | `understand export-csv` | An HTML page with diagrams, screenshots and source links, and an optional video |
@@ -120,6 +121,27 @@ on a finding. Install gitleaks once, for example with `brew install gitleaks` or
 `pre-commit` hook, and refuses to touch another tool's hook or a `core.hooksPath` setting.
 Optional: to stop an agent from skipping the hook with `--no-verify`, `checkup` suggests a deny
 rule for your Claude settings.
+
+### jflow-auto
+
+Use it after `roadmap tidy`, in a factory that runs [HQ](https://github.com/johnviklund/hq) and
+[Conductor](https://github.com/johnviklund/conductor), to run one Next batch across its repos.
+
+- Send `jflow-auto` or `jflow-auto --plan` as a chat message, not a shell command: typed,
+  `$jflow-auto` in Codex, or `/jflow-auto` in Claude Code, Copilot and Antigravity
+  ([setup](#antigravity)). Any other argument starts nothing. `jflow auto` with a space is a jflow
+  run named `auto`.
+- It freezes the ordered Next issues whose Run is jflow, has the configured spec worker draft each
+  spec, asks one approval for the exact specs and scope, then launches each approved item as an
+  isolated `hq conduct` run.
+- How many runs go at once is automatic: the tightest verified host, factory, seat or serial
+  limit, or 2 when there is none. A limit it cannot read counts as 0, so nothing starts. Runs
+  already going count, items that touch the same files or resources wait their turn, and freed
+  slots refill on their own. You never pick a number. `--plan` shows the tentative plan and
+  changes nothing.
+- The coordinating session only watches, delegates and reports. It never edits a file, posts,
+  changes a label or merges. Human stops are parked and resumed with your own reply.
+- `scripts/pick.py` reads the batch as JSON on stdin and prints which items may start now.
 
 ### plain
 
@@ -335,6 +357,7 @@ that folder; Codex and Claude Code read the same folder through links in `~/.cod
 | `~/.agents/skills/<name>` | The installed skill. Copilot CLI and Codex 0.160 or newer read it |
 | `~/.codex/skills/<name>` | A link to `~/.agents/skills/<name>`, for Codex |
 | `~/.claude/skills/<name>` | A link to `~/.agents/skills/<name>`, for Claude Code |
+| `~/.gemini/config/skills/jflow-auto` | A link to `~/.agents/skills/jflow-auto`, for Antigravity |
 | `skills/<name>` in this repo | A link for Claude Code plugin discovery, through `.claude-plugin/plugin.json` |
 
 Install every skill:
@@ -342,7 +365,7 @@ Install every skill:
 ```sh
 npx skills add johnviklund/j-skills -g -a codex github-copilot -s '*' -y
 mkdir -p ~/.codex/skills ~/.claude/skills
-for n in agent-docs bootstrap checkup design evals jflow memory.compact memory.remember plain retro roadmap understand verify; do
+for n in agent-docs bootstrap checkup design evals jflow jflow-auto memory.compact memory.remember plain retro roadmap understand verify; do
   ln -sfn ~/.agents/skills/$n ~/.codex/skills/$n
   ln -sfn ../../.agents/skills/$n ~/.claude/skills/$n
 done
@@ -350,6 +373,23 @@ done
 
 Copilot started inside a clone of this repo reads the clone's `.github/skills` instead of the
 installed copies. That is how to try an edit before installing it.
+
+### Antigravity
+
+Antigravity reads global skills from `~/.gemini/config/skills`. Link `jflow-auto` there to the
+same installed folder. The command skips a name that already exists, so it never replaces a skill
+of your own:
+
+```sh
+mkdir -p ~/.gemini/config/skills
+if [ -e ~/.gemini/config/skills/jflow-auto ] || [ -L ~/.gemini/config/skills/jflow-auto ]; then
+  echo "skipped: ~/.gemini/config/skills/jflow-auto already exists"
+else
+  ln -s ~/.agents/skills/jflow-auto ~/.gemini/config/skills/jflow-auto
+fi
+```
+
+Then send `/jflow-auto` or `/jflow-auto --plan` in Antigravity.
 
 ### Optional reviewer tests
 

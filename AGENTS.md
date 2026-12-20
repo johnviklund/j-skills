@@ -13,12 +13,12 @@ private names, so read a receipt before committing it.
 
 ## Verifying your work
 
-The skills are Markdown plus standard-library Python 3: there is no build or lint step. Three
+The skills are Markdown plus standard-library Python 3: there is no build or lint step. Four
 unittest suites cover the scripts. Run them from the repo root as the baseline and before
 reporting any step done, except `jflow check` and `conductor`; `jflow check` runs only its Proof rows, `conductor` makes no edits, and `jflow done` runs the full suites. Paste the result:
 
 ```sh
-python3 -m unittest discover -s .github/skills/checkup/scripts/tests && python3 -m unittest discover -s .github/skills/jflow/scripts/tests && python3 -m unittest discover -s .github/skills/roadmap/scripts/tests
+python3 -m unittest discover -s .github/skills/checkup/scripts/tests && python3 -m unittest discover -s .github/skills/jflow/scripts/tests && python3 -m unittest discover -s .github/skills/roadmap/scripts/tests && python3 -m unittest discover -s .github/skills/jflow-auto/scripts/tests
 ```
 
 Healthy output: each suite ends with `OK`, and the command exits 0.

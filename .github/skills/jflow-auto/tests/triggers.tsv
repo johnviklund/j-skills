@@ -1,0 +1,18 @@
+# Trigger cases for jflow-auto. Run: python3 .github/skills/agent-docs/scripts/trigger-test.py .github/skills/jflow-auto/tests/triggers.tsv
+# The public forms are jflow-auto and jflow-auto --plan, typed, with $ (Codex) or / (Claude Code, Copilot, Antigravity).
+jflow-auto	jflow-auto
+jflow-auto	jflow-auto --plan
+jflow-auto	$jflow-auto
+jflow-auto	$jflow-auto --plan
+jflow-auto	/jflow-auto
+jflow-auto	/jflow-auto --plan
+!jflow-auto	jflow auto
+jflow	jflow auto
+!jflow-auto	jflow spec auto
+!jflow-auto	jflow build export-csv
+!jflow-auto	roadmap tidy
+!jflow-auto	roadmap
+!jflow-auto	conductor #12
+!jflow-auto	Can you automate our release batch with a nightly job?
+!jflow	jflow-auto --plan
+!jflow	/jflow-auto
