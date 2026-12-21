@@ -339,6 +339,19 @@ class Hub:
             return remote_sha, True
         return None, False
 
+    def effective_published_head(self):
+        """Published head for exact_head replay/next, honoring queued pushes in local mode."""
+        if not self.done_policy.get("exact_head"):
+            return None, False
+        if not hasattr(self, "_eff_pub"):
+            pub_sha, pub_known = self.published_head()
+            if self.box.local and any(
+                    it.get("op") == "pr" and it.get("do") in ("push", "create", "ready")
+                    and it.get("sha") == self.head for it in self.box.items()):
+                pub_sha, pub_known = self.head, True
+            self._eff_pub = (pub_sha, pub_known)
+        return self._eff_pub
+
     def verify_done_proof(self, head_sha=None, *, check_dirty=True, queued_items=(),
                           require_published=False, published_sha=None, published_known=None):
         """Verify candidate commit (and working tree) against the latest applicable clean receipt."""
@@ -387,11 +400,15 @@ class Hub:
             # validation counts: a stale queued or posted done record never suppresses a recheck.
             if not done and i > last_spec and kind == "record" and records[-1].get("step") == "done":
                 done_sha = records[-1].get("sha") or attrs.get("sha")
+                pub_sha, pub_known = self.effective_published_head()
+                req_pub = bool(self.done_policy.get("exact_head"))
                 ok_d, _, _ = safety.verify_done_proof_events(
                     self._git_raw, self.real, events[:i], done_sha, self.done_policy, check_dirty=False, pr_mode=True,
+                    published_sha=pub_sha, published_known=pub_known, require_published=req_pub,
                     ident=self.ident, slug=self.slug, config=self.config_path)
                 ok_h, _, _ = (safety.verify_done_proof_events(
                     self._git_raw, self.real, events[:i], self.head, self.done_policy, check_dirty=False, pr_mode=True,
+                    published_sha=pub_sha, published_known=pub_known, require_published=req_pub,
                     ident=self.ident, slug=self.slug, config=self.config_path)
                     if ok_d else (False, None, None))
                 done = bool(ok_d and ok_h)

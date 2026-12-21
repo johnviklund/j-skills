@@ -30,8 +30,10 @@ def format_command(cmd):
 
 
 def retry_command(slug, config=None):
-    base = f"jflow.py suites {slug}"
-    return f"{base} --config {shlex.quote(str(config))}" if config else base
+    cmd = ["jflow.py", "suites", str(slug)]
+    if config:
+        cmd += ["--config", str(config)]
+    return shlex.join(cmd)
 
 
 def suites_path(git_fn, real_repo, ident):

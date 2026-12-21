@@ -238,7 +238,8 @@ def next_step(repo, run, a, pr=0):
         step, why = "build", "no code commit since Base"
         session = "builder" if ask and ap_ok else None
     elif not newest or (late := (changed(repo, newest["sha"], "HEAD") is not False or bool(
-            safety.head_changed_since_receipt(git, real_repo, newest["sha"], real_head, policy, pr_mode=bool(pr))))) and counted < allowed:
+            safety.head_changed_since_receipt(git, real_repo, newest["sha"], real_head, policy, pr_mode=bool(pr),
+                                              published_sha=pr.effective_published_head()[0] if pr else None)))) and counted < allowed:
         step, n = "check", next_n
         why = "code changed since the newest receipt" if newest else "no check receipt yet"
     else:

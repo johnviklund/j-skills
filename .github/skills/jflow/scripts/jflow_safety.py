@@ -361,9 +361,9 @@ def commit_summary(local_sha, published_sha, checked_sha, *, published_known=Fal
     return f"local {loc}, published {pub}, checked {chk}"
 
 
-def head_changed_since_receipt(git_fn, real_repo, checked_sha, head_sha, policy, *, pr_mode=True):
-    """Under exact_head, return True if any post-check commit exists (including WORKLOG.md or empty commits).
-    Returns None when exact_head is False so callers use legacy diff-based detection."""
+def head_changed_since_receipt(git_fn, real_repo, checked_sha, head_sha, policy, *, pr_mode=True, published_sha=None):
+    """Under exact_head, return True if any post-check commit exists (including WORKLOG.md, empty
+    commits, or a published head that moved past checked_sha). Returns None when exact_head is False."""
     if not (policy or {}).get("exact_head"):
         return None
     full_c = resolve_commit(git_fn, real_repo, checked_sha)
@@ -371,6 +371,10 @@ def head_changed_since_receipt(git_fn, real_repo, checked_sha, head_sha, policy,
     if not full_c or not full_h:
         return True
     if full_c == full_h:
+        if published_sha:
+            full_p = resolve_commit(git_fn, real_repo, published_sha) or published_sha
+            if full_p != full_c and git_fn(real_repo, "merge-base", "--is-ancestor", full_p, full_c, check=False).returncode != 0:
+                return True
         return False
     if pr_mode:
         return True

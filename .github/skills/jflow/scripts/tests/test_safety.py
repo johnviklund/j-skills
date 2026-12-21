@@ -1,6 +1,8 @@
 """Safety regression tests for JFlow Priorities 1, 2 and 3."""
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import unittest
@@ -354,7 +356,7 @@ class JFlowSafetyTests(unittest.TestCase):
                     self.assertIn(expected_status, err)
                     self.assertIn(expected_cmd_part, err)
                     self.assertIn(sha[:12], err)
-                    self.assertIn("jflow.py suites #32", err)
+                    self.assertIn("jflow.py suites '#32'", err)
                 if mode_local:
                     self._queue_done_raw(sha)
                     self.dead(False)
@@ -362,7 +364,7 @@ class JFlowSafetyTests(unittest.TestCase):
                     self.assertIn(expected_status, err_s)
                     self.assertIn(expected_cmd_part, err_s)
                     self.assertIn(sha[:12], err_s)
-                    self.assertIn("jflow.py suites #32", err_s)
+                    self.assertIn("jflow.py suites '#32'", err_s)
                     (self.box() / "outbox.jsonl").unlink()
             self.assertTrue(self.load()["pulls"][0]["draft"])
 
@@ -487,6 +489,54 @@ class JFlowSafetyTests(unittest.TestCase):
         self.assertEqual(len(done_recs), 1)
         self.assertEqual(done_recs[0]["summary"]["checks"], 3)
         self.assertEqual(sum(1 for c in self.calls() if c[:2] == ["pr", "ready"]), 1)
+
+    def test_fix_check1_retry_shell_quoting_and_published_replay_drift(self):
+        # Defect 1: emitted Retry command quotes #32 so /bin/sh runs the suite instead of treating #32 as a comment.
+        cfg = self._cfg("exact_retry.json", {
+            "exact_head": True,
+            "required_suites": [{"name": "ok", "command": [sys.executable, "-c", "print('ok')"]}],
+        })
+        self.git(self.repo, "checkout", "-qb", "jflow/32")
+        self.ok("pr", "#32", "create", "--title", "t", "--config", cfg)
+        sha_a = self.code()
+        self.ok("record", "#32", "check", "--model", "m", "--effort", "high",
+                "--file", self.file("r1.md", tg.receipt(1, sha_a)), "--config", cfg)
+        self.ok("pr", "#32", "push", "--config", cfg)
+        err = self.fails("validate", "#32", "done", "--config", cfg)
+        m = re.search(r"Retry: (jflow\.py suites .+?)(?: \(local |\n|$)", err)
+        self.assertIsNotNone(m, err)
+        retry_shell = m.group(1).replace("jflow.py", f"{shlex.quote(sys.executable)} {shlex.quote(str(SCRIPT))}", 1)
+        env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}", GH_STUB=str(self.state),
+                   GH_LOG=str(self.log), STUB_REMOTE=str(self.remote), GITLEAKS_LOG=str(self.leaks))
+        res = subprocess.run(["/bin/sh", "-c", retry_shell], cwd=self.repo, env=env, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.ok("validate", "#32", "done", "--config", cfg)
+        self.ok("pr", "#32", "ready", "--config", cfg)
+        self.ok("record", "#32", "done", "--model", "m", "--effort", "high", "--config", cfg)
+        self.assertEqual(json.loads(self.ok("next", "#32", "--json", "--config", cfg))["step"], None)
+
+        # Defect 2: another checkout publishes commit B while this checkout stays at checked A under exact_head.
+        other = self.tmp / "other"
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(other)], check=True, env=tg.clean_env())
+        for args in (("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+                     ("config", "commit.gpgsign", "false"), ("checkout", "-q", "jflow/32")):
+            self.git(other, *args)
+        (other / "WORKLOG.md").write_text("## published from other checkout\n")
+        self.git(other, "add", "WORKLOG.md")
+        self.git(other, "commit", "-qm", "other worklog")
+        sha_b = self.git(other, "rev-parse", "HEAD")
+        self.git(other, "push", "-q", "origin", "HEAD:refs/heads/jflow/32")
+        self.assertEqual(self.head(), sha_a)
+        err_val = self.fails("validate", "#32", "done", "--config", cfg)
+        self.assertIn(sha_a[:12], err_val)
+        self.assertIn(sha_b[:12], err_val)
+        nxt = json.loads(self.ok("next", "#32", "--json", "--config", cfg))
+        self.assertEqual((nxt["step"], nxt["n"]), ("check", 2))
+        # Staged replay also rejects stale done against published B.
+        self.ok("stage", "#32", "--config", cfg)
+        self.dead()
+        nxt_local = json.loads(self.ok("next", "#32", "--json", "--config", cfg, local=True))
+        self.assertEqual((nxt_local["step"], nxt_local["n"]), ("check", 2))
 
 
 if __name__ == "__main__":
