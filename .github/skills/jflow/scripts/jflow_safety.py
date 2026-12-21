@@ -345,41 +345,115 @@ def _receipt_is_clean(receipt_text, spec_rows, accepted_lines, pr_mode=True):
     return True, check_n, checked_sha, None
 
 
+def resolve_commit(git_fn, repo, rev):
+    """Resolve rev to a 40-char commit SHA, or None if unknown."""
+    if not rev:
+        return None
+    p = git_fn(repo, "rev-parse", "--verify", f"{rev}^{{commit}}", check=False)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def commit_summary(local_sha, published_sha, checked_sha, *, published_known=False):
+    """Format local, published and checked commits separately for completion diagnostics."""
+    loc = local_sha[:12] if local_sha else "<none>"
+    pub = published_sha[:12] if published_sha else ("<unpushed>" if published_known else "<unknown>")
+    chk = checked_sha[:12] if checked_sha else "<none>"
+    return f"local {loc}, published {pub}, checked {chk}"
+
+
+def head_changed_since_receipt(git_fn, real_repo, checked_sha, head_sha, policy, *, pr_mode=True, published_sha=None):
+    """Under exact_head, return True if any post-check commit exists (including WORKLOG.md, empty
+    commits, or a published head that moved past checked_sha). Returns None when exact_head is False."""
+    if not (policy or {}).get("exact_head"):
+        return None
+    full_c = resolve_commit(git_fn, real_repo, checked_sha)
+    full_h = resolve_commit(git_fn, real_repo, head_sha)
+    if not full_c or not full_h:
+        return True
+    if full_c == full_h:
+        if published_sha:
+            full_p = resolve_commit(git_fn, real_repo, published_sha) or published_sha
+            if full_p != full_c and git_fn(real_repo, "merge-base", "--is-ancestor", full_p, full_c, check=False).returncode != 0:
+                return True
+        return False
+    if pr_mode:
+        return True
+    if git_fn(real_repo, "merge-base", "--is-ancestor", full_c, full_h, check=False).returncode != 0:
+        return True
+    rev_p = git_fn(real_repo, "rev-list", f"{full_c}..{full_h}", check=False)
+    if rev_p.returncode != 0:
+        return True
+    for c in rev_p.stdout.splitlines():
+        dt_p = git_fn(real_repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", c, check=False)
+        fs = [f for f in dt_p.stdout.splitlines() if f]
+        if not fs or any(not f.startswith(".jflow/") or f == ".jflow/config.json" for f in fs):
+            return True
+    return False
+
+
 def verify_tree_against_receipt(git_fn, real_repo, checked_sha, check_n, head_sha, policy, *,
-                                check_dirty=True, pr_mode=True, edits_approved=False, base_sha=None):
+                                check_dirty=True, pr_mode=True, edits_approved=False, base_sha=None,
+                                published_sha=None, published_known=False, require_published=False,
+                                ident=None, slug=None, config=None):
     """Validate candidate commit head_sha (and optional working tree) against checked_sha using policy."""
+    import jflow_suites
+
+    full_head = resolve_commit(git_fn, real_repo, head_sha) or head_sha
+    full_checked = resolve_commit(git_fn, real_repo, checked_sha) or checked_sha
+    full_pub = resolve_commit(git_fn, real_repo, published_sha) if published_sha else None
+    pub_disp = full_pub or published_sha
+    ctx = commit_summary(full_head, pub_disp, full_checked, published_known=published_known)
     if base_sha:
         if git_fn(real_repo, "merge-base", "--is-ancestor", base_sha, checked_sha, check=False).returncode != 0:
-            return False, f"check-{check_n} commit {checked_sha[:12]} does not descend from Base {base_sha[:12]}"
+            return False, f"check-{check_n} commit {checked_sha[:12]} does not descend from Base {base_sha[:12]} ({ctx})"
     if git_fn(real_repo, "merge-base", "--is-ancestor", checked_sha, head_sha, check=False).returncode != 0:
-        return False, f"check-{check_n} commit {checked_sha[:12]} is not an ancestor of candidate {head_sha[:12]}"
-    diff_p = git_fn(real_repo, "diff", "--name-only", "--no-renames", f"{checked_sha}..{head_sha}", check=False)
-    if diff_p.returncode != 0:
-        return False, f"cannot diff {checked_sha[:12]}..{head_sha[:12]}"
-    changed = [f for f in diff_p.stdout.splitlines() if f]
-    unverified, prot_bad = classify_post_check_files(
-        changed, policy, edits_approved=edits_approved, file_mode=not pr_mode)
-    if prot_bad:
-        return False, (f"protected path(s) changed after check-{check_n} @ {checked_sha[:12]} without explicit permission: "
-                       f"{', '.join(prot_bad)}")
-    if unverified:
-        return False, (f"unverified change(s) after check-{check_n} @ {checked_sha[:12]}: "
-                       f"{', '.join(unverified)}; run a new check before done/ready")
+        return False, f"check-{check_n} commit {checked_sha[:12]} is not an ancestor of candidate {head_sha[:12]} ({ctx})"
+    if policy.get("exact_head"):
+        if head_changed_since_receipt(git_fn, real_repo, full_checked, full_head, policy, pr_mode=pr_mode):
+            return False, (f"exact_head requires candidate HEAD to equal check-{check_n} ({ctx}); "
+                           "run a new check before done/ready")
+    else:
+        diff_p = git_fn(real_repo, "diff", "--name-only", "--no-renames", f"{checked_sha}..{head_sha}", check=False)
+        if diff_p.returncode != 0:
+            return False, f"cannot diff {checked_sha[:12]}..{head_sha[:12]} ({ctx})"
+        changed = [f for f in diff_p.stdout.splitlines() if f]
+        unverified, prot_bad = classify_post_check_files(
+            changed, policy, edits_approved=edits_approved, file_mode=not pr_mode)
+        if prot_bad:
+            return False, (f"protected path(s) changed after check-{check_n} @ {checked_sha[:12]} without explicit permission: "
+                           f"{', '.join(prot_bad)} ({ctx})")
+        if unverified:
+            return False, (f"unverified change(s) after check-{check_n} @ {checked_sha[:12]}: "
+                           f"{', '.join(unverified)} ({ctx}); run a new check before done/ready")
+    if require_published:
+        if policy.get("exact_head") and published_known:
+            if not pub_disp or pub_disp != full_head or (pr_mode and pub_disp != full_checked):
+                return False, (f"published head does not match local and checked commits under exact_head ({ctx}); "
+                               "push the verified commit before done/ready")
+        elif pub_disp and pub_disp != full_head:
+            return False, f"published head does not match local HEAD ({ctx}); push before ready"
     if check_dirty:
         dirty = relevant_dirty_files(git_fn, real_repo, policy, file_mode=not pr_mode)
         if dirty:
             if pr_mode:
-                return False, f"uncommitted working-tree change(s) block done/ready: {', '.join(dirty)}"
+                return False, f"uncommitted working-tree change(s) block done/ready: {', '.join(dirty)} ({ctx})"
             d_unv, d_prot = classify_post_check_files(dirty, policy, edits_approved=edits_approved, file_mode=True)
             if d_prot:
-                return False, f"uncommitted protected path(s) block done: {', '.join(d_prot)}"
+                return False, f"uncommitted protected path(s) block done: {', '.join(d_prot)} ({ctx})"
             if d_unv:
-                return False, f"uncommitted change(s) block done: {', '.join(d_unv)}"
+                return False, f"uncommitted change(s) block done: {', '.join(d_unv)} ({ctx})"
+    if policy.get("required_suites"):
+        s_ok, s_err = jflow_suites.verify_required_suites(
+            git_fn, real_repo, ident or slug, full_head, policy, slug=slug, config=config)
+        if not s_ok:
+            return False, f"{s_err} ({ctx})"
     return True, None
 
 
 def verify_done_proof_events(git_fn, real_repo, events, head_sha, policy, *,
-                             check_dirty=True, pr_mode=True, edits_approved=False):
+                             check_dirty=True, pr_mode=True, edits_approved=False,
+                             published_sha=None, published_known=False, require_published=False,
+                             ident=None, slug=None, config=None):
     """Validate candidate tree head_sha against the latest applicable clean receipt in GitHub events.
     Returns (ok, error_or_None, checked_sha_or_None)."""
     last_spec_idx = max((i for i, e in enumerate(events) if e[2] == "spec"), default=-1)
@@ -396,14 +470,43 @@ def verify_done_proof_events(git_fn, real_repo, events, head_sha, policy, *,
     newest_text = in_scope_receipts[-1][4]
     ok, check_n, checked_sha, err = _receipt_is_clean(newest_text, spec_rows, accepted_lines, pr_mode=pr_mode)
     if not ok:
-        return False, err, checked_sha
+        ctx = commit_summary(head_sha, published_sha, checked_sha, published_known=published_known)
+        return False, f"{err} ({ctx})", checked_sha
     ok2, err2 = verify_tree_against_receipt(
         git_fn, real_repo, checked_sha, check_n, head_sha, policy,
-        check_dirty=check_dirty, pr_mode=pr_mode, edits_approved=edits_approved, base_sha=base_sha)
+        check_dirty=check_dirty, pr_mode=pr_mode, edits_approved=edits_approved, base_sha=base_sha,
+        published_sha=published_sha, published_known=published_known, require_published=require_published,
+        ident=ident, slug=slug, config=config)
     return ok2, err2, checked_sha
 
 
-def verify_done_proof_local(git_fn, repo, run, head_sha, policy, *, check_dirty=True, edits_approved=False):
+def prior_gate_approved(store, gate, rnotes, receipts, paths, yes_fn):
+    """True when Live done: is already present and a prior receipt's gate question was human-approved."""
+    if not (gate and store is not None and re.search(r"^Live done:", rnotes, re.M)):
+        return False
+    for r in receipts[:-1]:
+        wrows = [int(m[1]) for m in re.finditer(r"^\|\s*(\d+)\s*\|\s*WAITING\s*\|",
+                                                paths[r["n"]].read_text("utf-8"), re.M)]
+        if yes_fn("gate", question_digest({"action": "gate", "gate": gate, "check": f"check-{r['n']}",
+                                           "check_sha": r["sha"], "waiting_rows": wrows}), human=True):
+            return True
+    return False
+
+
+def check_done_cmd(git_fn, repo, run, a, hub, pol, *, require_local_guard=False):
+    """Run done proof verification for validate done / record done across GitHub and file modes."""
+    if hub:
+        return hub.verify_done_proof(
+            head_sha=hub.head, check_dirty=True, require_published=not hub.box.local and pol["exact_head"])
+    if require_local_guard and not (os.environ.get("JFLOW_TRUSTED_DECISIONS") or pol["exact_head"] or pol["required_suites"]):
+        return True, None, None
+    return verify_done_proof_local(
+        git_fn, repo, run, git_fn(repo, "rev-parse", "HEAD"), pol,
+        check_dirty=True, ident=a.slug, slug=a.slug, config=getattr(a, "config", None))
+
+
+def verify_done_proof_local(git_fn, repo, run, head_sha, policy, *, check_dirty=True, edits_approved=False,
+                            ident=None, slug=None, config=None):
     """Validate candidate tree head_sha in .jflow/ file mode against the newest clean receipt."""
     spec_path = run / "spec.md"
     if not spec_path.is_file():
@@ -422,11 +525,13 @@ def verify_done_proof_local(git_fn, repo, run, head_sha, policy, *, check_dirty=
         return False, err, checked_sha
     ok2, err2 = verify_tree_against_receipt(
         git_fn, repo, checked_sha, check_n, head_sha, policy,
-        check_dirty=check_dirty, pr_mode=False, edits_approved=edits_approved, base_sha=base_sha)
+        check_dirty=check_dirty, pr_mode=False, edits_approved=edits_approved, base_sha=base_sha,
+        ident=ident or run.name, slug=slug or run.name, config=config)
     return ok2, err2, checked_sha
 
 
-def validate_run(repo, run, step, *, git_fn, born_fn, receipts_of_fn, receipt_fields_fn):
+def validate_run(repo, run, step, *, git_fn, born_fn, receipts_of_fn, receipt_fields_fn,
+                 exact_head=False, real_head=None):
     """Validate spec, check receipt, or Accepted lines. Returns list of error lines."""
     import subprocess
     errs, path = [], run / "spec.md"
@@ -517,9 +622,13 @@ def validate_run(repo, run, step, *, git_fn, born_fn, receipts_of_fn, receipt_fi
             sha(m[2])
         need(not path.exists() or path.stat().st_size <= 3000, 1, "receipt over 3,000 bytes")
         if len(rs) > 1:
-            rel, files = os.fsencode(run.relative_to(repo).as_posix()), []
+            rel, files, new_sha = os.fsencode(run.relative_to(repo).as_posix()), [], False
             try:
-                prev = born_fn(repo, rs[-2]) or receipt_fields_fn(rs[-2])["sha"]
+                prev_sha = receipt_fields_fn(rs[-2])["sha"]
+                if exact_head and prev_sha and real_head:
+                    a_sha, b_sha = resolve_commit(git_fn, repo, prev_sha), resolve_commit(git_fn, repo, real_head)
+                    new_sha = bool(a_sha and b_sha and a_sha != b_sha)
+                prev = born_fn(repo, rs[-2]) or prev_sha
                 files = subprocess.check_output(
                     ["git", "-C", str(repo), "diff", "--name-only", "--no-renames", "-z", f"{prev}", "HEAD"],
                     stderr=subprocess.PIPE).split(b"\0")
@@ -527,7 +636,7 @@ def validate_run(repo, run, step, *, git_fn, born_fn, receipts_of_fn, receipt_fi
                 need(False, 1, f"cannot read {rs[-2].stem}")
             except subprocess.CalledProcessError:
                 pass
-            need(any(f and (not f.startswith(b".jflow/") or f in (b".jflow/config.json", rel + b"/notes.md", rel + b"/spec.md")) for f in files),
+            need(new_sha or any(f and (not f.startswith(b".jflow/") or f in (b".jflow/config.json", rel + b"/notes.md", rel + b"/spec.md")) for f in files),
                  1, f"no new input since {rs[-2].stem}: commit code, notes.md or spec.md first")
         need(re.findall(r"^## (.+)$", text, re.M) == ["Defects", "Maybes"], 1, "missing or extra section: Defects, Maybes")
         defs = set()

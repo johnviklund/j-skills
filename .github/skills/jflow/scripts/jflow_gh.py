@@ -145,11 +145,13 @@ class Hub:
 
     def __init__(self, a, real, m):
         self.real, self.head = real, git(real, "rev-parse", "HEAD")
-        self.done_policy = jflow_seats.done_policy(real, getattr(a, "config", None))
-        self.box = jflow_local.Box(real, m[2] if m and m.re is URL else m[1] if m else a.slug)
-        self.trust, self.me = {}, None
+        self.config_path = getattr(a, "config", None)
+        self.done_policy = jflow_seats.done_policy(real, self.config_path)
+        self.ident = m[2] if m and m.re is URL else m[1] if m else a.slug
+        self.box = jflow_local.Box(real, self.ident)
+        self.trust, self.me, self.snap = {}, None, None
         if self.box.local:
-            snap = self.box.snapshot()
+            self.snap = snap = self.box.snapshot()
             self.nwo, self.public, self.default = snap["nwo"], snap["public"], snap.get("default_branch")
             self.issue, self.pr, raw = snap["issue"], snap["pr"], snap["comments"]
             raw = raw + self.box.comments(raw)
@@ -319,12 +321,49 @@ class Hub:
         p = subprocess.run(["git", "-C", str(repo), *args], check=check, capture_output=True, text=True)
         return p.stdout.strip() if check else p
 
-    def verify_done_proof(self, head_sha=None, *, check_dirty=True, queued_items=()):
+    def published_head(self):
+        """Return (published_sha, source_known) for the PR or remote jflow/<issue> head."""
+        if self.box.local:
+            pub = (self.snap or {}).get("pr_head_sha")
+            return pub, (self.snap or {}).get("pr_head_known", pub is not None)
+        pr_sha = None
+        if self.pr:
+            pr_info = self.api(f"repos/{self.nwo}/pulls/{self.pr}", missing=True) or {}
+            pr_sha = (pr_info.get("head") or {}).get("sha")
+        has_origin = self._git_raw(self.real, "remote", "get-url", "origin", check=False).returncode == 0
+        remote_sha = (jflow_local.remote_ref_sha(self.real, "origin", f"refs/heads/jflow/{self.issue}")
+                      if has_origin and self.issue else None)
+        if pr_sha:
+            return pr_sha, True
+        if has_origin:
+            return remote_sha, True
+        return None, False
+
+    def effective_published_head(self):
+        """Published head for exact_head replay/next, honoring queued pushes in local mode."""
+        if not self.done_policy.get("exact_head"):
+            return None, False
+        if not hasattr(self, "_eff_pub"):
+            pub_sha, pub_known = self.published_head()
+            if self.box.local and any(
+                    it.get("op") == "pr" and it.get("do") in ("push", "create", "ready")
+                    and it.get("sha") == self.head for it in self.box.items()):
+                pub_sha, pub_known = self.head, True
+            self._eff_pub = (pub_sha, pub_known)
+        return self._eff_pub
+
+    def verify_done_proof(self, head_sha=None, *, check_dirty=True, queued_items=(),
+                          require_published=False, published_sha=None, published_known=None):
         """Verify candidate commit (and working tree) against the latest applicable clean receipt."""
+        if published_known is None:
+            published_sha, published_known = self.published_head()
         events = self.current_events(queued_items=queued_items)
         return safety.verify_done_proof_events(
             self._git_raw, self.real, events, head_sha or self.head, self.done_policy,
-            check_dirty=check_dirty, pr_mode=True)
+            check_dirty=check_dirty, pr_mode=True,
+            published_sha=published_sha, published_known=published_known,
+            require_published=require_published,
+            ident=self.ident, slug=self.slug, config=self.config_path)
 
     @staticmethod
     def records(events):
@@ -361,10 +400,16 @@ class Hub:
             # validation counts: a stale queued or posted done record never suppresses a recheck.
             if not done and i > last_spec and kind == "record" and records[-1].get("step") == "done":
                 done_sha = records[-1].get("sha") or attrs.get("sha")
+                pub_sha, pub_known = self.effective_published_head()
+                req_pub = bool(self.done_policy.get("exact_head"))
                 ok_d, _, _ = safety.verify_done_proof_events(
-                    self._git_raw, self.real, events[:i], done_sha, self.done_policy, check_dirty=False, pr_mode=True)
+                    self._git_raw, self.real, events[:i], done_sha, self.done_policy, check_dirty=False, pr_mode=True,
+                    published_sha=pub_sha, published_known=pub_known, require_published=req_pub,
+                    ident=self.ident, slug=self.slug, config=self.config_path)
                 ok_h, _, _ = (safety.verify_done_proof_events(
-                    self._git_raw, self.real, events[:i], self.head, self.done_policy, check_dirty=False, pr_mode=True)
+                    self._git_raw, self.real, events[:i], self.head, self.done_policy, check_dirty=False, pr_mode=True,
+                    published_sha=pub_sha, published_known=pub_known, require_published=req_pub,
+                    ident=self.ident, slug=self.slug, config=self.config_path)
                     if ok_d else (False, None, None))
                 done = bool(ok_d and ok_h)
             if spec is not None:

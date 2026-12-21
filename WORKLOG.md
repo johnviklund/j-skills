@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-21 · #57 · Enforce exact-head proof, required suites, and published head checks before jflow done · gemini-4-neon
+- Extended `done_policy` with key-by-key merged `exact_head` and `required_suites`, added `jflow.py suites` storing clean-HEAD results in `<git-dir>/jflow/<id>/suites.json`, rejected post-check commits, published-head drift, and queued SHA drift across completion checks and replay, kept `Live done:` reusable on recheck, and updated `done.md` and `github.md`.
+- Commits: 05aca05, ebd6d5b
+- jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 2 defects · net code +454 · tests +383 · docs +25
+
 ## 2026-12-21 · #58 · Normalize UTC Z %cI timestamps in jflow summary · gemini-4-neon
 - Added shared `parse_iso` in `jflow.py` `summary` so start and end `%cI` reads parse trailing `Z`, `+00:00`, and nonzero offsets identically on Python 3.9 and 3.14 while rejecting malformed dates, with regression tests for completed, in-progress, and staged GitHub completion runs.
 - Commits: 7849f15
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `roadmap.py` `next`, `check` and `wiki` read every repo given with `--repo OWNER/NAME` or `roadmap.repo` and name issues `NAME#N`. GitHub mode drops the five-issue Next cap. `After` resolves across repos, and `--ignore-label` or `roadmap.ignoreLabel` leaves out labels that are not roadmap items. `tidy.md` adds TODO.md intake and one themed Next batch with no conflicts, so a board that spans several repos is tidied in one pass instead of once per repo.
 - Commits: 4270943 ca6ccdb 3ba04a8 1c6c1ed
 - jflow: 5 sessions · 2 fix rounds · 9 rows · 0 accepted · check 5 defects · net code +97 · tests +126 · docs +47
-
-## 2026-11-28 · #23 jflow-check-convergence · check cap offers Step back; checker reports bug classes once and drops answered defects · claude-opus-5-5
-- The check-cap stop in `jflow.py` now lists `C. Step back`, which means pause fixing and agree a new plan or rerun `jflow spec`, and ends `Reply A, B or C.`; option letters now work for any count. `references/check.md` has the checker report a repeating pattern once as a class and drop earlier defects that were fixed or answered. This cuts review rounds that re-flag the same code.
-- Commits: 6ad1669
-- jflow: 3 sessions · 0 fix rounds · 6 rows · 0 accepted · check clean · net code +1 · tests +4 · docs +8

@@ -6,22 +6,21 @@ Runs in the builder session after the last check.
    `## Accepted` with no defect open. What the human accepts now gets its `## Accepted` line first.
    With every check used, an `## Accepted` line committed after the newest receipt also accepts the
    code changed since it: list those files for the human in step 2.
-2. Show the human any **Human checks**, Maybes, `control` verb candidates from `drive.py` per step
-   6, and everything left open in `notes.md` or this session: a cost, a risk left in place, a doc
-   left out of date. Show the exact `PRODUCT.md` or `DESIGN.md` edit this change calls for, such as
-   a reached outcome or a new design decision, or say neither needs one; make it only after their
-   yes. Wait for their answer. With none, go on. A `Yes: done` line in `notes.md` answers the Human
-   checks and Maybes, so do not wait again for them.
+2. Show the human any **Human checks**, Maybes, reusable `drive.py` verbs per step 6, and open
+   notes: costs, risks left in place, or stale docs. Show any needed `PRODUCT.md` or `DESIGN.md`
+   edit, or say neither needs one; apply it only after their yes. With none, go on. A `Yes: done`
+   line in `notes.md` answers Human checks and Maybes.
 
-   **Unattended,** with no human in the session, as under `conductor`: write each `PRODUCT.md`,
-   `DESIGN.md` or `TODO.md` edit and each `drive.py` verb you would ask about as one `- ` line
-   under `## Proposed edits` in `notes.md`. Commit only `notes.md` and end with the closing card:
-   steps 3 to 8 wait, since `next` waits for `Yes: edits`. A changed proposal goes in a new
-   `## Proposed edits`; the newest one counts. With a `Yes: edits` line after it, make the proposed edits as written, with any change the human gave, and do not ask
-   again. In a session with a human, ask in chat as above.
-3. Run the repo's own verification commands from `AGENTS.md`.
-4. Set `Status: done` in `spec.md`, then record the step as `done`. The script prints the run's
-   `jflow:` line; copy it unchanged. When the repo keeps a `WORKLOG.md`, add this entry at its top:
+   **Unattended** (no human in the session, as under `conductor`): list each `PRODUCT.md`,
+   `DESIGN.md` or `TODO.md` edit and `drive.py` verb as one `- ` line under `## Proposed edits` in
+   `notes.md`. Commit only `notes.md` and end with the closing card: steps 3 to 8 wait for
+   `Yes: edits`. A newer `## Proposed edits` supersedes an older one. After `Yes: edits`, make the
+   approved edits without asking again.
+3. Run the repo's verification commands from `AGENTS.md`. With `done_policy.required_suites`, run
+   `jflow.py suites <slug>` on clean `HEAD` so every required suite passes on the final revision.
+4. Set `Status: done` in `spec.md` and record `done`. Copy the printed `jflow:` line unchanged.
+   If the repo keeps `WORKLOG.md`, add at its top (under `exact_head: true`, commit `WORKLOG.md`
+   before the final check, never at `done`):
 
    ```markdown
    ## <date> · <slug> · <what shipped, one line> · <builder model>
@@ -76,9 +75,14 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
 
 - Step 1: unfixed `[edge]` defects may stay open. Each one becomes a caveat in the pull request
   description; it needs no `## Accepted` line.
-- Step 2: put Human checks and Maybes under **What you need to do**. After the newest clean check,
-  only `done_policy.bookkeeping_paths` (default `WORKLOG.md`) may change without re-running `check`;
+- Step 2: put Human checks and Maybes under **What you need to do**. With `done_policy.exact_head:
+  true`, finish bookkeeping including `WORKLOG.md` before the final check and never add another
+  `WORKLOG.md` or empty commit at `done`; local and published `HEAD` must equal the newest clean
+  check commit. With `exact_head: false` (default) or standalone `.jflow/` mode,
+  `done_policy.bookkeeping_paths` (default `WORKLOG.md`) stays allowed after check;
   `protected_paths` (default `PRODUCT.md`, `DESIGN.md`, `docs/`) need explicit permission.
+- Step 3: with `done_policy.required_suites`, run `jflow.py suites <slug>` on clean `HEAD` before
+  `pr ready` and `record done`.
 - Steps 5 and 6: never edit `TODO.md`. Put kept open items or reusable `drive.py` verbs in the
   separate `Backlog spillovers, optional:` block below, never in post-merge chores.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact
