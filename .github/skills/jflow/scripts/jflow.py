@@ -79,6 +79,18 @@ def validate(repo, run, step):
                                receipts_of_fn=receipts_of, receipt_fields_fn=receipt_fields)
 
 
+def parse_iso(value):
+    if value.endswith("Z") and len(value) > 11:
+        try:
+            parsed = dt.datetime.fromisoformat(value[:-1])
+            if parsed.tzinfo is None:
+                return parsed.replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            pass
+        raise ValueError(f"Invalid isoformat string: {value!r}")
+    return dt.datetime.fromisoformat(value)
+
+
 def summary(repo, run):
     recs, spec = read_records(run), (run / "spec.md").read_text("utf-8")
     base = re.search(r"^Base:\s*(\S+)", spec, re.M)
@@ -94,8 +106,8 @@ def summary(repo, run):
             ls["tests" if TEST_PATH.search(p) else "net_code" if CODE_EXT.search(p) else "docs" if DOC_EXT.search(p) else "other"] += int(add) - int(dele)
     proof = re.search(r"^## Proof\s*$(.*?)(?=^## |\Z)", spec, re.M | re.S)
     started = git(repo, "log", "--reverse", "--format=%cI", "--", sp).splitlines()
-    ended = dt.datetime.fromisoformat(git(repo, "log", "-1", "--format=%cI", dones[-1])) if dones else dt.datetime.now(dt.timezone.utc)
-    hours = round((ended - dt.datetime.fromisoformat(started[0])).total_seconds() / 3600, 1) if started else None
+    ended = parse_iso(git(repo, "log", "-1", "--format=%cI", dones[-1])) if dones else dt.datetime.now(dt.timezone.utc)
+    hours = round((ended - parse_iso(started[0])).total_seconds() / 3600, 1) if started else None
     rpaths = receipts_of(run)
     checks = [receipt_fields(p) for p in rpaths]
     c_shas = [c["sha"] for c in checks]

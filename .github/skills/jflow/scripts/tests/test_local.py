@@ -258,6 +258,46 @@ class LocalMode(unittest.TestCase):
                 self.ok("sync", "#32")
                 self.assertEqual(len(self.leaks.read_text().splitlines()), 2)
 
+    def test_staged_completion_resume_and_z_summary(self):
+        # Proof rows 1 and 3: staged GitHub resume at pr ready + record done, and replay summary with Z comments.
+        self.git(self.repo, "checkout", "-qb", "jflow/32")
+        self.ok("pr", "#32", "create", "--title", "jflow #32")
+        sha = self.code()
+        self.ok("record", "#32", "build", "--model", "m", "--effort", "high")
+        self.ok("record", "#32", "check", "--model", "m", "--effort", "high",
+                "--file", self.file("r1.md", tg.receipt(1, sha)))
+        self.ok("pr", "#32", "push")
+        self.ok("pr", "#32", "edit", "--body-file", self.file("b.md", "What changed\n\nCloses #32\n"))
+        self.ok("stage", "#32")
+        self.dead()
+        self.ok("pr", "#32", "ready", local=True)
+        done_line = self.ok("record", "#32", "done", "--model", "m", "--effort", "high", local=True)
+        self.assertTrue(done_line.startswith("jflow:"), done_line)
+        queued = [json.loads(l) for l in (self.box() / "outbox.jsonl").read_text().splitlines() if l.strip()]
+        self.assertEqual([it["op"] for it in queued], ["pr", "api"])
+        self.assertEqual(queued[0]["do"], "ready")
+        done_rec = json.loads(queued[1]["body"]["body"].split("```json\n", 1)[1].split("\n```", 1)[0])
+        self.assertEqual(done_rec["step"], "done")
+        self.assertIsInstance(done_rec["summary"]["hours_spec_to_end"], float)
+        self.assertEqual(json.loads(self.ok("next", "#32", "--json", local=True))["step"], None)
+        self.assertEqual(self.calls(), [])
+        self.dead(False)
+        self.ok("sync", "#32")
+        s = self.load()
+        [pull] = [p for p in s["pulls"] if p["head"] == "jflow/32"]
+        self.assertIs(pull["draft"], False)
+        pr_recs = [json.loads(c["body"].split("```json\n", 1)[1].split("\n```", 1)[0])
+                   for c in s["comments"][str(pull["number"])] if c["body"].startswith("<!-- jflow:record ")]
+        self.assertEqual([r["step"] for r in pr_recs].count("done"), 1)
+        self.assertEqual(self.ok("sync", "#32").split()[1], "0")
+        # Completed staged replay with Z spec (00:01:00Z) and done (02:31:00Z) comments matches file-mode 2.5h.
+        s["comments"][str(pull["number"])][-1]["created_at"] = "2026-01-01T02:31:00Z"
+        self.save(s)
+        self.ok("stage", "#32")
+        self.dead()
+        self.assertEqual(json.loads(self.ok("summary", "#32", "--json", local=True))["hours_spec_to_end"], 2.5)
+        self.assertEqual(self.calls(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
