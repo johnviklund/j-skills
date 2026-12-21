@@ -38,7 +38,8 @@ if not m[2]:
 elif m[2] == "/collaborators":
     out = {"permission": s.get("perms", {}).get(m[3], "read")}
 elif m[2] == "/pulls" and m[3]:
-    out = next(({"number": p["number"], "state": p.get("state", "open"), "head": {"ref": p["head"]}}
+    out = next(({"number": p["number"], "state": p.get("state", "open"),
+                 "head": {"ref": p["head"], **({"sha": p["sha"]} if "sha" in p else {})}}
                 for p in s["pulls"] if str(p["number"]) == m[3]), None)
 elif m[2] == "/pulls":
     head = dict(q.split("=", 1) for q in query.split("&") if q).get("head", "")

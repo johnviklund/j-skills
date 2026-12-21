@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shlex
 from pathlib import Path
 
 from jflow_safety import DEFAULT_BOOKKEEPING, DEFAULT_PROTECTED
@@ -62,7 +63,12 @@ def seats(repo, explicit):
                     if s["fallback"] is not None:
                         pend.append(s["fallback"])
             cfg.setdefault("seats", {}).update(entries)
-            cfg.update({k: v for k, v in d.items() if k != "seats"})
+            if "done_policy" in d:
+                if d["done_policy"] is None:
+                    cfg["done_policy"] = {}
+                else:
+                    cfg.setdefault("done_policy", {}).update(d["done_policy"])
+            cfg.update({k: v for k, v in d.items() if k not in ("seats", "done_policy")})
         except (OSError, ValueError, RecursionError) as err:
             raise SystemExit(f"{p}: {err if type(err) is ValueError else 'cannot read valid config JSON'}")
     if cfg["different_vendors"] and cfg["other_vendor"]["vendor"] == cfg["seats"]["check"]["vendor"]:
@@ -71,10 +77,9 @@ def seats(repo, explicit):
 
 
 def real_paths_out(d):
-    """The config with each absolute path in knowledge.command cut to what follows its longest existing
+    """The config with each absolute path in command fields cut to what follows its longest existing
     directory: a real path is no secret, though a token-like name after it still is."""
-    k = d.get("knowledge") if isinstance(d, dict) else None
-    if not (isinstance(k, dict) and isinstance(k.get("command"), list)):
+    if not isinstance(d, dict):
         return d
 
     def rest(c):
@@ -84,15 +89,36 @@ def real_paths_out(d):
         while not os.path.isdir(p):
             p = os.path.dirname(p)
         return c[len(p):]
-    return dict(d, knowledge=dict(k, command=[rest(c) for c in k["command"]]))
+
+    def clean_cmd(cmd):
+        if isinstance(cmd, list):
+            return [rest(c) for c in cmd]
+        if isinstance(cmd, str):
+            try:
+                return " ".join(rest(tok) for tok in shlex.split(cmd))
+            except ValueError:
+                return " ".join(rest(tok) for tok in cmd.split())
+        return cmd
+
+    out = dict(d)
+    k = d.get("knowledge")
+    if isinstance(k, dict) and isinstance(k.get("command"), list):
+        out["knowledge"] = dict(k, command=clean_cmd(k["command"]))
+    dp = d.get("done_policy")
+    if isinstance(dp, dict) and isinstance(dp.get("required_suites"), list):
+        suites = [dict(s, command=clean_cmd(s["command"])) if isinstance(s, dict) and "command" in s else s
+                  for s in dp["required_suites"]]
+        out["done_policy"] = dict(dp, required_suites=suites)
+    return out
 
 
 def check_done_policy(p, bad):
-    """Validate optional done_policy: {bookkeeping_paths: [...], protected_paths: [...]}."""
+    """Validate optional done_policy: bookkeeping_paths, protected_paths, exact_head, required_suites."""
     if p is None:
         return
-    bad(not isinstance(p, dict) or set(p) - {"bookkeeping_paths", "protected_paths"},
-        "done_policy must be an object with bookkeeping_paths and/or protected_paths")
+    allowed = {"bookkeeping_paths", "protected_paths", "exact_head", "required_suites"}
+    bad(not isinstance(p, dict) or set(p) - allowed,
+        "done_policy must be an object with bookkeeping_paths, protected_paths, exact_head and/or required_suites")
     for key in ("bookkeeping_paths", "protected_paths"):
         if key not in p:
             continue
@@ -102,15 +128,39 @@ def check_done_policy(p, bad):
         for x in vals:
             bad(x.startswith(("/", "~")) or ".." in Path(x).parts or "\n" in x or "\r" in x,
                 f"done_policy.{key} holds an invalid path: {x!r}")
+    if "exact_head" in p:
+        bad(type(p["exact_head"]) is not bool, "done_policy.exact_head must be boolean")
+    bad(p.get("exact_head") is True and bool(p.get("bookkeeping_paths")),
+        "done_policy cannot set both exact_head: true and non-empty bookkeeping_paths")
+    if "required_suites" in p:
+        suites = p["required_suites"]
+        bad(not isinstance(suites, list), "done_policy.required_suites must be a list of {name, command} objects")
+        seen = set()
+        for entry in suites:
+            bad(not isinstance(entry, dict) or set(entry) != {"name", "command"},
+                "each done_policy.required_suites entry must have name and command")
+            name, cmd = entry["name"], entry["command"]
+            bad(not isinstance(name, str) or not name.strip() or name.splitlines() != [name],
+                "done_policy.required_suites name must be a single non-empty line")
+            bad(name in seen, f"duplicate done_policy.required_suites name: {name!r}")
+            seen.add(name)
+            ok_str = isinstance(cmd, str) and bool(cmd.strip()) and cmd.splitlines() == [cmd]
+            ok_list = isinstance(cmd, list) and bool(cmd) and all(isinstance(x, str) and x for x in cmd)
+            bad(not (ok_str or ok_list),
+                f"done_policy.required_suites command for {name!r} must be a non-empty string or string list")
 
 
 def done_policy(repo, explicit=None):
     """Effective done_policy for repo: merged config overrides or safe defaults."""
     cfg = seats(repo, explicit)
     raw = cfg.get("done_policy") or {}
+    exact = bool(raw.get("exact_head", False))
     return {
-        "bookkeeping_paths": list(raw.get("bookkeeping_paths", DEFAULT_BOOKKEEPING)),
+        "bookkeeping_paths": [] if exact else list(raw.get("bookkeeping_paths", DEFAULT_BOOKKEEPING)),
         "protected_paths": list(raw.get("protected_paths", DEFAULT_PROTECTED)),
+        "exact_head": exact,
+        "required_suites": [{"name": s["name"], "command": list(s["command"]) if isinstance(s["command"], list) else s["command"]}
+                            for s in raw.get("required_suites", ())],
     }
 
 

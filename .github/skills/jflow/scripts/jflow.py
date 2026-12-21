@@ -74,9 +74,10 @@ def read_records(run):
     return [json.loads(l) for l in p.read_text("utf-8").splitlines() if l.strip()] if p.exists() else []
 
 
-def validate(repo, run, step):
+def validate(repo, run, step, exact_head=False, real_head=None):
     return safety.validate_run(repo, run, step, git_fn=git, born_fn=born,
-                               receipts_of_fn=receipts_of, receipt_fields_fn=receipt_fields)
+                               receipts_of_fn=receipts_of, receipt_fields_fn=receipt_fields,
+                               exact_head=exact_head, real_head=real_head)
 
 
 def parse_iso(value):
@@ -169,6 +170,8 @@ def next_step(repo, run, a, pr=0):
     bkind, qhash, clean_checked = None, None, False
     fix = f"Fix .jflow/{slug}/receipts/check-%s.md, then print the card."
     real_repo = pr.real if pr else repo
+    policy = pr.done_policy if pr else done_policy(repo, getattr(a, "config", None))
+    real_head = pr.head if pr else git(repo, "rev-parse", "HEAD")
     repo_id = safety.repo_common_id(git, real_repo)
     target_id = str(pr.issue) if (pr and pr.issue is not None) else slug
     spec_sha = safety.spec_body_digest(spec)
@@ -188,7 +191,9 @@ def next_step(repo, run, a, pr=0):
         return bool(re.search(rf"^Yes: {re.escape(pt)}\b", rnotes, re.M))
 
     shas = [base_sha] + [r["sha"] for r in receipts]
-    counted = sum(changed(repo, x, y) is not False for x, y in zip(shas, shas[1:]))
+    counted = sum(changed(repo, x, y) is not False or bool(
+        i and safety.head_changed_since_receipt(git, real_repo, x, y, policy, pr_mode=bool(pr)))
+        for i, (x, y) in enumerate(zip(shas, shas[1:])))
     if store is not None:
         al_t = store.allowed_checks()
         allowed = al_t if al_t is not None else 3
@@ -232,7 +237,8 @@ def next_step(repo, run, a, pr=0):
     elif not receipts and changed(repo, spec_c or base_sha, "HEAD") is False:
         step, why = "build", "no code commit since Base"
         session = "builder" if ask and ap_ok else None
-    elif not newest or (late := changed(repo, newest["sha"], "HEAD") is not False) and counted < allowed:
+    elif not newest or (late := (changed(repo, newest["sha"], "HEAD") is not False or bool(
+            safety.head_changed_since_receipt(git, real_repo, newest["sha"], real_head, policy, pr_mode=bool(pr))))) and counted < allowed:
         step, n = "check", next_n
         why = "code changed since the newest receipt" if newest else "no check receipt yet"
     else:
@@ -278,7 +284,8 @@ def next_step(repo, run, a, pr=0):
         waiting_rows = [r for r, v in rows if v == "WAITING"]
         gate_q = safety.question_digest({"action": "gate", "gate": gate, "check": name,
                                          "check_sha": newest["sha"], "waiting_rows": waiting_rows})
-        gate_ok = bool(gate and yes("gate", gate_q, human=True))
+        gate_ok = bool(gate and (yes("gate", gate_q, human=True) or safety.prior_gate_approved(
+            store, gate, rnotes, receipts, paths, yes)))
         live_done = bool(re.search(r"^Live done:", rnotes, re.M)) and gate_ok
         if late and not accepted_late():
             step, n, why = "check", next_n, "code changed since the newest receipt"
@@ -400,13 +407,14 @@ def main(argv=None):
     rec, summ, val, seat, nxt = map(sub.add_parser, ("record", "summary", "validate", "seat", "next"))
     for p in (rec, summ, val, nxt):
         p.add_argument("slug")
-    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn, jflow_recall, jflow_usage
+    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn, jflow_recall, jflow_usage, jflow_suites
     jflow_usage.add_args(sub, rec)
     jflow_gh.add_args(sub, rec, summ, val)
     jflow_learn.add_args(sub)
     jflow_recall.add_args(sub)
     jflow_escaped.add_args(sub)
     jflow_checklist.add_args(sub)
+    jflow_suites.add_args(sub)
     for p in (summ, nxt):
         p.add_argument("--json", action="store_true")
     nxt.add_argument("--ask", action="store_true")
@@ -436,6 +444,8 @@ def main(argv=None):
         return 0
     if a.cmd == "recall":
         return jflow_recall.run(a, repo, SLUG)
+    if a.cmd == "suites":
+        return jflow_suites.run(a, repo, SLUG, git_fn=git)
     if a.cmd == "checklist" and not a.slug:
         return jflow_checklist.run(repo, a.base)
     hub = jflow_gh.Hub.of(a, repo, SLUG)
@@ -464,33 +474,23 @@ def main(argv=None):
         hub and hub.tidy(n)
         print(json.dumps(n) if a.json else n["blocker"] if a.ask and n["blocker"] else card(n))
         return 0
+    pol = hub.done_policy if hub else done_policy(repo, getattr(a, "config", None)) if a.cmd in ("validate", "record") else None
     if a.cmd == "validate" and a.step == "done":
-        if hub:
-            ok, err, _ = hub.verify_done_proof(head_sha=hub.head, check_dirty=True)
-        else:
-            ok, err, _ = safety.verify_done_proof_local(
-                git, repo, run, git(repo, "rev-parse", "HEAD"), done_policy(repo, getattr(a, "config", None)),
-                check_dirty=True)
+        ok, err, _ = safety.check_done_cmd(git, repo, run, a, hub, pol)
         if not ok:
             print(err, file=sys.stderr)
         return int(not ok)
     if a.cmd == "validate" or a.cmd == "record" and a.step in ("spec", "check", "accept"):
-        errs = validate(repo, run, a.step)
+        errs = validate(repo, run, a.step, exact_head=pol["exact_head"],
+                        real_head=hub.head if hub else git(repo, "rev-parse", "HEAD"))
         if errs:
             print("\n".join(errs), file=sys.stderr)
         if errs or a.cmd == "validate":
             return int(bool(errs))
     if a.cmd == "record" and a.step == "done":
-        if hub:
-            ok, err, _ = hub.verify_done_proof(head_sha=hub.head, check_dirty=True)
-            if not ok:
-                raise SystemExit(f"record done refused: {err}")
-        elif os.environ.get("JFLOW_TRUSTED_DECISIONS"):
-            ok, err, _ = safety.verify_done_proof_local(
-                git, repo, run, git(repo, "rev-parse", "HEAD"), done_policy(repo, getattr(a, "config", None)),
-                check_dirty=True)
-            if not ok:
-                raise SystemExit(f"record done refused: {err}")
+        ok, err, _ = safety.check_done_cmd(git, repo, run, a, hub, pol, require_local_guard=True)
+        if not ok:
+            raise SystemExit(f"record done refused: {err}")
     if not (run / "spec.md").exists():
         raise SystemExit(f"no {run / 'spec.md'}")
     if a.cmd == "summary":

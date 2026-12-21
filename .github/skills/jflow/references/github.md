@@ -64,11 +64,29 @@ existing ambiguous runs with `WAITING` rows and `Gate: none` stop for the human 
 `live`, and `Ask first` blocks premature code committed without an approved approach.
 
 `pr ready`, `record done`, `validate done`, `sync`, and comment replay validate the candidate tree
-and working tree against the newest applicable clean receipt using `done_policy` in config
-(`bookkeeping_paths`, default `["WORKLOG.md"]`; `protected_paths`, default
-`["PRODUCT.md", "DESIGN.md", "docs/"]`). Unverified code, tests, config, uncommitted changes, or
-unapproved protected paths fail `pr ready`/`record done` and return `next` to `check` — a stale
-queued or posted `done` record never suppresses a recheck.
+and working tree against the newest applicable clean receipt using `done_policy` in config, merged
+key by key across config layers (`bookkeeping_paths`, default `["WORKLOG.md"]`; `protected_paths`,
+default `["PRODUCT.md", "DESIGN.md", "docs/"]`; `exact_head`, default `false`; `required_suites`,
+default `[]` of `{name, command}` entries). A single config object declaring both `exact_head: true`
+and non-empty `bookkeeping_paths` is rejected.
+
+- Under `exact_head: true`, local and published `HEAD` must equal the newest clean check commit. Any
+  post-check commit, including `WORKLOG.md` or an empty commit, blocks completion, routes `next`
+  back to `check`, and causes replay to ignore stale `done` records. Finish `WORKLOG.md` bookkeeping
+  before the final independent check and never add another worklog commit at `done`. Standalone
+  `.jflow/` projects and projects with `exact_head: false` keep existing `bookkeeping_paths`
+  behavior.
+- Under non-empty `required_suites`, run `jflow.py suites <slug>` on clean `HEAD`. It stores results
+  bound to `HEAD` in `<git-dir>/jflow/<id>/suites.json` with no extra `outbox.jsonl` record step
+  types. Any missing, failing, incomplete, or stale-revision suite blocks `validate done`,
+  `pr ready`, `record done`, `sync`, and replay, naming the command, commit SHA, and retry command.
+- Completion checks report local and published commits separately and reject a queued `pr ready` or
+  `done` record whose commit disagrees with the pushed head, or a direct `pr ready` whose remote PR
+  head differs from local `HEAD`. Valid `Live done:` evidence stays reusable on recheck without
+  repeating live actions.
+- Unverified code, tests, config, uncommitted changes, or unapproved protected paths fail
+  `pr ready`/`record done` and return `next` to `check`, and a stale queued or posted `done` record
+  never suppresses a recheck.
 
 ## Spec
 
@@ -104,7 +122,10 @@ defects become caveats. `TODO.md` stays untouched: kept open items and reusable 
 in their own optional `md` code block under `Backlog spillovers, optional:`, separate from required
 post-merge chores, with each line marked Backlog only (`todo`, never `next`, never started) to
 triage later with `roadmap tidy`. Leave the spec comment as it is: `record done` marks the run
-done. Delete `drive.py` from `.git/jflow/<issue>/`. Push with `jflow.py pr <slug> push` and write
+done. Under `exact_head: true`, finish `WORKLOG.md` bookkeeping before the final independent check
+and do not add another `WORKLOG.md` commit here. Under non-empty `required_suites`, run
+`jflow.py suites <slug>` on clean `HEAD` before `pr ready` and `record done`. Delete `drive.py`
+from `.git/jflow/<issue>/`. Push with `jflow.py pr <slug> push` and write
 the pull request description with the `plain` skill under **What changed**, **What was proved** and
 **What you need to do**. The last one says `Nothing for you to test.` when no step needs a person,
 puts required post-merge chores for this merge only in one `md` code block under `After merge, tell

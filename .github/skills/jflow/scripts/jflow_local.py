@@ -13,6 +13,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import jflow_safety as safety
+
 PENDING = "{pr}"  # a pull request queued with "pr create", numbered at sync
 
 
@@ -101,8 +103,10 @@ class Box:
 
 def stage(hub, a):
     hub.box.dir.mkdir(parents=True, exist_ok=True)
+    pub_sha, pub_known = hub.published_head()
     snap = {"nwo": hub.nwo, "public": hub.public, "default_branch": hub.default, "issue": hub.issue,
-            "pr": hub.pr, "assignee": hub.assignee() if hub.issue else None,  # recall's person for spec
+            "pr": hub.pr, "pr_head_sha": pub_sha, "pr_head_known": pub_known,
+            "assignee": hub.assignee() if hub.issue else None,  # recall's person for spec
             "comments": [{k: c[k] for k in ("created_at", "id", "body")} for c in hub.raw]}
     tmp = hub.box.dir / "snapshot.tmp"
     tmp.write_text(json.dumps(snap), "utf-8")
@@ -129,6 +133,27 @@ def is_ancestor(repo, ancestor, descendant):
         return False
     return subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", ancestor, descendant],
                           capture_output=True, text=True).returncode == 0
+
+
+def _queued_done_info(item):
+    """If item is a queued jflow:record comment for step 'done', return (record_dict_or_None, marker_sha)."""
+    if not (item.get("op") == "api" and str(item.get("path", "")).endswith("/comments")):
+        return None
+    body = ((item.get("body") or {}).get("body") or "").replace("\r\n", "\n")
+    if "jflow:record" not in body:
+        return None
+    mark = re.match(r"<!-- jflow:record v1((?: [a-z]+=[\w.#-]+)*) -->", body)
+    attrs = dict(x.split("=", 1) for x in mark[1].split()) if mark else {}
+    m = re.search(r"```json\n(.*?)\n```", body, re.S)
+    if m:
+        try:
+            rec = json.loads(m[1])
+            return (rec, attrs.get("sha")) if isinstance(rec, dict) and rec.get("step") == "done" else None
+        except ValueError:
+            pass
+    if re.search(r'"step"\s*:\s*"done"', body):
+        return None, attrs.get("sha")
+    return None
 
 
 def sync(hub, a):
@@ -173,13 +198,38 @@ def sync(hub, a):
         if actual_remote not in allowed:
             raise SystemExit(f"sync refused: remote {ref} is {actual_remote or '<absent>'}, expected {want or '<absent>'}; nothing was synced")
     # Priority 3: validate candidate tree against latest applicable clean receipt before publishing pr ready or done record.
-    for idx, item in enumerate(items):
-        is_ready = item.get("op") == "pr" and item.get("do") == "ready"
-        is_done_rec = (item.get("op") == "api" and str(item.get("path", "")).endswith("/comments")
-                       and "jflow:record" in ((item.get("body") or {}).get("body") or "")
-                       and re.search(r'"step"\s*:\s*"done"', ((item.get("body") or {}).get("body") or "")))
-        if is_ready or is_done_rec:
-            ok, err, _ = hub.verify_done_proof(head_sha=push_sha, check_dirty=True, queued_items=items[:idx])
+    full_push = safety.resolve_commit(hub._git_raw, hub.real, push_sha) or push_sha
+    completion_checks = [(idx, item, item.get("op") == "pr" and item.get("do") == "ready", _queued_done_info(item))
+                         for idx, item in enumerate(items)]
+    if any(is_ready or done_info is not None for _, _, is_ready, done_info in completion_checks):
+        actual_pub, pub_known = hub.published_head()
+        pub_disp = actual_pub[:12] if actual_pub else ("<unpushed>" if pub_known else "<unknown>")
+        for idx, item, is_ready, done_info in completion_checks:
+            if not (is_ready or done_info is not None):
+                continue
+            if is_ready and item.get("sha"):
+                q_sha = safety.resolve_commit(hub._git_raw, hub.real, item["sha"]) or item["sha"]
+                if q_sha != full_push:
+                    raise SystemExit(
+                        f"sync refused: queued pr ready commit {q_sha[:12]} disagrees with pushed head "
+                        f"{full_push[:12]} (local {head_now[:12]}, published {pub_disp}); nothing was synced")
+            if done_info is not None:
+                rec, mark_sha = done_info
+                if rec is None:
+                    raise SystemExit("sync refused: queued done record holds invalid JSON; nothing was synced")
+                for label, raw_sha in (("done record", rec.get("sha")), ("done marker", mark_sha)):
+                    if raw_sha:
+                        q_sha = safety.resolve_commit(hub._git_raw, hub.real, raw_sha) or raw_sha
+                        if q_sha != full_push:
+                            raise SystemExit(
+                                f"sync refused: queued {label} commit {q_sha[:12]} disagrees with pushed head "
+                                f"{full_push[:12]} (local {head_now[:12]}, published {pub_disp}); nothing was synced")
+            will_push = is_ready or any(
+                x.get("op") == "pr" and x.get("do") in ("push", "create", "ready") for x in items[:idx])
+            ok, err, _ = hub.verify_done_proof(
+                head_sha=push_sha, check_dirty=True, queued_items=items[:idx],
+                require_published=bool(not will_push and hub.done_policy.get("exact_head")),
+                published_sha=actual_pub, published_known=pub_known)
             if not ok:
                 raise SystemExit(f"sync refused: stale proof before publishing done/ready: {err}; nothing was synced")
     for item in items:
@@ -207,7 +257,7 @@ def pr(hub, a):
             raise SystemExit("pr edit needs --body-file")
         item["body"] = Path(a.body_file).read_text("utf-8")
     if a.action == "ready":
-        ok, err, _ = hub.verify_done_proof(head_sha=hub.head, check_dirty=True)
+        ok, err, _ = hub.verify_done_proof(head_sha=hub.head, check_dirty=True, require_published=not hub.box.local)
         if not ok:
             raise SystemExit(f"pr ready refused: {err}")
     if hub.box.local:

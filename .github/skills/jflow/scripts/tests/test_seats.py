@@ -117,3 +117,40 @@ class Seats(unittest.TestCase):
                                                  "--builder-vendor", "google").stdout)["vendor"], "anthropic")
         self.config(".jflow/config.json", seats={"check": claude}, different_vendors=False)
         self.assertEqual(json.loads(self.run_cli("seat", "check").stdout)["vendor"], "anthropic")
+
+    def test_done_policy_layer_merge_exact_head_and_required_suites(self):
+        sys.path.insert(0, str(SKILL / "scripts"))
+        import jflow_seats
+
+        # Layer merge: repo sets protected_paths and required_suites; external sets exact_head: true.
+        self.config(".jflow/config.json", done_policy={
+            "protected_paths": ["DESIGN.md"],
+            "required_suites": [
+                {"name": "unit", "command": [sys.executable, "-c", "print('ok')"]},
+                {"name": "lint", "command": f"{sys.executable} -c 'print(1)'"},
+            ],
+        })
+        ext = self.config("ext.json", done_policy={"exact_head": True})
+        merged = jflow_seats.done_policy(self.repo, ext)
+        self.assertTrue(merged["exact_head"])
+        self.assertEqual(merged["bookkeeping_paths"], [])
+        self.assertEqual(merged["protected_paths"], ["DESIGN.md"])
+        self.assertEqual([s["name"] for s in merged["required_suites"]], ["unit", "lint"])
+
+        # exact_head: true with empty bookkeeping_paths is allowed.
+        ok_cfg = self.config("ok.json", done_policy={"exact_head": True, "bookkeeping_paths": []})
+        self.assertEqual(json.loads(self.run_cli("seat", "build", "--config", ok_cfg).stdout)["step"], "build")
+
+        # Single config object with both exact_head: true and non-empty bookkeeping_paths is rejected.
+        bad_cases = [
+            ({"exact_head": True, "bookkeeping_paths": ["WORKLOG.md"]}, "exact_head"),
+            ({"exact_head": "true"}, "exact_head must be boolean"),
+            ({"required_suites": "unittest"}, "required_suites must be a list"),
+            ({"required_suites": [{"name": "a"}]}, "name and command"),
+            ({"required_suites": [{"name": "a", "command": "ok"}, {"name": "a", "command": "ok2"}]}, "duplicate"),
+            ({"required_suites": [{"name": "a", "command": []}]}, "command"),
+        ]
+        for dp, msg in bad_cases:
+            with self.subTest(done_policy=dp):
+                bad_cfg = self.config("bad.json", done_policy=dp)
+                self.assertIn(msg, self.run_cli("seat", "build", "--config", bad_cfg, ok=False).stderr)
