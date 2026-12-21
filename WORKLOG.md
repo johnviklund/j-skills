@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-21 · #58 · Normalize UTC Z %cI timestamps in jflow summary · gemini-4-neon
+- Added shared `parse_iso` in `jflow.py` `summary` so start and end `%cI` reads parse trailing `Z`, `+00:00`, and nonzero offsets identically on Python 3.9 and 3.14 while rejecting malformed dates, with regression tests for completed, in-progress, and staged GitHub completion runs.
+- Commits: 7849f15
+- jflow: 3 sessions · 0 fix rounds · 5 rows · 0 accepted · check clean · net code +12 · tests +158 · docs +0
+
 ## 2026-12-20 · #43 · Isolate test suites in linked worktrees and inherited environments · gemini-4-neon
 - Resolved shared Git objects through `git rev-parse --git-path objects` in `test_validate.py`, forced file mode for historical `next` and `summary` tests under `jflow.mode=github`, and stripped inherited `GIT_*`, `JFLOW_*`, and `GH_REPO` settings with skill-local test helpers and regression tests across `checkup`, `jflow`, and `roadmap` so parallel worktree runs pass without setup noise.
 - Commits: 473bd1b
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - The check-cap stop in `jflow.py` now lists `C. Step back`, which means pause fixing and agree a new plan or rerun `jflow spec`, and ends `Reply A, B or C.`; option letters now work for any count. `references/check.md` has the checker report a repeating pattern once as a class and drop earlier defects that were fixed or answered. This cuts review rounds that re-flag the same code.
 - Commits: 6ad1669
 - jflow: 3 sessions · 0 fix rounds · 6 rows · 0 accepted · check clean · net code +1 · tests +4 · docs +8
-
-## 2026-11-28 · #24 diff-triggered-reliability-checklist · jflow.py checklist prints the RELIABILITY.md items a run's diff triggers · claude-opus-5-5
-- New `jflow.py checklist <slug>` or `--base <sha>` reads an optional `RELIABILITY.md`, matches each item's `Paths:` globs and `Match:` regex against `Base..HEAD`, and prints only the items that fire. A bad item fails and names its line. `references/check.md` has the checker run it during Attack, so past-incident rules no longer need room in the size-capped prompt. The code is in `scripts/jflow_checklist.py`.
-- Commits: dcb75d7 7559e20
-- jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 4 defects · net code +128 · tests +133 · docs +3
