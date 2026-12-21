@@ -1,4 +1,7 @@
+import datetime as dt
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -789,6 +792,121 @@ print(net, 5)
         self.commit("supply check-10")
         n = self.next()
         self.assertEqual((n["step"], n["n"], n["blocker"]), ("check", 4, None))
+
+    def _make_dated_run(self, name, start_ts, end_ts=None):
+        repo = Path(self.tmp.name) / name
+        repo.mkdir()
+        def g(*args, ts=None):
+            extra = {"GIT_AUTHOR_DATE": ts, "GIT_COMMITTER_DATE": ts} if ts else None
+            return subprocess.run(["git", "-C", str(repo), *args], check=True,
+                                  capture_output=True, text=True, env=clean_env(extra)).stdout.strip()
+        g("init", "-q")
+        g("config", "user.email", "t@example.com")
+        g("config", "user.name", "t")
+        (repo / "app.py").write_text("a = 1\n")
+        g("add", ".")
+        g("commit", "-qm", "base", ts=start_ts)
+        base = g("rev-parse", "HEAD")
+        run_dir = repo / ".jflow/demo"
+        (run_dir / "receipts").mkdir(parents=True)
+        (run_dir / "spec.md").write_text(SPEC.format(base=base))
+        g("add", "-A")
+        g("commit", "-qm", "spec", ts=start_ts)
+        if end_ts is not None:
+            spec = run_dir / "spec.md"
+            spec.write_text(spec.read_text().replace("Status: ready", "Status: done"))
+            g("add", "-A")
+            g("commit", "-qm", "done", ts=end_ts)
+        return repo
+
+    def _git_ci_wrapper_env(self, start_ci=None, end_ci=None):
+        real_git = shutil.which("git")
+        bin_dir = Path(self.tmp.name) / "fake-git-bin"
+        bin_dir.mkdir(exist_ok=True)
+        wrapper = bin_dir / "git"
+        wrapper.write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys\n"
+            f"real = {real_git!r}\n"
+            "args = sys.argv[1:]\n"
+            "if '--format=%cI' in args:\n"
+            "    val = os.environ.get('FAKE_START_CI') if '--reverse' in args else os.environ.get('FAKE_END_CI')\n"
+            "    if val is not None:\n"
+            "        print(val)\n"
+            "        sys.exit(0)\n"
+            "os.execv(real, [real, *args])\n"
+        )
+        wrapper.chmod(0o755)
+        extra = {"PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"}
+        if start_ci is not None:
+            extra["FAKE_START_CI"] = start_ci
+        if end_ci is not None:
+            extra["FAKE_END_CI"] = end_ci
+        return clean_env(extra)
+
+    def test_summary_parses_utc_and_offset_timestamps(self):
+        # Proof rows 1 and 2: completed and in-progress runs across Z, +00:00, +02:00 and literal %cI strings.
+        for label, s_ts, e_ts in (
+                ("Z", "2026-01-01T10:00:00Z", "2026-01-01T12:30:00Z"),
+                ("+00:00", "2026-01-01T10:00:00+00:00", "2026-01-01T12:30:00+00:00"),
+                ("+02:00", "2026-01-01T12:00:00+02:00", "2026-01-01T14:30:00+02:00")):
+            with self.subTest(completed=label):
+                repo = self._make_dated_run(f"done-{label}", s_ts, e_ts)
+                out = subprocess.run([sys.executable, str(SCRIPT), "summary", "demo", "--json", "--repo", str(repo)],
+                                     capture_output=True, text=True, env=clean_env())
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertEqual(json.loads(out.stdout)["hours_spec_to_end"], 2.5)
+        done_repo = self._make_dated_run("done-wrap", "2026-01-01T10:00:00+00:00", "2026-01-01T12:30:00+00:00")
+        for label, s_ci, e_ci in (
+                ("literal-Z", "2026-01-01T10:00:00Z", "2026-01-01T12:30:00Z"),
+                ("literal-+00:00", "2026-01-01T10:00:00+00:00", "2026-01-01T12:30:00+00:00"),
+                ("mixed-Z-offset", "2026-01-01T10:00:00Z", "2026-01-01T14:30:00+02:00")):
+            with self.subTest(wrapped_completed=label):
+                out = subprocess.run([sys.executable, str(SCRIPT), "summary", "demo", "--json", "--repo", str(done_repo)],
+                                     capture_output=True, text=True, env=self._git_ci_wrapper_env(s_ci, e_ci))
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertEqual(json.loads(out.stdout)["hours_spec_to_end"], 2.5)
+        anchor = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2, minutes=30)).replace(microsecond=0)
+        in_prog = [
+            ("Z", anchor.strftime("%Y-%m-%dT%H:%M:%SZ"), False),
+            ("+00:00", anchor.isoformat(), False),
+            ("+02:00", anchor.astimezone(dt.timezone(dt.timedelta(hours=2))).isoformat(), False),
+            ("literal-Z", anchor.strftime("%Y-%m-%dT%H:%M:%SZ"), True),
+            ("literal-+00:00", anchor.isoformat(), True),
+        ]
+        ready_repo = self._make_dated_run("ready-wrap", anchor.isoformat())
+        hours_seen = []
+        for label, ts, wrapped in in_prog:
+            with self.subTest(in_progress=label):
+                repo = ready_repo if wrapped else self._make_dated_run(f"ready-{label}", ts)
+                env = self._git_ci_wrapper_env(start_ci=ts) if wrapped else clean_env()
+                out = subprocess.run([sys.executable, str(SCRIPT), "summary", "demo", "--json", "--repo", str(repo)],
+                                     capture_output=True, text=True, env=env)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                h = json.loads(out.stdout)["hours_spec_to_end"]
+                self.assertIsInstance(h, float)
+                self.assertAlmostEqual(h, 2.5, delta=0.1)
+                hours_seen.append(h)
+        self.assertLessEqual(max(hours_seen) - min(hours_seen), 0.1)
+
+    def test_summary_rejects_malformed_timestamps_on_both_reads(self):
+        # Proof row 4: malformed dates fail visibly with a parse error and no JSON on start and end reads.
+        repo = self._make_dated_run("bad-ts", "2026-01-01T12:00:00+02:00", "2026-01-01T14:30:00+02:00")
+        good = subprocess.run([sys.executable, str(SCRIPT), "summary", "demo", "--json", "--repo", str(repo)],
+                              capture_output=True, text=True, env=clean_env())
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual(json.loads(good.stdout)["hours_spec_to_end"], 2.5)
+        bad_values = ("not-a-date", "2026-01-01T10:00:00ZZ", "2026-01-01T10:00:00+00:00Z", "2026-01-01T10:00:00z")
+        for read in ("start", "end"):
+            for bad in bad_values:
+                with self.subTest(read=read, value=bad):
+                    env = (self._git_ci_wrapper_env(start_ci=bad, end_ci="2026-01-01T12:30:00Z") if read == "start"
+                           else self._git_ci_wrapper_env(start_ci="2026-01-01T10:00:00Z", end_ci=bad))
+                    out = subprocess.run([sys.executable, str(SCRIPT), "summary", "demo", "--json", "--repo", str(repo)],
+                                         capture_output=True, text=True, env=env)
+                    self.assertNotEqual(out.returncode, 0)
+                    self.assertEqual(out.stdout.strip(), "")
+                    self.assertIn("Invalid isoformat string", out.stderr)
 
 if __name__ == "__main__":
     unittest.main()
