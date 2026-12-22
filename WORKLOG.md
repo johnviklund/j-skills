@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-23 · #70 · Refuse record spec off the run's branch while the PR is open · gemini-4-neon
+- While a run's pull request is open, `record spec` stops before any GitHub write unless the checkout is on `jflow/<issue>`, so off-branch specs can no longer skip build or trigger the `Ask first` stop. `github.md` states the rule.
+- Commits: 99506b2
+- jflow: 3 sessions · 0 fix rounds · 4 rows · 0 accepted · check clean · net code +10 · tests +108 · docs +1
+
 ## 2026-12-22 · #68 · Refuse a jflow spec recorded from a checkout that is not at Base · claude-opus-5-6
 - `record spec` stops before any GitHub write when no pull request exists and `HEAD` is not `Base:`, so already merged work is no longer counted as code written before an **Ask first** approach. `github.md` states the rule.
 - Commits: da806f6
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - New `jflow.py stage` saves a run's issue, PR and trusted comments under `.git/jflow/<id>/`. With `JFLOW_GH_LOCAL=1`, jflow's read and write commands use that copy and queue writes in an outbox instead of running `gh` or `git push`. `jflow.py sync` then sends the queue in order: it pushes first, scans with gitleaks when there is no pre-push hook, and on a retry skips writes GitHub already has. `show --spec` and `pr create|edit|ready|push` replace raw `gh` calls in the step references. Conductor can now keep the GitHub login out of sandboxed steps (wiring it is conductor#16). The code is in `scripts/jflow_local.py`.
 - Commits: 9928b62 09be6b5 and this done commit
 - jflow: 4 sessions · 1 fix rounds · 9 rows · 0 accepted · check 2 defects · net code +237 · tests +228 · docs +27
-
-## 2026-11-28 · #27 retro-shared-lessons · retro sends approved cross-repo lessons to the hq instance through hq learn · claude-opus-5-5
-- `retro/SKILL.md` adds a Shared lessons section. When `hq` is on `PATH` and `hq instance` succeeds, retro labels each kept lesson repo-specific or cross-repo. It searches for the lesson with `hq --root <root> learn search`, confirms a true repeat with `learn confirm`, and otherwise runs `learn new`, so shared lessons stop landing only in the current repo's `memory/`. A suggested duplicate is confirmed only when its cause and fix match. The `hq-brain` files stay uncommitted, and the receipt lists both destinations or the error.
-- Commits: 7ce8df8 645db7c and this done commit
-- jflow: 4 sessions · 2 fix rounds · 7 rows · 0 accepted · check 1 defects · net code +0 · tests +0 · docs +34
