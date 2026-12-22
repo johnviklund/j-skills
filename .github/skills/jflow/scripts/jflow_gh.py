@@ -224,10 +224,10 @@ class Hub:
             events.append(("9", 0, POSTS[step], {"sha": self.head, "n": n[1] if n else "0"}, self.text, self.text))
         elif a.cmd == "record" and step in POSTS:
             raise SystemExit(f"record {step} in issue and pull request mode needs --file")
-        if a.cmd == "record" and step == "spec" and self.default:
+        if a.cmd == "record" and step == "spec":
             spec_base = re.search(r"^Base:\s*(\S+)", self.text, re.M)
             spec_base = spec_base[1] if spec_base and SHA.fullmatch(spec_base[1]) else None
-            if spec_base and not (self.pr and spec_base == base):
+            if spec_base and self.default and not (self.pr and spec_base == base):
                 behind = subprocess.run(
                     ["git", "-C", str(real), "rev-list", "--count",
                      f"{spec_base}..refs/remotes/origin/{self.default}"],
@@ -237,6 +237,11 @@ class Hub:
                     raise SystemExit(
                         f"origin/{self.default} is {ahead} commit{'' if ahead == 1 else 's'} ahead of Base: "
                         f"{spec_base}: pull {self.default}, update Base: to HEAD, and rerun record spec")
+            # The comment is stamped with HEAD, and next counts every change after that stamp as the build's.
+            # validate refuses a Base this clone does not have.
+            at = safety.resolve_commit(self._git_raw, real, spec_base)
+            if at and at != self.head and not self.pr:
+                raise SystemExit(f"HEAD is {self.head[:12]}, not Base: {at[:12]}: rerun record spec from a checkout at Base")
         self.events = events
         self.repo, self.run = self.replay(events)
 

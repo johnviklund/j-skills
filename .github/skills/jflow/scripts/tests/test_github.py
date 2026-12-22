@@ -747,6 +747,48 @@ class GitHubMode(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("origin/main is 3 commits ahead of Base:", out.stderr)
 
+    # record-spec-from-base: the spec is stamped with HEAD, so HEAD must be Base until a pull request exists.
+    def test_record_spec_runs_only_from_a_checkout_at_base(self):
+        self.add_origin_default()
+        behind = self.head()
+        self.code()
+        self.base = self.code(text="x = 2\n")
+        self.git(self.repo, "push", "-q", "origin", "main")
+        ahead = self.code(text="x = 3\n")
+        self.git(self.repo, "config", "jflow.mode", "github")
+        text = self.spec(ask="the marker format")
+        spec, issues = self.file("spec.md", text), self.load()["issues"]
+        unknown = self.file("unknown.md", text.replace(self.base, "f" * 40))
+        says = "HEAD is {}, not Base: " + self.base[:12] + ": rerun record spec from a checkout at Base"
+        for where, slug, path, error in (
+            (behind, "#42", spec, says), (behind, "demo", spec, says), (ahead, "#42", spec, says),
+            (self.base, "#42", unknown, "unknown commit sha"),
+        ):
+            with self.subTest(where=where, slug=slug, path=path):
+                self.git(self.repo, "reset", "--hard", "-q", where)
+                out = self.run_jflow("record", slug, "spec", "--model", "m", "--effort", "high", "--file", path)
+                self.assertEqual((out.returncode, len(out.stderr.splitlines())), (1, 1), out.stderr)
+                self.assertIn(error.format(where[:12]), out.stderr)
+                s = self.load()
+                self.assertEqual((any(s["comments"].values()), s["issues"], s.get("labels")), (False, issues, None))
+        # A linked worktree at Base works while this checkout is behind, and so does a short Base.
+        self.git(self.repo, "reset", "--hard", "-q", behind)
+        tree = self.tmp / "tree"
+        self.git(self.repo, "worktree", "add", "-q", "--detach", str(tree), self.base)
+        s = self.load()
+        s["cwd"] = os.path.realpath(self.tmp)
+        self.save(s)
+        self.ok("record", "#42", "spec", "--model", "m", "--effort", "high", "--file",
+                self.file("short.md", text.replace(self.base, self.base[:7])), repo=tree)
+        self.git(self.repo, "reset", "--hard", "-q", self.base)
+        self.record("spec", "--file", spec)
+        self.open_pr()
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "start")
+        self.assertEqual((self.next()["step"], self.next()["role"]), ("build", "builder"))
+        # With the pull request open, a changed spec posts from past Base.
+        self.code(text="x = 4\n")
+        self.record("spec", "--file", self.file("spec2.md", text.replace("| 1 | a |", "| 1 | harder |")))
+
     def test_summary_and_done_exclude_doc_only_commit_after_clean_check(self):
         self.record("spec", "--file", self.file("spec.md", self.spec()))
         self.open_pr()
