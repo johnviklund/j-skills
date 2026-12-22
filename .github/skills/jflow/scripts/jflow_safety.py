@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from pathlib import Path
 
 EMPTY_CONSTRAINTS = {"", "none", "nothing", "n/a", "false", "off"}
@@ -262,12 +263,25 @@ def parse_porcelain_paths(output):
     return [p for p in paths if p]
 
 
+def is_sandbox_placeholder(repo, status_line):
+    """True for an untracked /dev/null device. Claude Code's sandbox binds one over each protected
+    path it guards, such as .bashrc or .mcp.json, and git cannot commit a device."""
+    if not status_line.startswith("?? "):
+        return False
+    try:
+        st = os.lstat(Path(repo) / status_line[3:].strip().strip('"'))
+        return stat.S_ISCHR(st.st_mode) and st.st_rdev == os.stat(os.devnull).st_rdev
+    except OSError:
+        return False
+
+
 def relevant_dirty_files(git_fn, real_repo, policy, *, file_mode=False):
     """Return uncommitted tracked/untracked files relevant to candidate-tree validation."""
     p = git_fn(real_repo, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all", check=False)
     if p.returncode != 0:
         return ["<git status failed>"]
-    paths = parse_porcelain_paths(p.stdout)
+    paths = parse_porcelain_paths("\n".join(
+        line for line in p.stdout.splitlines() if not is_sandbox_placeholder(real_repo, line)))
     if not file_mode:
         return paths
     out = []

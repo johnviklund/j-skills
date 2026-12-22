@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import test_github as tg
 import test_local as tl
@@ -537,6 +538,39 @@ class JFlowSafetyTests(unittest.TestCase):
         self.dead()
         nxt_local = json.loads(self.ok("next", "#32", "--json", "--config", cfg, local=True))
         self.assertEqual((nxt_local["step"], nxt_local["n"]), ("check", 2))
+
+    def test_sandbox_placeholders_are_not_dirty_but_real_files_are(self):
+        # Claude Code's sandbox binds /dev/null over these paths. Making a device needs root, so
+        # only their lstat is faked; git lists the regular files bwrap leaves underneath.
+        sys.path.insert(0, str(Path(SCRIPT).parent))
+        self.addCleanup(sys.path.remove, str(Path(SCRIPT).parent))
+        import jflow
+        import jflow_safety
+        placeholders = {".bashrc", ".claude/agents"}
+        (self.repo / ".claude").mkdir()
+        for name in placeholders:
+            (self.repo / name).touch()
+        real_lstat = os.lstat
+
+        def lstat(path, *args, **kw):
+            path = Path(path)
+            is_placeholder = path.is_relative_to(self.repo) and str(path.relative_to(self.repo)) in placeholders
+            return os.stat(os.devnull) if is_placeholder else real_lstat(path, *args, **kw)
+
+        def dirty(**kw):
+            with mock.patch.object(jflow_safety.os, "lstat", lstat):
+                return sorted(jflow_safety.relevant_dirty_files(jflow.git, self.repo, {}, **kw))
+
+        self.assertEqual(dirty(), [])
+        self.assertEqual(dirty(file_mode=True), [])
+        # Everything git can commit still blocks: an empty file, a link to /dev/null, a tracked edit.
+        (self.repo / ".zshrc").touch()
+        (self.repo / "null").symlink_to(os.devnull)
+        (self.repo / "app.py").write_text("x = 9\n")
+        self.assertEqual(dirty(), [".zshrc", "app.py", "null"])
+        # A tracked path that turned into a device is a real change too.
+        placeholders.add("app.py")
+        self.assertIn("app.py", dirty())
 
 
 if __name__ == "__main__":
