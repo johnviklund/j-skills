@@ -149,7 +149,7 @@ class Hub:
         self.done_policy = jflow_seats.done_policy(real, self.config_path)
         self.ident = m[2] if m and m.re is URL else m[1] if m else a.slug
         self.box = jflow_local.Box(real, self.ident)
-        self.trust, self.me, self.snap = {}, None, None
+        self.trust, self.me, self.snap, self.pr_open = {}, None, None, False
         if self.box.local:
             self.snap = snap = self.box.snapshot()
             self.nwo, self.public, self.default = snap["nwo"], snap["public"], snap.get("default_branch")
@@ -225,6 +225,14 @@ class Hub:
         elif a.cmd == "record" and step in POSTS:
             raise SystemExit(f"record {step} in issue and pull request mode needs --file")
         if a.cmd == "record" and step == "spec":
+            if self.box.local:
+                raise SystemExit("record spec needs live GitHub access: run it outside a local worker step")
+            if self.pr_open:
+                want = f"jflow/{self.issue}"
+                on = git(real, "branch", "--show-current")
+                if on != want:
+                    raise SystemExit(
+                        f"HEAD is {f'on {on}' if on else 'detached'}, not {want}: rerun record spec from a checkout on {want}")
             spec_base = re.search(r"^Base:\s*(\S+)", self.text, re.M)
             spec_base = spec_base[1] if spec_base and SHA.fullmatch(spec_base[1]) else None
             if spec_base and self.default and not (self.pr and spec_base == base):
@@ -285,7 +293,9 @@ class Hub:
                         (source.get("repository") or {}).get("full_name", self.nwo) == self.nwo:
                     pr = self.api(f"repos/{self.nwo}/pulls/{source['number']}")
                     found += [pr] if (pr.get("head") or {}).get("ref") == head else []
-        return max(found, key=lambda p: (p.get("state") == "open", p["number"]))["number"] if found else None
+        best = max(found, key=lambda p: (p.get("state") == "open", p["number"])) if found else None
+        self.pr_open = bool(best and best.get("state") == "open")
+        return best["number"] if best else None
 
     def find(self, slug):
         """The issue titled 'jflow: <slug>', or None."""

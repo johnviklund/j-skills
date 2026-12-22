@@ -789,6 +789,114 @@ class GitHubMode(unittest.TestCase):
         self.code(text="x = 4\n")
         self.record("spec", "--file", self.file("spec2.md", text.replace("| 1 | a |", "| 1 | harder |")))
 
+    # respec-from-run-branch: with an open PR, record spec must run from jflow/<issue>.
+    def test_record_spec_with_open_pr_requires_run_branch(self):
+        self.add_origin_default()
+        behind = self.head()
+        self.base = self.code(text="x = 2\n")
+        self.git(self.repo, "push", "-q", "origin", "main")
+        self.git(self.repo, "branch", "behind", behind)
+        self.git(self.repo, "branch", "at-base", self.base)
+        self.record("spec", "--file", self.file("spec.md", self.spec()))
+        self.open_pr()
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "start")
+        tree = self.tmp / "other"
+        self.git(self.repo, "worktree", "add", "-q", str(tree), "main")
+        s = self.load()
+        s["cwd"] = os.path.realpath(self.tmp)
+        self.save(s)
+        newer = self.code(tree, text="x = 3\n")
+        self.git(tree, "push", "-q", "origin", "main")
+        keep = self.file("keep.md", self.spec().replace("| 1 | a |", "| 1 | harder |"))
+        moved = self.file("moved.md", SPEC.format(base=newer, ask="none", gate="none", human="- none"))
+        cases = (
+            ("behind", keep, "on behind"),
+            ("at-base", keep, "on at-base"),
+            ("main", keep, "on main"),
+            ("main", moved, "on main"),
+            (None, keep, "detached"),
+        )
+        for phase in ("no-code", "with-code"):
+            if phase == "with-code":
+                self.code(text="x = 4\n")
+            for branch, path, where in cases:
+                with self.subTest(phase=phase, branch=branch or "detached", path=Path(path).name):
+                    if branch:
+                        self.git(tree, "checkout", "-q", branch)
+                    else:
+                        self.git(tree, "checkout", "-q", "--detach", self.base)
+                    before = self.load()
+                    out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", path, repo=tree)
+                    self.assertEqual((out.returncode, len(out.stderr.splitlines())), (1, 1), out.stderr)
+                    self.assertEqual(
+                        out.stderr.strip(),
+                        f"HEAD is {where}, not jflow/42: rerun record spec from a checkout on jflow/42",
+                    )
+                    after = self.load()
+                    self.assertEqual(
+                        ({k: v for k, v in after["comments"].items() if v}, after.get("labels")),
+                        ({k: v for k, v in before["comments"].items() if v}, before.get("labels")),
+                    )
+
+    def test_respec_off_run_branch_cannot_skip_build_or_trip_ask_first(self):
+        for ask in ("none", "the marker format"):
+            with self.subTest(ask=ask):
+                self.setUp()
+                self.add_origin_default()
+                behind = self.head()
+                self.base = self.code(text="x = 2\n")
+                self.git(self.repo, "push", "-q", "origin", "main")
+                self.git(self.repo, "branch", "behind", behind)
+                self.record("spec", "--file", self.file("spec.md", self.spec(ask=ask)))
+                self.open_pr()
+                self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "start")
+                tree = self.tmp / "behind"
+                self.git(self.repo, "worktree", "add", "-q", str(tree), "behind")
+                s = self.load()
+                s["cwd"] = os.path.realpath(self.tmp)
+                self.save(s)
+                spec2 = self.file("spec2.md", self.spec(ask=ask).replace("| 1 | a |", "| 1 | harder |"))
+                out = self.run_jflow("record", "#42", "spec", "--model", "m", "--effort", "high", "--file", spec2, repo=tree)
+                self.assertEqual((out.returncode, len(out.stderr.splitlines())), (1, 1), out.stderr)
+                self.assertIn("on behind, not jflow/42", out.stderr)
+                self.record("spec", "--file", spec2)
+                n = self.next()
+                self.assertEqual((n["step"], n["role"]), ("build", "builder"))
+
+    def test_record_spec_valid_posts_and_closed_pr_still_work(self):
+        self.add_origin_default()
+        self.record("spec", "--file", self.file("spec.md", self.spec()))
+        self.open_pr()
+        self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "start")
+        tree = self.tmp / "main-tree"
+        self.git(self.repo, "worktree", "add", "-q", str(tree), "main")
+        s = self.load()
+        s["cwd"] = os.path.realpath(self.tmp)
+        self.save(s)
+        newer = self.code(tree, text="x = 3\n")
+        self.git(tree, "push", "-q", "origin", "main")
+        # 1. From the run's branch with no code -> build.
+        self.record("spec", "--file", self.file("s1.md", self.spec().replace("| 1 | a |", "| 1 | s1 |")))
+        self.assertEqual(self.next()["step"], "build")
+        # 2. From the run's branch with a new Base: (no check yet) -> build.
+        self.record("spec", "--file", self.file("s_base.md", SPEC.format(base=newer, ask="none", gate="none", human="- none")))
+        self.assertEqual(self.next()["step"], "build")
+        # 3. From the run's branch with code -> build.
+        sha = self.code(text="x = 4\n")
+        self.record("spec", "--file", self.file("s2.md", SPEC.format(base=newer, ask="none", gate="none", human="- none").replace("| 1 | a |", "| 1 | s2 |")))
+        self.assertEqual(self.next()["step"], "build")
+        # 4. From the run's branch after a check -> check.
+        self.record("check", "--file", self.file("r1.md", receipt(1, sha)))
+        self.record("spec", "--file", self.file("s3.md", SPEC.format(base=newer, ask="none", gate="none", human="- none").replace("| 1 | a |", "| 1 | s3 |")))
+        self.assertEqual((self.next()["step"], self.next()["n"]), ("check", 2))
+        # 5. From main when the pull request is closed -> posts.
+        s = self.load()
+        s["pulls"][0]["state"] = "closed"
+        self.save(s)
+        self.ok("record", "#42", "spec", "--model", "m", "--effort", "high",
+                "--file", self.file("s4.md", SPEC.format(base=newer, ask="none", gate="none", human="- none").replace("| 1 | a |", "| 1 | s4 |")),
+                repo=tree)
+
     def test_summary_and_done_exclude_doc_only_commit_after_clean_check(self):
         self.record("spec", "--file", self.file("spec.md", self.spec()))
         self.open_pr()
