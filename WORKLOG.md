@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-22 · #68 · Refuse a jflow spec recorded from a checkout that is not at Base · claude-opus-5-6
+- `record spec` stops before any GitHub write when no pull request exists and `HEAD` is not `Base:`, so already merged work is no longer counted as code written before an **Ask first** approach. `github.md` states the rule.
+- Commits: da806f6
+- jflow: 3 sessions · 0 fix rounds · 4 rows · 0 accepted · check clean · net code +5 · tests +42 · docs +1
+
 ## 2026-12-21 · #57 · Enforce exact-head proof, required suites, and published head checks before jflow done · gemini-4-neon
 - Extended `done_policy` with key-by-key merged `exact_head` and `required_suites`, added `jflow.py suites` storing clean-HEAD results in `<git-dir>/jflow/<id>/suites.json`, rejected post-check commits, published-head drift, and queued SHA drift across completion checks and replay, kept `Live done:` reusable on recheck, and updated `done.md` and `github.md`.
 - Commits: 05aca05, ebd6d5b
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `retro/SKILL.md` adds a Shared lessons section. When `hq` is on `PATH` and `hq instance` succeeds, retro labels each kept lesson repo-specific or cross-repo. It searches for the lesson with `hq --root <root> learn search`, confirms a true repeat with `learn confirm`, and otherwise runs `learn new`, so shared lessons stop landing only in the current repo's `memory/`. A suggested duplicate is confirmed only when its cause and fix match. The `hq-brain` files stay uncommitted, and the receipt lists both destinations or the error.
 - Commits: 7ce8df8 645db7c and this done commit
 - jflow: 4 sessions · 2 fix rounds · 7 rows · 0 accepted · check 1 defects · net code +0 · tests +0 · docs +34
-
-## 2026-11-28 · #28 roadmap-multi-repo-theme-tidy · roadmap reads several repos as one board and tidies them in one pass · claude-opus-5-5
-- `roadmap.py` `next`, `check` and `wiki` read every repo given with `--repo OWNER/NAME` or `roadmap.repo` and name issues `NAME#N`. GitHub mode drops the five-issue Next cap. `After` resolves across repos, and `--ignore-label` or `roadmap.ignoreLabel` leaves out labels that are not roadmap items. `tidy.md` adds TODO.md intake and one themed Next batch with no conflicts, so a board that spans several repos is tidied in one pass instead of once per repo.
-- Commits: 4270943 ca6ccdb 3ba04a8 1c6c1ed
-- jflow: 5 sessions · 2 fix rounds · 9 rows · 0 accepted · check 5 defects · net code +97 · tests +126 · docs +47
