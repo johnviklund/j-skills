@@ -96,6 +96,7 @@ to Ready. For a plain slug, `record spec` opens the issue first. Set `Base:` to 
 `HEAD`. `record spec` stops when `Base:` is behind `origin`'s default branch and allows
 re-speccing forward onto a pulled default branch.
 Before a pull request exists, `record spec` also stops unless it runs from a checkout at Base.
+While the pull request is open, `record spec` stops unless it runs from the run's branch.
 
 ## Build
 
