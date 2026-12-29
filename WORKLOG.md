@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-29 · #61 · Keep restricted lessons private until the owner reviews one proposal · claude-opus-5-6
+- An owner can restrict a clone. `memory.remember` and `memory.compact` then save only to a private store under the common Git directory, `jflow.py learn --event correction` refuses, and one owner-reviewed proposal file is the only way out. Setup is in `memory.remember/references/restricted.md`.
+- Commits: 9249cf3, 5987cb5
+- jflow: 4 sessions · 1 fix rounds · 10 rows · 0 accepted · check 4 defects · net code +611 · tests +473 · docs +177
+
 ## 2026-12-23 · #70 · Refuse record spec off the run's branch while the PR is open · gemini-4-neon
 - While a run's pull request is open, `record spec` stops before any GitHub write unless the checkout is on `jflow/<issue>`, so off-branch specs can no longer skip build or trigger the `Ask first` stop. `github.md` states the rule.
 - Commits: 99506b2
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - In a repo with `jflow.mode github`, jflow done, bootstrap, memory.remember, verify maintain, understand, retro and roadmap now route undecided ideas and follow-ups to open Backlog issues labelled `todo`. GitHub-mode done proposes them under `After merge, tell an agent:`. `roadmap.py check --github` stops flagging missing item fields on a `todo` Backlog issue until it gains `next`. The goal is one queue on the board instead of a `TODO.md` the board never shows. File mode keeps `TODO.md`.
 - Commits: e371a20 e219325 and this done commit
 - jflow: 3 sessions · 0 fix rounds · 9 rows · 0 accepted · check clean · net code +3 · tests +8 · docs +28
-
-## 2026-11-29 · #32 github-mode-outer-host-sync · jflow GitHub mode runs a step with no GitHub login: stage, JFLOW_GH_LOCAL=1, sync · claude-opus-5-5
-- New `jflow.py stage` saves a run's issue, PR and trusted comments under `.git/jflow/<id>/`. With `JFLOW_GH_LOCAL=1`, jflow's read and write commands use that copy and queue writes in an outbox instead of running `gh` or `git push`. `jflow.py sync` then sends the queue in order: it pushes first, scans with gitleaks when there is no pre-push hook, and on a retry skips writes GitHub already has. `show --spec` and `pr create|edit|ready|push` replace raw `gh` calls in the step references. Conductor can now keep the GitHub login out of sandboxed steps (wiring it is conductor#16). The code is in `scripts/jflow_local.py`.
-- Commits: 9928b62 09be6b5 and this done commit
-- jflow: 4 sessions · 1 fix rounds · 9 rows · 0 accepted · check 2 defects · net code +237 · tests +228 · docs +27
