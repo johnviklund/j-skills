@@ -7,7 +7,7 @@ oldest when appending would exceed that.
 
 ## 2026-12-29 · #61 · Keep restricted lessons private until the owner reviews one proposal · claude-opus-5-6
 - An owner can restrict a clone. `memory.remember` and `memory.compact` then save only to a private store under the common Git directory, `jflow.py learn --event correction` refuses, and one owner-reviewed proposal file is the only way out. After four outside reviews the last check before the write reads only the live policy and the clone's identity, origin and branch, redaction covers every worktree and the whole file name and refuses when tracked files change meanwhile, compaction merges only lessons whose histories fit, the store is refused inside another repo's linked worktree, and `memory.compact` works on its own in an ordinary clone. Setup is in `memory.remember/references/restricted.md`.
-- Commits: 9249cf3, 5987cb5, 475c359, 1cfd521
+- Commits: 9249cf3, 5987cb5, 475c359, 1cfd521, 0f00da3
 - jflow: 9 sessions · 3 fix rounds · 10 rows · 0 accepted · check 4 defects · net code +759 · tests +928 · docs +214
 
 ## 2026-12-23 · #70 · Refuse record spec off the run's branch while the PR is open · gemini-4-neon
