@@ -1,5 +1,6 @@
 """jflow.py learn and the record fix nudge: Proof rows 1 to 5 of #40."""
 import json
+import shutil
 import subprocess
 import sys
 import unittest
@@ -86,6 +87,21 @@ class FileMode(unittest.TestCase):
         self.assertEqual(self.log(), "")
         self.jflow("learn", "demo", "--event", "inline", *LESSON)
         self.assertEqual(json.loads(self.log())["event"], "inline")
+
+    def test_inherited_git_variables_cannot_carry_a_correction_past_the_restriction(self):
+        sibling = self.repo.parent / (self.repo.name + "-sibling")
+        self.addCleanup(shutil.rmtree, sibling)
+        shutil.copytree(self.repo, sibling)
+        restrict(self.repo)
+        logs = [r / ".jflow/demo/run.jsonl" for r in (self.repo, sibling)]
+        for named, env in ((self.repo, {"GIT_WORK_TREE": str(sibling)}), (sibling, {"GIT_WORK_TREE": str(self.repo)}),
+                           (sibling, {"GIT_DIR": str(self.repo / ".git")}), (sibling, {})):
+            with self.subTest(named=named.name, env=list(env)):
+                out = subprocess.run([sys.executable, str(SCRIPT), "learn", "demo", "--event", "correction", *PRIVATE,
+                                      "--repo", str(named)], capture_output=True, text=True, env=clean_env(env))
+                self.assertEqual(out.returncode == 0, not env, out.stderr)  # the last case is the passing control
+                self.assertEqual("Zebra" in out.stdout + out.stderr, not env)
+                self.assertEqual([p.exists() for p in logs], [False, not env])
 
     # Row 4, file mode
     def test_record_fix_warns_until_a_learning_follows_the_newest_check(self):

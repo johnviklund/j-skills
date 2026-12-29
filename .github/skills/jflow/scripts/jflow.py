@@ -449,7 +449,7 @@ def main(argv=None):
         return jflow_suites.run(a, repo, SLUG, git_fn=git)
     if a.cmd == "checklist" and not a.slug:
         return jflow_checklist.run(repo, a.base)
-    jflow_learn.guard(a, repo)
+    jflow_learn.guard(a, a.repo, repo)
     hub = jflow_gh.Hub.of(a, repo, SLUG)
     repo, run = (hub.repo, hub.run) if hub else (repo, repo / ".jflow" / a.slug)
     if a.cmd in jflow_gh.COMMENTS_ONLY:

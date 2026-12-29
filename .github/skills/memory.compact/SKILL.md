@@ -19,10 +19,11 @@ Reduce memory to its essential active pages without losing audit trail or search
 
 ## First: is this repo restricted?
 
-Before you read, report or write anything, run this in the repo:
+Before you read, report or write anything, run this. `<source>` is the repo whose memory you compact:
+the `--repo` of a jflow run that named one, else the current repo. Do the whole pass in that repo.
 
 ```sh
-python3 <memory.remember skill's folder>/scripts/private_memory.py status
+python3 <memory.remember skill's folder>/scripts/private_memory.py --repo <source> status
 ```
 
 - `restricted`: read [restricted repos](../memory.remember/references/restricted.md), follow only its
@@ -233,6 +234,7 @@ Print:
   ```sh
   (
     set -e
+    unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE  # the current folder decides, not inherited settings
     common=$(git rev-parse --git-common-dir)
     marker=0
     git config --file "$common/config" --no-includes --get-all jskills.restrictedMemory >/dev/null || marker=$?

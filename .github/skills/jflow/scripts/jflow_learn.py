@@ -37,10 +37,15 @@ def add_args(sub):
 
 def standalone(repo):
     """True only when memory.remember's restriction marker and private store are both confirmed absent.
-    The same rule as its private_memory.py: jflow also runs without that skill installed."""
-    env = {k: v for k, v in os.environ.items() if k not in (
+    The same rule as its private_memory.py: jflow also runs without that skill installed. Inherited git
+    variables can send jflow to another repo than the folder's own, so both must be clear."""
+    own = {k: v for k, v in os.environ.items() if k not in (
         "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_CONFIG",
         "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_OBJECT_DIRECTORY")}
+    return clear(repo, own) and clear(repo, dict(os.environ))
+
+
+def clear(repo, env):
     found = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, env=env)
     if found.returncode:
         return False
@@ -60,9 +65,10 @@ def standalone(repo):
                            "jskills.restrictedMemory"], capture_output=True, env=env).returncode == 1
 
 
-def guard(a, repo):
-    """Stop a human correction before anything is recorded, queued or sent, and without repeating it."""
-    if a.cmd == "learn" and a.event == "correction" and not standalone(repo):
+def guard(a, *repos):
+    """Stop a human correction before anything is recorded, queued or sent, and without repeating it.
+    repos: the --repo folder as given, and the one git resolved it to."""
+    if a.cmd == "learn" and a.event == "correction" and not all(map(standalone, repos)):
         raise SystemExit("learn: refused by the restricted memory policy: this repo's human corrections stay private."
                          " Follow references/restricted.md")
 

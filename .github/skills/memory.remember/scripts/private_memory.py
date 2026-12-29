@@ -133,8 +133,10 @@ def check_state(s):
     ok = shape(s, ("v", "lessons", "draft")) and type(s["v"]) is int and s["v"] == 1 and isinstance(s["lessons"], list)
     ok = ok and all(map(lesson, s["lessons"])) and len({l["id"] for l in s["lessons"]}) == len(s["lessons"])
     d = ok and s["draft"]
-    need(ok and (d is None or shape(d, ("lesson", "version", "name", "body")) and type(d["version"]) is int
-                 and all(isinstance(d[k], str) for k in ("lesson", "name", "body"))), "lessons.json has an unknown shape")
+    ok = ok and (d is None or shape(d, ("lesson", "version", "name", "body")) and type(d["version"]) is int
+                 and all(isinstance(d[k], str) for k in ("lesson", "name", "body"))
+                 and any(l["id"] == d["lesson"] and 0 <= d["version"] <= len(l["versions"]) for l in s["lessons"]))
+    need(ok, "lessons.json has an unknown shape")
     return s
 
 
@@ -212,6 +214,10 @@ def merge(state, keep, dup):
             keep, dup = dup, keep  # the owner activated that claim and version number: both stay as they are
     for k in ("claims", "evidence", "versions"):
         add(keep[k], dup[k])
+    d = state["draft"]
+    if d and d["lesson"] == dup["id"]:  # the draft follows its text; 0 keeps an outdated draft outdated
+        current = d["version"] == len(dup["versions"])
+        d.update(lesson=keep["id"], version=keep["versions"].index(dup["versions"][-1]) + 1 if current else 0)
     state["lessons"].remove(dup)
     return True
 
@@ -237,6 +243,13 @@ def url_parts(url):
     return [p for p in re.split(r"[/:]", re.sub(r"\.git/*$", "", url.rstrip("/"))) if p]
 
 
+def tracked(cwd):
+    """Every tracked file, and every folder path of two words or more: `src` alone is an ordinary word."""
+    top = git(cwd, "rev-parse", "--show-toplevel").rstrip("\n")
+    files = {f for f in git(top, "ls-files", "-z").split("\0") if f}
+    return files | {str(d) for f in files for d in Path(f).parents if len(words(str(d))) > 1}
+
+
 def source_names(common, repo, target):
     """The source's checkout, worktree and remote names, and its paths that the target does not have too."""
     trees = [Path(l[9:]) for l in lines(git(repo, "worktree", "list", "--porcelain")) if l.startswith("worktree ")]
@@ -249,10 +262,7 @@ def source_names(common, repo, target):
         for url in urls(repo, remote):
             parts = url_parts(url)[-2:]
             names |= {url, "/".join(parts), *parts[-1:]} | (set(parts) - shared)
-    top = git(repo, "rev-parse", "--show-toplevel").rstrip("\n")
-    files = {p for p in git(top, "ls-files", "-z").split("\0") if "/" in p}
-    names |= files - set(git(target["checkout"], "ls-files", "-z").split("\0"))
-    return {n for n in names if words(n)}
+    return {n for n in names | (tracked(repo) - tracked(target["checkout"])) if words(n)}
 
 
 def refuse_private(policy, names, draft):

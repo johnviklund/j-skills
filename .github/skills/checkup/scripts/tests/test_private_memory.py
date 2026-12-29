@@ -183,6 +183,20 @@ class Capture(Base):
         self.assertEqual((got["b1"]["evidence"], [x["fix"] for x in got["b1"]["versions"]]), (["1", "9"], ["b", "c"]))
         self.assertEqual(self.capture("other, said differently", "9", "c"), "b1")
 
+    def test_compaction_keeps_the_staged_draft_on_its_text(self):
+        self.enroll()
+        first, second = self.capture("First", fix="same"), self.capture("Second", fix="same")
+        outdated = self.capture("Third", fix="old")
+        self.run_it("stage", "--lesson", second, "--name", "check-first", stdin=BODY)
+        self.run_it("compact", "--same", first, second)
+        self.assertEqual((self.state()["draft"]["lesson"], self.state()["draft"]["version"]), (first, 1))
+        self.assertEqual(self.answer(self.start("review"))[0], 0)
+        self.run_it("stage", "--lesson", outdated, "--name", "later", stdin=BODY)
+        self.capture("Third", fix="same")
+        self.capture("First", fix="old")
+        self.run_it("compact", "--same", first, outdated)
+        self.assertIn("lesson changed since staging", self.start("review")[2])
+
 
 class Policy(Base):
     def states(self):
@@ -200,6 +214,8 @@ class Policy(Base):
                                           (store / "policy.json").symlink_to(self.tmp / "p")),
                 "hard-linked policy": lambda: os.link(store / "policy.json", self.tmp / "p"),
                 "unknown lessons": lambda: (store / "lessons.json").write_text("{}"),
+                "draft without its lesson": lambda: (store / "lessons.json").write_text(json.dumps(
+                    dict(self.state(), lessons=[]))),
                 "broad store": lambda: store.chmod(0o750), "missing store": lambda: shutil.rmtree(store),
                 "linked store": lambda: (os.rename(store, self.tmp / "s"), store.symlink_to(self.tmp / "s")),
                 "no marker": lambda: self.git(self.src, "config", "--unset", KEY),
@@ -218,6 +234,9 @@ class Policy(Base):
         self.capture()
         self.stage()
         self.assertEqual(self.run_it("status"), "restricted\n")
+        env = dict(self.env, GIT_WORK_TREE=str(self.src))
+        elsewhere = subprocess.run(["sh", "-c", ACCEPT], cwd=self.sibling, env=env, capture_output=True, text=True)
+        self.assertIn(f"no proposal in {self.sibling}", elsewhere.stdout)
         kept = self.tmp / "kept"
         shutil.copytree(self.common, kept, symlinks=True)
         for name, change in {"control": lambda: None, **self.states()}.items():
@@ -366,9 +385,14 @@ class Publish(Base):
         self.assertFalse(out.samefile(aside))  # the killed review's leftover is unlinked, never written again
 
     def test_staging_refuses_each_forbidden_class_in_each_field(self):
+        for path in ("customer-ledger.csv", "imports/zeta/a.csv"):  # at the root, and a folder of its own
+            (self.src / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.src / path).write_text("")
+        self.git(self.src, "add", "customer-ledger.csv", "imports")
         cases = {
             "private term": ["zebra corp", "Zebra_Corp", "ZebraCorpDB", "zebra\ncorp", "ｚebra corp"],
             "source name or path": ["falcon-ledger", "FalconLedgerApp", "acme-corp", str(self.src), "src/engine/rates.py",
+                                    "customer-ledger.csv", "imports/zeta",
                                     "~/falcon_ledger", str(self.tmp / "home/person")],
             "secret-like": ["ghp_abc", "AKIAIOSFODNN7EXAMPLE", "sk-ant-x1", "a1" * 20, "password = hunter22"],
         }
@@ -393,7 +417,7 @@ class Instructions(unittest.TestCase):
             with self.subTest(skill=name):
                 headings = re.findall(r"^## (.*)$", text, re.M)
                 self.assertEqual(headings[0], "First: is this repo restricted?")
-                self.assertRegex(text.split("\n## ")[1], r"private_memory\.py (--repo <source> )?status\n")
+                self.assertRegex(text.split("\n## ")[1], r"private_memory\.py --repo <source> status\n")
         self.assertLess(ACCEPT.index(KEY), min(ACCEPT.index(c) for c in ("mv ", "git rm", "git commit")))
 
 

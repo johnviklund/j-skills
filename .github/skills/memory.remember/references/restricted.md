@@ -72,9 +72,9 @@ POLICY
 ```
 
 - `private_terms` lists words that must never leave. The checks also look for the names and paths of
-  this repo, its worktrees and its remotes, for tracked paths such as `src/rates.py` that the shared
-  clone lacks, and for common secret formats. They match text, not meaning, so read the preview. List a
-  top-level file name or a private host yourself when it must not leave.
+  this repo, its worktrees and its remotes, for the paths of tracked files and folders that the
+  shared clone lacks, and for common secret formats. They match text, not meaning, so read the preview.
+  List a one-word top folder, a nested file's bare name or a private host yourself when it must not leave.
 - `target` is the one clone a proposal may go to. `origin` must equal its `remote.origin.url`. Use
   `null` to allow none.
 - To change the policy, edit `jskills-private/policy.json`. The next command in any worktree follows it.
