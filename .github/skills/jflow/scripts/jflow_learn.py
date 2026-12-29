@@ -49,7 +49,7 @@ def clear(repo, env):
     found = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, env=env)
     if found.returncode:
         return False
-    common = Path(os.path.abspath(repo)) / os.fsdecode(found.stdout).rstrip("\n")
+    common = Path(os.path.realpath(repo)) / os.fsdecode(found.stdout).rstrip("\n")
     try:
         (common / "config").open("rb").close()
     except OSError:

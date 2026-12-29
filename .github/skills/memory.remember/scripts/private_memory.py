@@ -18,7 +18,7 @@ import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-KEY, STORE, FOLDER = "jskills.restrictedMemory", "jskills-private", "memory-proposals"
+KEY, STORE, FOLDER, SUFFIX = "jskills.restrictedMemory", "jskills-private", "memory-proposals", ".proposal.md"
 TEXT = ("applies", "cause", "fix")
 # Variables that point git at another repo or config than the one --repo names.
 GIT_LOCAL = {"GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_CONFIG",
@@ -52,7 +52,8 @@ def lines(text):
 # Where the state lives, and whether it is sound
 
 def common_dir(repo):
-    return Path(os.path.realpath(Path(os.path.abspath(repo)) / git(repo, "rev-parse", "--git-common-dir").rstrip("\n")))
+    # realpath first, as Git does: abspath would drop `link/..` before following the link
+    return Path(os.path.realpath(Path(os.path.realpath(repo)) / git(repo, "rev-parse", "--git-common-dir").rstrip("\n")))
 
 
 def exists(path):
@@ -74,6 +75,17 @@ def enrolled(common):
     need(values == ["true"], f"the restriction marker {KEY} is missing, repeated or not `true`")
     need(store, "the private store is missing")
     return True
+
+
+def check_place(common):
+    """Stop when a worktree holds the Git directory as ordinary files. Git itself skips anything under a `.git` name."""
+    top = git(common, "--git-dir=.", "config", "--get", "core.worktree", codes=(0, 1)).rstrip("\n")
+    top = top and os.path.realpath(common / top)
+    for p in (common, *common.parents):
+        if p.name == ".git":
+            return
+        inside = p != common and exists(p / ".git") and git(p, "rev-parse", "--is-inside-work-tree") == "true\n"
+        need(not inside and str(p) != top, "the Git directory lies in a worktree, where Git can track or remove the store")
 
 
 def owned(info, what):
@@ -122,15 +134,20 @@ def check_policy(p):
 
 def check_state(s):
     def version(v):
-        return shape(v, TEXT) and all(isinstance(x, str) for x in v.values()) and v["fix"].strip()
+        return (shape(v, (*TEXT, "evidence")) and all(isinstance(v[k], str) for k in TEXT) and v["fix"].strip()
+                and some_lines(v["evidence"]))
+
+    def some_lines(v):
+        return isinstance(v, list) and v and all(map(is_line, v))
 
     def lesson(l):
-        return (shape(l, ("id", "claims", "evidence", "versions", "active")) and is_line(l["id"])
-                and all(isinstance(l[k], list) and l[k] and all(map(is_line, l[k])) for k in ("claims", "evidence"))
+        return (shape(l, ("id", "claims", "versions", "active")) and is_line(l["id"]) and some_lines(l["claims"])
                 and isinstance(l["versions"], list) and l["versions"] and all(map(version, l["versions"]))
                 and (l["active"] is None or type(l["active"]) is int and 1 <= l["active"] <= len(l["versions"])))
 
-    ok = shape(s, ("v", "lessons", "draft")) and type(s["v"]) is int and s["v"] == 1 and isinstance(s["lessons"], list)
+    ok = shape(s, ("v", "lessons", "draft", "trees", "files")) and type(s["v"]) is int and s["v"] == 1
+    ok = ok and all(isinstance(s[k], list) for k in ("lessons", "trees", "files"))
+    ok = ok and all(isinstance(x, str) for x in s["trees"] + s["files"])
     ok = ok and all(map(lesson, s["lessons"])) and len({l["id"] for l in s["lessons"]}) == len(s["lessons"])
     d = ok and s["draft"]
     ok = ok and (d is None or shape(d, ("lesson", "version", "name", "body")) and type(d["version"]) is int
@@ -143,6 +160,7 @@ def check_state(s):
 def load(common):
     """The live policy and lessons, or Stop: nothing is guessed and there is no second place to look."""
     need(enrolled(common), "this repo is not restricted")
+    check_place(common)
     store = common / STORE
     info = os.lstat(store)
     need(stat.S_ISDIR(info.st_mode), "the private store is not an ordinary folder")
@@ -205,19 +223,47 @@ def add(old, new):
     old.extend(x for x in new if x not in old)
 
 
+def bare(version):
+    return {k: version[k] for k in TEXT}
+
+
+def put(lesson, new, start):
+    """Save the evidence of a fix on the version that holds it, looking from number `start` on, or as a new last
+    version. Evidence already saved for that same fix changes nothing. Returns where to look for the next one."""
+    held = [e for v in lesson["versions"] if bare(v) == bare(new) for e in v["evidence"]]
+    left = [e for e in new["evidence"] if e not in held]
+    if not left:
+        return start
+    n = next((n for n, v in enumerate(lesson["versions"], 1) if n >= start and bare(v) == bare(new)), None)
+    if n:
+        lesson["versions"][n - 1]["evidence"] += left
+        return n
+    lesson["versions"].append({**bare(new), "evidence": left})
+    return len(lesson["versions"])
+
+
 def merge(state, keep, dup):
     """Fold dup into keep and return True, or leave both when each has its own active text."""
     if dup["active"]:
-        if keep["active"] and keep["versions"][keep["active"] - 1] != dup["versions"][dup["active"] - 1]:
+        if keep["active"] and bare(keep["versions"][keep["active"] - 1]) != bare(dup["versions"][dup["active"] - 1]):
             return False
         if not keep["active"]:
             keep, dup = dup, keep  # the owner activated that claim and version number: both stay as they are
-    for k in ("claims", "evidence", "versions"):
-        add(keep[k], dup[k])
     d = state["draft"]
-    if d and d["lesson"] == dup["id"]:  # the draft follows its text; 0 keeps an outdated draft outdated
-        current = d["version"] == len(dup["versions"])
-        d.update(lesson=keep["id"], version=keep["versions"].index(dup["versions"][-1]) + 1 if current else 0)
+    source = d and next((l for l in (keep, dup) if l["id"] == d["lesson"]), None)
+    basis = source and d["version"] == len(source["versions"]) and bare(source["versions"][-1])
+    add(keep["claims"], dup["claims"])
+    replaced = {"versions": keep["versions"][:(keep["active"] or 1) - 1]}
+    for v in dup["versions"][:(dup["active"] or 1) - 1]:
+        put(replaced, v, 1)  # what the owner replaced there does not become pending here
+    if keep["active"]:
+        keep["versions"][:keep["active"] - 1] = replaced["versions"]
+        keep["active"] = len(replaced["versions"]) + 1
+    at = keep["active"] or 1  # an earlier version is replaced: evidence added there would hide a pending edit
+    for v in dup["versions"][(dup["active"] or 1) - 1:]:
+        at = put(keep, v, at)
+    if source:  # the draft follows its text; 0 keeps an outdated draft outdated
+        d.update(lesson=keep["id"], version=len(keep["versions"]) if basis == bare(keep["versions"][-1]) else 0)
     state["lessons"].remove(dup)
     return True
 
@@ -243,39 +289,73 @@ def url_parts(url):
     return [p for p in re.split(r"[/:]", re.sub(r"\.git/*$", "", url.rstrip("/"))) if p]
 
 
-def tracked(cwd):
-    """Every tracked file, and every folder path of two words or more: `src` alone is an ordinary word."""
-    top = git(cwd, "rev-parse", "--show-toplevel").rstrip("\n")
-    files = {f for f in git(top, "ls-files", "-z").split("\0") if f}
+def git_dir(repo):
+    return Path(os.path.realpath(git(repo, "rev-parse", "--absolute-git-dir").rstrip("\n")))
+
+
+def tracked(own):
+    """Every file in the index of this Git directory: a worktree that is missing on disk still has one."""
+    files = git(own, "--git-dir=.", "ls-files", "-z").encode("utf-8", "replace").decode("utf-8")
+    return {f for f in files.split("\0") if f}
+
+
+def paths(files):
+    """The files, and every folder path of two words or more: `src` alone is an ordinary word."""
     return files | {str(d) for f in files for d in Path(f).parents if len(words(str(d))) > 1}
 
 
-def source_names(common, repo, target):
+def checkout_of(repo):
+    """The top folder of this worktree as a list, empty in a bare repo."""
+    return lines(git(repo, "rev-parse", "--show-toplevel", codes=(0, 128)).encode("utf-8", "replace").decode("utf-8"))
+
+
+def remember_source(state, repo):
+    """Keep this worktree's folder and tracked files, for redaction only: both must outlive the worktree."""
+    add(state["trees"], checkout_of(repo))
+    state["files"] = sorted(tracked(git_dir(repo)).union(state["files"]))
+
+
+def source_names(common, repo, target, state):
     """The source's checkout, worktree and remote names, and its paths that the target does not have too."""
-    trees = [Path(l[9:]) for l in lines(git(repo, "worktree", "list", "--porcelain")) if l.startswith("worktree ")]
-    names = {str(common), *map(str, trees)}
+    listed = [l[9:] for l in lines(git(repo, "worktree", "list", "--porcelain")) if l.startswith("worktree ")]
+    trees = {*listed, *checkout_of(repo), *state["trees"]}  # a separate Git directory is listed instead of its checkout
+    names = {str(common), *trees}
     names |= {str(p) for p in [Path.home()] if len(words(str(p))) > 1}  # /root would refuse the word root
-    names |= {n for n in (re.sub(r"\.git$", "", t.name) for t in trees)
+    names |= {n for n in (re.sub(r"\.git$", "", Path(t).name) for t in trees)
               if re.search(r"[^\W\d_]", n) and n not in ("main", "master")}
     shared = set(url_parts(target["origin"]))
     for remote in lines(git(repo, "remote")):
         for url in urls(repo, remote):
             parts = url_parts(url)[-2:]
             names |= {url, "/".join(parts), *parts[-1:]} | (set(parts) - shared)
-    return {n for n in names | (tracked(repo) - tracked(target["checkout"])) if words(n)}
+    indexes = [common, *(g.parent for g in common.glob("worktrees/*/gitdir"))]
+    files = set(state["files"]).union(*map(tracked, indexes))
+    return {n for n in names | (paths(files) - paths(tracked(target["Git directory"]))) if words(n)}
+
+
+def spaced(text):
+    """The text, and again with its camel case split: AcmePayrollApp holds the name acme-payroll."""
+    plain = unicodedata.normalize("NFKC", text)
+    return plain + "\n" + re.sub(r"(?<=[a-z\d])(?=[A-Z])", " ", plain)
+
+
+def said_in(text, names):
+    """The names whose words this text says in a row."""
+    said = f" {' '.join(words(spaced(text)))} "
+    return {n for n in names if any(f" {sep.join(words(n))} " in said for sep in (" ", ""))}
 
 
 def refuse_private(policy, names, draft):
-    for field, text in (("file name", draft["name"]), ("text", draft["body"])):
-        plain = unicodedata.normalize("NFKC", text)
-        split = re.sub(r"(?<=[a-z\d])(?=[A-Z])", " ", plain)  # AcmePayrollApp holds the name acme-payroll
-        both = plain + "\n" + split
-        need(not any(has_term(both.casefold(), t) for t in policy["private_terms"]),
+    name, body = draft["name"], draft["body"]
+    ours = said_in(FOLDER, names) | said_in(SUFFIX, names)  # a source name equal to our own words says nothing private
+    path = relative(draft)
+    for field, text, found, secret in (
+            ("file name", path, said_in(path, names) - ours | said_in(name, names), name + SUFFIX),
+            ("text", body, said_in(body, names), body)):
+        need(not any(has_term(spaced(text).casefold(), t) for t in policy["private_terms"]),
              f"redaction: the {field} holds a private term")
-        said = f" {' '.join(words(both))} "
-        need(not any(f" {sep.join(words(n))} " in said for n in names for sep in (" ", "")),
-             f"redaction: the {field} holds a source name or path")
-        need(not SECRETS.search(plain), f"redaction: the {field} holds a secret-like value")
+        need(not found, f"redaction: the {field} holds a source name or path")
+        need(not SECRETS.search(unicodedata.normalize("NFKC", secret)), f"redaction: the {field} holds a secret-like value")
 
 
 def resolve(common, policy):
@@ -288,18 +368,41 @@ def resolve(common, policy):
     need(common_dir(path) != common, "the target is the restricted repo itself")
     need(urls(path, "origin") == [t["origin"]], "the target's origin does not match the policy")
     branch = git(path, "symbolic-ref", "-q", "--short", "HEAD", codes=(0, 1)).strip()
-    return {"checkout": path, "origin": t["origin"], "branch": branch or "(detached)"}
+    return {"checkout": path, "Git directory": str(git_dir(path)), "origin": t["origin"], "branch": branch or "(detached)"}
+
+
+@contextmanager
+def opened(target):
+    """The checkout and its Git directory as open folders. While they are open, no other folder can get their inodes."""
+    fds = {}
+    try:
+        for k in ("checkout", "Git directory"):
+            fds[k] = os.open(target[k], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        yield fds
+    finally:
+        for fd in fds.values():
+            os.close(fd)
+
+
+def last_check(common, seen, target, fds):
+    """Right before the write, after all slow work: the permission and the clone are still the ones just checked."""
+    there = resolve(common, seen[0])
+    for k in target:
+        need(there[k] == target[k], f"mismatch: the target {k} changed after the preview")
+    need(load(common) == seen, "mismatch: the policy changed during the last check: review again")
+    for k, fd in fds.items():
+        need(os.path.samestat(os.stat(target[k]), os.fstat(fd)), f"mismatch: the target {k} was replaced after the preview")
 
 
 def outgoing(common, repo, policy, state):
-    """Every check on the staged draft against live state, at staging, at preview and right before the
-    write. Returns the draft and the resolved target."""
+    """Every check on the staged draft against live state, at staging, at preview and after the decision.
+    Returns the draft and the resolved target."""
     draft = state["draft"]
     need(draft, "nothing is staged")
     lesson = find(state, draft["lesson"])
     need(draft["version"] == len(lesson["versions"]), "the lesson changed since staging: stage again")
     target = resolve(common, policy)
-    refuse_private(policy, source_names(common, repo, target), draft)
+    refuse_private(policy, source_names(common, repo, target, state), draft)
     need(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", draft["name"]), "the file name must be lowercase letters, digits and hyphens")
     bad = {unicodedata.category(c) for c in draft["body"] if c not in "\n\t"} & {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
     need(draft["body"].strip() and not bad, "the text is empty or holds invisible or control characters")
@@ -307,7 +410,7 @@ def outgoing(common, repo, policy, state):
 
 
 def relative(draft):
-    return f"{FOLDER}/{draft['name']}.proposal.md"
+    return f"{FOLDER}/{draft['name']}{SUFFIX}"
 
 
 def open_folder(top, create):
@@ -328,37 +431,31 @@ def open_folder(top, create):
     return fd, made
 
 
-def place(store, target, draft, write):
-    """Refuse an unsafe or taken path; with write, link the finished file into it in one step."""
-    top = os.open(target["checkout"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+def place(top, draft, finished=None):
+    """Refuse an unsafe or taken path in the open checkout; link the finished file into it in one step."""
     folder, made, done = None, False, False
     name = os.path.basename(relative(draft))
     try:
-        folder, made = open_folder(top, write)
+        folder, made = open_folder(top, bool(finished))
         if folder is None:
             return
         held = os.listdir(folder)
         need(".git" not in held, f"unsafe target: {FOLDER} is another Git repo")
         need(name not in held, "unsafe target: that file already exists")
-        if write:
-            tmp = store / "outgoing.tmp"
-            fresh(tmp, draft["body"].encode("utf-8"), 0o644)
+        if finished:
             try:
-                os.link(tmp, name, dst_dir_fd=folder)
+                os.link(finished, name, dst_dir_fd=folder)
                 done = True
             except FileExistsError:
                 raise Stop("unsafe target: that file already exists") from None
             except OSError:
                 raise Stop("cannot link into the target: it must be writable and on the store's filesystem") from None
-            finally:
-                tmp.unlink()
             os.fsync(folder)
     finally:
         if folder is not None:
             os.close(folder)
         if made and not done:
             os.rmdir(FOLDER, dir_fd=top)
-        os.close(top)
 
 
 def confirm(action):
@@ -387,11 +484,14 @@ def status(a, common):
 
 def enroll(a, common):
     need(not enrolled(common), "already restricted: edit policy.json in the private store")
+    check_place(common)
     policy = check_policy(parse(sys.stdin.buffer.read(), "the policy"))
+    state = {"v": 1, "lessons": [], "draft": None, "trees": [], "files": []}
+    remember_source(state, a.repo)
     store = common / STORE
     store.mkdir(mode=0o700)
     save(store, "policy.json", policy)
-    save(store, "lessons.json", {"v": 1, "lessons": [], "draft": None})
+    save(store, "lessons.json", state)
     # Last, so a stop before this line leaves a store without a marker, which every command refuses.
     git(common, "config", "--file", str(common / "config"), KEY, "true")
     load(common)
@@ -404,33 +504,34 @@ def capture(a, common):
          and is_line(given["lesson"]) and is_line(given["evidence"])
          and all(isinstance(given.get(k, ""), str) for k in TEXT) and given["fix"].strip(),
          "the lesson needs one-line lesson and evidence, a fix, and optionally applies and cause")
-    version = {k: given.get(k, "").strip() for k in TEXT}
+    version = {**{k: given.get(k, "").strip() for k in TEXT}, "evidence": [given["evidence"].strip()]}
     with locked(common) as (_, state):
+        before = json.dumps(state)
         claim = given["lesson"].strip()
         lesson = next((l for l in state["lessons"] if same(claim) in map(same, l["claims"])), None)
         if not lesson:
-            lesson = {"id": secrets.token_hex(4), "claims": [claim], "evidence": [], "versions": [], "active": None}
+            lesson = {"id": secrets.token_hex(4), "claims": [claim], "versions": [], "active": None}
             state["lessons"].append(lesson)
-        before = json.dumps(lesson)
-        add(lesson["evidence"], [given["evidence"].strip()])
-        add(lesson["versions"], [version])
-        if json.dumps(lesson) != before:
+        put(lesson, version, len(lesson["versions"]))  # an older fix that comes back is a new edit
+        remember_source(state, a.repo)
+        if json.dumps(state) != before:
             save(common / STORE, "lessons.json", state)
     print(f"saved privately: {lesson['id']}")
 
 
 def show(lesson, n):
     print(f"\n## {lesson['claims'][0]}\nid {lesson['id']} · version {n}"
-          + "".join(f"\n{k}: {v}" for k, v in lesson["versions"][n - 1].items() if v))
+          + "".join(f"\n{k}: {v}" for k, v in bare(lesson["versions"][n - 1]).items() if v))
 
 
 def listing(a, common):
     _, state = load(common)
     for l in state["lessons"]:
-        print(f"\n# {l['id']} · {' / '.join(l['claims'])}\nevidence: {' · '.join(l['evidence'])}")
+        proof = dict.fromkeys(e for v in l["versions"] for e in v["evidence"])
+        print(f"\n# {l['id']} · {' / '.join(l['claims'])}\nevidence: {' · '.join(proof)}")
         for n, v in enumerate(l["versions"], 1):
             label = "active" if n == l["active"] else "pending" if n > (l["active"] or 0) else "replaced"
-            print(f"version {n} · {label}" + "".join(f"\n  {k}: {x}" for k, x in v.items() if x))
+            print(f"version {n} · {label}" + "".join(f"\n  {k}: {x}" for k, x in bare(v).items() if x))
     if state["draft"]:
         print(f"\nstaged for review: {relative(state['draft'])}, from {state['draft']['lesson']}")
 
@@ -447,12 +548,12 @@ def activate(a, common):
     _, state = load(common)
     lesson = find(state, a.id)
     need(1 <= a.version <= len(lesson["versions"]), "no such version")
-    seen = lesson["claims"][0], lesson["versions"][a.version - 1]
+    seen = [lesson["claims"][0], bare(lesson["versions"][a.version - 1])]
     show(lesson, a.version)
     confirm("reuse this version in local sessions")
     with locked(common) as (_, state):
         lesson = find(state, a.id)
-        need(seen == (lesson["claims"][0], *lesson["versions"][a.version - 1:a.version]), "the lesson changed: look again")
+        need(seen == [lesson["claims"][0], *map(bare, lesson["versions"][a.version - 1:a.version])], "the lesson changed: look again")
         lesson["active"] = a.version
         save(common / STORE, "lessons.json", state)
     print("active for local reuse; nothing may leave this clone")
@@ -494,26 +595,31 @@ def stage(a, common):
 def review(a, common):
     attended()
     draft, target = outgoing(common, a.repo, *load(common))
-    place(common / STORE, target, draft, write=False)
-    data, edge = draft["body"].encode("utf-8"), secrets.token_hex(3)  # the text cannot fake this edge
-    print(f"Checkout: {target['checkout']}\nBranch:   {target['branch']}\nOrigin:   {target['origin']}\n"
-          f"File:     {relative(draft)}\nText:     {len(data)} bytes\n\n--- begin {edge} ---")
-    sys.stdout.flush()
-    sys.stdout.buffer.write(data)
-    print(f"--- end {edge} ---")
-    confirm("write exactly this file there")
-    with locked(common) as (policy, state):
-        now = state["draft"]
-        need(now, "nothing is staged any more: review again")
-        need(now["body"] == draft["body"], "mismatch: the text changed after the preview")
-        need(now["name"] == draft["name"], "mismatch: the file name changed after the preview")
-        now, there = outgoing(common, a.repo, policy, state)
-        need(now == draft, "mismatch: the draft changed after the preview")
-        for k in target:
-            need(there[k] == target[k], f"mismatch: the target {k} changed after the preview")
-        place(common / STORE, target, draft, write=True)
-        state["draft"] = None
-        save(common / STORE, "lessons.json", state)
+    with opened(target) as fds:
+        place(fds["checkout"], draft)
+        data, edge = draft["body"].encode("utf-8"), secrets.token_hex(3)  # the text cannot fake this edge
+        print(f"Checkout: {target['checkout']}\nBranch:   {target['branch']}\nOrigin:   {target['origin']}\n"
+              f"File:     {relative(draft)}\nVersion:  {draft['version']} of the lesson\nText:     {len(data)} bytes\n\n"
+              f"--- begin {edge} ---")
+        sys.stdout.flush()
+        sys.stdout.buffer.write(data)
+        print(f"--- end {edge} ---")
+        confirm(f"write exactly this file there, for version {draft['version']}")
+        with locked(common) as seen:
+            now = seen[1]["draft"]
+            need(now, "nothing is staged any more: review again")
+            need(now["body"] == draft["body"], "mismatch: the text changed after the preview")
+            need(now["name"] == draft["name"], "mismatch: the file name changed after the preview")
+            need(outgoing(common, a.repo, *seen)[0] == draft, "mismatch: the draft changed after the preview")
+            store = common / STORE
+            tmp = store / "outgoing.tmp"
+            fresh(tmp, data, 0o644)
+            try:
+                last_check(common, seen, target, fds)
+                place(fds["checkout"], draft, tmp)
+            finally:
+                tmp.unlink()
+            save(store, "lessons.json", {**seen[1], "draft": None})
     print(f"written: {relative(draft)}. It is not committed, pushed or installed")
 
 

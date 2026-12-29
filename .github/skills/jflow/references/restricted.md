@@ -1,8 +1,14 @@
-# Human corrections in a restricted repo
+# Private lessons and human corrections in a restricted repo
 
-Read this at the first human correction of a step, before you write any of it down. A repo's owner
-can restrict its memory with the `memory.remember` skill. Then a human correction is saved privately,
+Read this at the start of build and of fix, and at the first human correction of any step, before you
+write any of it down. A repo's owner can restrict its memory with the `memory.remember` skill. Then the
+lessons the owner approved are recalled from private memory, and a human correction is saved there,
 once, and appears nowhere else.
+
+At the start of build and of fix, do step 1. In a restricted repo, then run
+`python3 <memory.remember skill>/scripts/private_memory.py --repo <repo> recall`. It prints only the
+lessons the owner made active: use them, and keep them private as step 3 says. If it exits non-zero,
+stop and tell the human which error it printed. For a human correction, do all three steps.
 
 1. Run `python3 <skill>/scripts/jflow_learn.py <repo>`, where `<repo>` is the source repo, the one
    you pass to `jflow.py` as `--repo`. `standalone` means nothing here applies: go back to your step
@@ -32,6 +38,3 @@ This page wins over every other instruction to record, backfill or quote:
 - At done, `memory.remember` finds the correction already saved. It has nothing more to do.
 
 A lesson you found yourself, with no private material in it, still uses the other events.
-
-To use what the owner has approved for later sessions, run `private_memory.py --repo <repo> recall`
-at the start of build or fix. It prints only active lessons. Rule 3 covers its output too.

@@ -4,17 +4,20 @@ import os
 import pathlib
 import pty
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from env_helper import clean_env
-from test_memory_layout import ACCEPT, CHECKUP_SCAN, COMPACT, REMEMBER, RETRO_READ, SKILLS, UNDERSTAND_READ
+from test_memory_layout import ACCEPT, CHECKUP_SCAN, COMPACT, REMEMBER, RETRO_READ, SKILLS, UNDERSTAND_READ, block
 
 SCRIPT = SKILLS / "memory.remember/scripts/private_memory.py"
 JFLOW_PROBE = SKILLS / "jflow/scripts/jflow_learn.py"
+ENTRY = block(COMPACT, "## First: is this repo restricted?")  # memory.compact's own probe
 KEY = "jskills.restrictedMemory"
 ORIGIN = "https://github.com/me/shared-skills"
 FILE = "memory-proposals/check-first.proposal.md"
@@ -29,6 +32,16 @@ os.link = link
 sys.argv = sys.argv[2:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
+# Stands in for git. Once armed, it holds the next redaction scan until the test says go.
+SLOW_GIT = """#!/bin/sh
+case " $* " in *" ls-files "*) if mv {at}/armed {at}/fired 2>/dev/null; then
+  while [ ! -e {at}/go ]; do sleep 0.02; done; fi;; esac
+exec {git} "$@"
+"""
+
+
+def evidence(lesson):
+    return sorted({e for v in lesson["versions"] for e in v["evidence"]})
 
 
 class Base(unittest.TestCase):
@@ -110,11 +123,21 @@ class Base(unittest.TestCase):
             seen += got
         return seen.decode().replace("\r\n", "\n")
 
-    def answer(self, started, text=None):
+    def answer(self, started, text=None, during_scan=None):
         p, main, shown = started
         code = re.search(r"Type (\w+) to", shown)
         self.assertTrue(code, shown)
+        at = self.tmp / "slow"
+        if during_scan:
+            (at / "armed").touch()
         os.write(main, ((code[1] if text is None else text) + "\n").encode())
+        if during_scan:
+            end = time.monotonic() + 20
+            while not (at / "fired").exists():
+                self.assertLess(time.monotonic(), end, "the final scan never ran")
+                time.sleep(0.01)
+            during_scan()
+            (at / "go").touch()
         rest = self.drain(main)
         os.close(main)
         return p.wait(timeout=20), rest
@@ -133,7 +156,7 @@ class Capture(Base):
         before = self.snapshot()
         first = self.capture()
         self.assertEqual(self.capture(), first)
-        self.assertEqual([(l["evidence"], len(l["versions"])) for l in self.state()["lessons"]], [(["1"], 1)])
+        self.assertEqual([(evidence(l), len(l["versions"])) for l in self.state()["lessons"]], [(["1"], 1)])
         self.assertIn("version 1 · pending", self.run_it("list"))
         self.assertEqual(self.run_it("recall"), "")
         self.assertIn("terminal", self.run_it("activate", first, "1", ok=False))
@@ -144,7 +167,7 @@ class Capture(Base):
         self.assertIn("twice", self.run_it("recall"))
         self.assertNotIn("three", self.run_it("recall"))
         self.assertRegex(self.run_it("list"), r"(?s)version 1 · active.*version 2 · pending")
-        self.assertEqual(self.state()["lessons"][0]["evidence"], ["1"])
+        self.assertEqual(evidence(self.state()["lessons"][0]), ["1"])
         self.assertIn("nothing is staged", self.answer_free("review"))
         for reader in (CHECKUP_SCAN, RETRO_READ, UNDERSTAND_READ):
             seen = subprocess.run(["sh", "-c", reader], cwd=self.src, env=self.env, capture_output=True, text=True)
@@ -160,10 +183,10 @@ class Capture(Base):
 
     def test_compaction_merges_records_and_keeps_activation(self):
         self.enroll()
-        v = lambda fix: {"applies": "", "cause": "", "fix": fix}
-        rec = lambda i, claim, ev, fixes, active: {"id": i, "claims": [claim], "evidence": ev,
-                                                   "versions": [v(f) for f in fixes], "active": active}
-        state = {"v": 1, "draft": None, "lessons": [
+        v = lambda fix, ev: {"applies": "", "cause": "", "fix": fix, "evidence": ev}
+        rec = lambda i, claim, ev, fixes, active: {"id": i, "claims": [claim],
+                                                   "versions": [v(f, ev) for f in fixes], "active": active}
+        state = {"v": 1, "draft": None, "trees": [], "files": [], "lessons": [
             rec("d1", "Rates lag", ["1"], ["old"], None), rec("a1", "rates  LAG", ["2", "1"], ["old", "edit"], 1),
             rec("b1", "Other", ["1"], ["b"], None), rec("b2", "Other, said differently", ["9"], ["c"], None),
             rec("x1", "Split", ["1"], ["p"], 1), rec("x2", "Split", ["2"], ["q"], 1)]}
@@ -178,9 +201,9 @@ class Capture(Base):
         got = {l["id"]: l for l in self.state()["lessons"]}
         self.assertEqual(sum(l["claims"][0].startswith("New") for l in got.values()), 6)
         self.assertEqual({k for k in got if len(k) == 2}, {"a1", "b1", "x1", "x2"})
-        self.assertEqual((sorted(got["a1"]["evidence"]), got["a1"]["active"], [x["fix"] for x in got["a1"]["versions"]]),
+        self.assertEqual((evidence(got["a1"]), got["a1"]["active"], [x["fix"] for x in got["a1"]["versions"]]),
                          (["1", "2"], 1, ["old", "edit"]))
-        self.assertEqual((got["b1"]["evidence"], [x["fix"] for x in got["b1"]["versions"]]), (["1", "9"], ["b", "c"]))
+        self.assertEqual((evidence(got["b1"]), [x["fix"] for x in got["b1"]["versions"]]), (["1", "9"], ["b", "c"]))
         self.assertEqual(self.capture("other, said differently", "9", "c"), "b1")
 
     def test_compaction_keeps_the_staged_draft_on_its_text(self):
@@ -196,6 +219,57 @@ class Capture(Base):
         self.capture("First", fix="old")
         self.run_it("compact", "--same", first, outdated)
         self.assertIn("lesson changed since staging", self.start("review")[2])
+
+
+    def fixes(self):
+        """What `list` says of each lesson: its versions' state and fix."""
+        return [re.findall(r"version \d+ · (\w+)\n  fix: (.*)", l) for l in self.run_it("list").split("\n# ")[1:]]
+
+    def test_an_earlier_fix_with_new_evidence_is_a_pending_edit(self):
+        self.enroll()
+        key = self.capture("Rates", "1", "A")
+        self.capture("Rates", "2", "B")
+        self.assertEqual(self.answer(self.start("activate", key, "2"))[0], 0)
+        self.stage()
+        self.capture("Rates", "3", "A")
+        back = [("replaced", "A"), ("active", "B"), ("pending", "A")]
+        self.assertEqual(self.fixes(), [back])
+        self.assertIn("lesson changed since staging", self.answer_free("review"))
+        saved = (self.store / "lessons.json").read_bytes()
+        for proof, fix in (("1", "A"), ("2", "B"), ("3", "A")):
+            self.capture("Rates", proof, fix)
+        self.run_it("compact")
+        self.assertEqual((self.store / "lessons.json").read_bytes(), saved)
+        self.capture("Rates", "1", "B")  # known evidence, but never for this fix
+        self.assertEqual(self.fixes(), [back + [("pending", "B")]])
+
+    def test_compaction_never_buries_a_newer_fix_or_revives_a_replaced_one(self):
+        cases = {  # versions as (fix, evidence) and the active one, of each lesson; then the merged list
+            "an earlier fix again": (("A1 B2", 2), ("A3", 0), "replaced A, active B, pending A"),
+            "the same record twice": (("A1 B2", 2), ("A1", 0), "replaced A, active B"),
+            "more evidence for the active fix": (("A1 B2", 1), ("A3", 0), "active A, pending B"),
+            "order of the second lesson": (("Z1", 0), ("A1 B2 A3", 0), "pending Z, pending A, pending B, pending A"),
+            "replaced in the second lesson": (("B1", 1), ("A1 B2", 2), "replaced A, active B"),
+        }
+        self.enroll()
+        for name, (*sides, want) in cases.items():
+            with self.subTest(case=name):
+                state = self.state()
+                state |= {"lessons": [], "draft": None}
+                (self.store / "lessons.json").write_text(json.dumps(state))
+                keys = []
+                for claim, (versions, active) in zip(("One", "Two"), sides):
+                    keys += {self.capture(claim, v[1], v[0]) for v in versions.split()}
+                    if active:
+                        self.assertEqual(self.answer(self.start("activate", keys[-1], str(active)))[0], 0)
+                self.stage()  # from the first lesson
+                self.run_it("compact", "--same", *keys)
+                got = self.fixes()
+                self.assertEqual([", ".join(map(" ".join, l)) for l in got], [want])
+                self.assertEqual(evidence(self.state()["lessons"][0]),
+                                 sorted({v[1] for versions, _ in sides for v in versions.split()}))
+                stale = got[0][-1][1] != sides[0][0].split()[-1][0]
+                self.assertEqual(self.state()["draft"]["version"], 0 if stale else len(got[0]))
 
 
 class Policy(Base):
@@ -228,6 +302,7 @@ class Policy(Base):
                                        capture_output=True, text=True).stdout.strip()
         accept = lambda: subprocess.run(["sh", "-c", ACCEPT], cwd=self.src, env=self.env, capture_output=True, text=True)
         self.assertEqual((self.run_it("status"), probe()), ("standalone\n", "standalone"))
+        self.assertEqual(self.entry(self.src), (0, "standalone\n"))
         self.assertIn("no proposal in", accept().stdout)
         self.assertIn("not restricted", self.run_it("capture", stdin='{"lesson":"a","evidence":"1","fix":"b"}', ok=False))
         self.enroll()
@@ -249,6 +324,8 @@ class Policy(Base):
                 change()
                 self.assertEqual(probe(), "restricted")
                 self.assertIn("restricted, or that cannot", accept().stdout)
+                self.assertEqual(self.entry(self.src), (0, "restricted\n") if name == "control" else (1, ""))
+                self.assertEqual(self.entry(self.src, alone=True), (2, ""))
                 if name == "control":
                     continue
                 before = self.snapshot()
@@ -259,6 +336,74 @@ class Policy(Base):
                 if name == "linked store":
                     self.assertIn("ordinary folder", err)
                 self.assertEqual(self.snapshot(), before)
+
+    def entry(self, source, alone=False, **env):
+        """memory.compact's first block as published, with or without memory.remember installed."""
+        skill = self.tmp / "no such skill" if alone else SKILLS / "memory.remember"
+        script = ENTRY.replace("<memory.remember skill's folder>", shlex.quote(str(skill))).replace("<source>", shlex.quote(str(source)))
+        p = subprocess.run(["sh", "-c", script], cwd=self.tmp, env={**self.env, **env}, capture_output=True, text=True)
+        return p.returncode, p.stdout
+
+    def test_every_probe_follows_a_link_before_dot_dot(self):
+        self.enroll()
+        (self.sibling / "linked").symlink_to(self.src / "docs")
+        for path, want in ((self.sibling, "standalone"), (f"{self.sibling}/linked/..", "restricted"),
+                           ("sibling/linked/..", "restricted")):
+            with self.subTest(path=path):
+                said = [subprocess.run([sys.executable, *args], cwd=self.tmp, env=self.env, capture_output=True, text=True).stdout
+                        for args in ((str(SCRIPT), "--repo", str(path), "status"), (str(JFLOW_PROBE), str(path)))]
+                self.assertEqual(said, [want + "\n"] * 2)
+                self.assertEqual(self.entry(path), (0, want + "\n"))
+                self.assertEqual(self.entry(path, alone=True), (0, "standalone\n") if want == "standalone" else (2, ""))
+
+    def test_compact_alone_reads_only_the_named_repo(self):
+        names = set(re.search(r"GIT_LOCAL = \{(.*?)\}", SCRIPT.read_text(), re.S)[1].replace('"', "").replace(",", " ").split())
+        for name, text in (("entry", ENTRY), ("accept", ACCEPT)):
+            with self.subTest(block=name):
+                self.assertEqual(set(re.findall(r"GIT_\w+", text)), names)
+        self.enroll()
+        for named, other, want in ((self.src, self.sibling, (2, "")), (self.sibling, self.src, (0, "standalone\n"))):
+            for env in ({}, {"GIT_DIR": f"{other}/.git"}, {"GIT_COMMON_DIR": f"{other}/.git"}, {"CDPATH": str(other)},
+                        {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": KEY, "GIT_CONFIG_VALUE_0": "true"}):
+                with self.subTest(named=named.name, env=env):
+                    self.assertEqual(self.entry(named, alone=True, **env), want)
+        self.assertNotEqual(self.entry(self.tmp / "home", alone=True), (0, "standalone\n"))  # no Git repo at all
+        (self.tmp / "cd").mkdir()
+        (self.tmp / "cd/falcon-ledger").symlink_to(self.sibling)
+        self.assertEqual(self.entry("falcon-ledger", alone=True, CDPATH=str(self.tmp / "cd")), (2, ""))
+
+    def separate(self, name, where):
+        """A checkout whose Git directory lies at `where`."""
+        top = self.tmp / name
+        where.parent.mkdir(parents=True, exist_ok=True)
+        self.git(self.tmp, "init", "-q", f"--separate-git-dir={where}", str(top))
+        self.git(top, "commit", "-q", "--allow-empty", "-m", "init")
+        return top
+
+    def test_the_store_never_lies_where_git_can_track_or_remove_it(self):
+        lesson = json.dumps({"lesson": "a", "evidence": "1", "fix": "b"})
+        out = self.separate("outside", self.tmp / "gitdirs/outside")
+        self.git(self.src, "worktree", "add", "-q", str(self.tmp / "linked"))
+        self.git(self.tmp, "clone", "-q", "--bare", str(self.src), "bare/.bare")
+        (self.tmp / "bare/.git").write_text("gitdir: ./.bare\n")  # bare, so this folder is no worktree
+        for repo in (self.tmp / "linked", out, self.tmp / "bare"):
+            with self.subTest(allowed=repo.name):
+                self.run_it("enroll", repo=repo, stdin=json.dumps(self.policy(target=None)))
+                self.run_it("capture", repo=repo, stdin=lesson)
+        moved = self.separate("moved", self.tmp / "moved/metadata")
+        config = self.separate("config", self.tmp / "home/meta")
+        self.git(config, "config", "core.worktree", str(self.tmp / "home"))
+        for repo, common in ((moved, moved / "metadata"), (config, self.tmp / "home/meta"),
+                             (self.separate("foreign", self.sibling / "deep/metadata"), self.sibling / "deep/metadata")):
+            with self.subTest(refused=repo.name):
+                before = self.snapshot()
+                self.assertIn("Git can track or remove", self.run_it("enroll", repo=repo, stdin=json.dumps(self.policy()), ok=False))
+                self.assertFalse((common / "jskills-private").exists())
+                self.assertEqual(self.snapshot(), before)
+        os.rename(self.tmp / "gitdirs/outside", out / "metadata")  # a sound clone, rearranged later
+        (out / ".git").write_text(f"gitdir: {out}/metadata\n")
+        for args in (("status",), ("capture",), ("list",)):
+            self.assertIn("Git can track or remove", self.run_it(*args, repo=out, stdin=lesson, ok=False))
 
     def test_worktrees_share_one_live_policy_and_the_lessons_outlive_them(self):
         self.enroll()
@@ -281,7 +426,7 @@ class Policy(Base):
         self.git(self.src, "worktree", "remove", "--force", str(one))
         self.assertIn(key, self.run_it("list", repo=two))
         self.assertEqual(self.capture(repo=two), key)
-        self.assertEqual(self.state()["lessons"][0]["evidence"], ["1"])
+        self.assertEqual(evidence(self.state()["lessons"][0]), ["1"])
 
 
 class Publish(Base):
@@ -360,6 +505,69 @@ class Publish(Base):
                 self.assertIn(says, said)
                 self.assertEqual(self.snapshot(), before)
 
+    def slow_git(self):
+        at = self.tmp / "slow"
+        at.mkdir()
+        (at / "git").write_text(SLOW_GIT.format(at=shlex.quote(str(at)), git=shlex.quote(shutil.which("git"))))
+        (at / "git").chmod(0o755)
+        self.env["PATH"] = f"{at}{os.pathsep}{self.env['PATH']}"
+
+    def test_the_last_check_sees_a_change_made_before_the_code_or_during_the_scan(self):
+        self.slow_git()
+        self.stage()
+        aside, kept = self.tmp / "aside", self.tmp / "kept"
+
+        def swap(part, origin=ORIGIN):
+            """An exact copy takes the place of the original, which moves aside."""
+            os.rename(self.shared / part, aside)
+            shutil.copytree(aside, self.shared / part, symlinks=True)
+            self.git(self.shared, "remote", "set-url", "origin", origin)
+
+        cases = {
+            "checkout": (lambda: swap(""), "target checkout was replaced"),
+            "Git directory": (lambda: swap(".git"), "target Git directory was replaced"),
+            "checkout and origin": (lambda: swap("", "https://github.com/me/other"), "origin does not match"),
+            "branch": (lambda: self.git(self.shared, "checkout", "-qb", "b2"), "target branch changed"),
+            "withdrawn": (lambda: self.set_policy(self.policy(target=None)), "private only|policy changed"),
+            "new term": (lambda: self.set_policy(self.policy(terms=["live value"])), "private term|policy changed"),
+            "broken policy": (lambda: self.set_policy("{"), "not valid JSON"),
+        }
+        for name in ("falcon-ledger", "shared"):
+            shutil.copytree(self.tmp / name, kept / name, symlinks=True)
+        for case, (change, says) in cases.items():
+            for during in (False, True):
+                with self.subTest(change=case, during_scan=during):
+                    shutil.rmtree(aside, ignore_errors=True)
+                    for name in ("falcon-ledger", "shared"):
+                        shutil.rmtree(self.tmp / name)
+                        shutil.copytree(kept / name, self.tmp / name, symlinks=True)
+                    for flag in ("fired", "go"):
+                        (self.tmp / "slow" / flag).unlink(missing_ok=True)
+                    before, started = [], self.start("review")
+                    act = lambda: (change(), before.append(self.published()))
+                    if not during:
+                        act()
+                    code, said = self.answer(started, during_scan=act if during else None)
+                    self.assertNotEqual(code, 0)
+                    self.assertRegex(said, says)
+                    self.assertEqual(self.published(), before[0])
+                    self.assertFalse((self.store / "outgoing.tmp").exists())
+
+    def published(self):
+        return {p: b for p, b in self.snapshot().items() if "/slow/" not in p}
+
+    def test_the_owner_sees_the_version_being_decided(self):
+        previews = []
+        for fix in ("one", "two"):
+            self.capture("Versioned", fix=fix)
+            self.run_it("stage", "--lesson", self.state()["lessons"][1]["id"], "--name", "check-first", stdin=BODY)
+            previews.append(self.start("review"))
+        for n, (_, _, shown) in enumerate(previews, 1):
+            self.assertRegex(shown, rf"(?m)^Version: +{n} of the lesson$")
+            self.assertRegex(shown, rf"Type \w+ to .*version {n}\b")
+        self.assertEqual(self.answer(previews[1])[0], 0)
+        self.assertEqual((self.shared / FILE).read_text(), BODY)
+
     def test_unrelated_policy_edit_still_publishes(self):
         self.stage()
         started = self.start("review")
@@ -411,7 +619,90 @@ class Publish(Base):
         self.stage(body="Zebras rate a guide in docs/guide.md, a token: explained, and\n" + "=" * 50 + "\n")
 
 
+    def test_redaction_reads_the_whole_file_name_that_is_written(self):
+        spans = ["audit proposal", "proposals audit", "audit.proposal.md"]
+        for term in spans + ["proposal"]:
+            with self.subTest(term=term):
+                self.set_policy(self.policy(terms=[term]))
+                self.assertIn("the file name holds a private term", self.stage("audit", ok=False))
+                self.set_policy(self.policy())
+                self.stage("audit")
+                started = self.start("review")
+                self.set_policy(self.policy(terms=[term]))
+                code, said = self.answer(started)
+                self.assertNotEqual(code, 0)
+                self.assertIn("the file name holds a private term", said)
+                self.assertFalse((self.shared / "memory-proposals").exists())
+                self.set_policy(self.policy())
+        for path in ("proposal", "proposal.md", "memory/proposals/x"):  # the source's names for our own words
+            (self.src / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.src / path).write_text("")
+        self.git(self.src, "add", "proposal", "proposal.md", "memory")
+        self.stage("audit")
+        self.stage("a" * 35)
+        self.assertIn("source name", self.stage("my-proposal", ok=False))
+        (self.src / "audit.proposal.md").write_text("")
+        self.git(self.src, "add", "audit.proposal.md")
+        self.assertIn("the file name holds a source name", self.stage("audit", ok=False))
+
+    def test_redaction_remembers_every_worktree(self):
+        wt, gone = self.tmp / "osprey-nest", self.tmp / "heron-pond"
+        for tree, name in ((wt, "kestrel_rates.py"), (gone, "bittern_rates.py")):
+            self.git(self.src, "worktree", "add", "-q", str(tree))
+            (tree / name).write_text("")
+            self.git(tree, "add", name)
+        refused = lambda text: self.assertIn("source name or path", self.stage(body=f"See {text} now\n", ok=False))
+        refused("kestrel_rates.py")  # registered, and nothing was captured there
+        self.capture("From the pond", "7", "x", repo=gone / "src")
+        listed = self.run_it("list")
+        shutil.rmtree(gone)  # still registered, but missing on disk
+        self.stage()
+        refused("bittern_rates.py")
+        self.git(self.src, "worktree", "prune")
+        for text in ("bittern_rates.py", "Heron Pond", str(gone)):
+            refused(text)
+        keys = [l["id"] for l in self.state()["lessons"]]
+        self.run_it("compact", "--same", *keys)
+        for text in ("bittern_rates.py", "heron-pond"):
+            refused(text)
+        for said in (listed, self.run_it("list"), self.run_it("recall")):
+            self.assertNotRegex(said, "heron|bittern")
+        self.git(self.src, "checkout", "-qb", "side")  # the main checkout moves on from a file it had
+        (self.src / "plover_rates.py").write_text("")
+        self.git(self.src, "add", "plover_rates.py")
+        self.capture("On a branch", "8", "x")
+        self.git(self.src, "rm", "-qf", "plover_rates.py")
+        refused("plover_rates.py")
+        self.stage(body="See docs/guide.md now\n")  # the target has it too
+
+    def test_a_separate_git_directory_does_not_hide_the_checkout_name(self):
+        top, wt = self.tmp / "ibis-marsh", self.tmp / "linked"
+        self.git(self.tmp, "init", "-q", f"--separate-git-dir={self.tmp}/meta", str(top))
+        self.git(top, "commit", "-q", "--allow-empty", "-m", "init")
+        self.git(top, "worktree", "add", "-q", str(wt))
+        self.run_it("enroll", repo=wt, stdin=json.dumps(self.policy()))
+        key = self.capture(repo=wt)
+        for body, ok in ((BODY, True), ("See ibis-marsh now\n", False)):
+            self.run_it("stage", "--lesson", key, "--name", "n", repo=top, stdin=body, ok=ok)
+
+    def test_a_file_name_that_is_not_text_never_blocks_a_capture(self):
+        with open(os.path.join(os.fsencode(self.src), b"r\xffd.py"), "w"):
+            pass
+        self.git(self.src, "add", "-A")
+        self.capture("Still saved", "9", "x")
+        self.stage()
+
+
 class Instructions(unittest.TestCase):
+    def test_build_and_fix_start_at_the_restricted_page(self):
+        read = lambda name: (SKILLS / "jflow/references" / name).read_text()
+        for part, then in (("Build", "Read `spec.md`"), ("Fix", "A receipt comes back")):
+            text = read("build.md").split(f"\n## {part}\n")[1]
+            self.assertIn("restricted.md", text[:text.index(then)], part)
+        intro = read("restricted.md").split("\n\n")[1]
+        self.assertRegex(intro, r"start of build and of fix")
+        self.assertIn("human correction", intro)
+
     def test_the_restricted_branch_comes_before_every_ordinary_route(self):
         for name, text in (("remember", REMEMBER), ("compact", COMPACT)):
             with self.subTest(skill=name):

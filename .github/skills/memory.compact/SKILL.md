@@ -23,13 +23,25 @@ Before you read, report or write anything, run this. `<source>` is the repo whos
 the `--repo` of a jflow run that named one, else the current repo. Do the whole pass in that repo.
 
 ```sh
-python3 <memory.remember skill's folder>/scripts/private_memory.py --repo <source> status
+(
+  unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_CONFIG GIT_CONFIG_PARAMETERS \
+    GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY  # <source> decides, not inherited settings
+  (  # an ordinary clone needs only this check, so this skill also works on its own
+    CDPATH= cd -P -- <source> && common=$(git rev-parse --git-common-dir) || exit 1
+    [ -f "$common/config" ] && [ -r "$common/config" ] || exit 1
+    [ ! -e "$common/jskills-private" ] && [ ! -L "$common/jskills-private" ] || exit 1
+    git config --file "$common/config" --no-includes --get-all jskills.restrictedMemory >/dev/null
+    [ $? = 1 ] && echo standalone
+  ) ||
+    python3 <memory.remember skill's folder>/scripts/private_memory.py --repo <source> status
+)
 ```
 
 - `restricted`: read [restricted repos](../memory.remember/references/restricted.md), follow only its
   **Compact** section, and end there. Write no proposal and accept none, not even one written earlier.
 - `standalone`: go on below.
-- Anything else: stop. Write nothing anywhere, tell the user the error it printed, and do not guess.
+- Anything else, also when `memory.remember` is not installed: stop. Write nothing anywhere, tell the
+  user the error it printed, and do not guess.
 
 ## Memory Layers
 
@@ -234,11 +246,12 @@ Print:
   ```sh
   (
     set -e
-    unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE  # the current folder decides, not inherited settings
+    unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_CONFIG GIT_CONFIG_PARAMETERS \
+      GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY  # the current folder decides, not inherited settings
     common=$(git rev-parse --git-common-dir)
     marker=0
     git config --file "$common/config" --no-includes --get-all jskills.restrictedMemory >/dev/null || marker=$?
-    if [ "$marker" != 1 ] || [ ! -r "$common/config" ] || [ -e "$common/jskills-private" ] || [ -L "$common/jskills-private" ]; then
+    if [ "$marker" != 1 ] || [ ! -f "$common/config" ] || [ ! -r "$common/config" ] || [ -e "$common/jskills-private" ] || [ -L "$common/jskills-private" ]; then
       echo "this repo's memory is restricted, or that cannot be ruled out: nothing changed"; exit 1
     fi
     top=$(git rev-parse --show-toplevel) && mem=$top

@@ -6,6 +6,7 @@ The **builder** handles [build](#build), [handoff](#build-and-fix-handoff), [liv
 
 ## Build
 
+Start with [restricted.md](restricted.md): private lessons to recall, if any.
 Read `spec.md` and `AGENTS.md`, then the code. When the config has `knowledge` (`command`,
 optional `person` and `budgets`), run `jflow.py recall <slug> --step build --query "<what the change
 touches>"`: up to 1,500 tokens of lessons and memory pages, never research. Plan in your head, not in a file. Go straight to the
@@ -63,6 +64,7 @@ Print the closing card.
 
 ## Fix
 
+Recall as in Build ([restricted.md](restricted.md)).
 A receipt comes back with BROKEN rows or defects. With `knowledge` configured, first run
 `jflow.py recall <slug> --step fix --query "<the defect in a few words>"`, same scope as build. Fix the cause, in one design when several
 items share it. Then rerun the row or the failing input, and run the fast static checks as in
