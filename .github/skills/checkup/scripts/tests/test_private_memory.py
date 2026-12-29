@@ -34,7 +34,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 """
 # Runs the script and logs each step: a file it opens, a folder it lists, a git command, the link. Right before step
 # number N it runs a shell command, so a test changes the input at one chosen moment and never has to wait for it.
-STEP = """import os, runpy, subprocess, sys
+STEP = """import os, pathlib, runpy, subprocess, sys  # pathlib first: on 3.9 it keeps the os.open it finds
 log, number, do = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 run, seen = subprocess.run, []
 def watch(owner, name, label):
