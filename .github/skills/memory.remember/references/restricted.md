@@ -40,8 +40,9 @@ nothing from them into a tracked file, commit, issue or pull request.
 1. Run `private_memory.py list` and look for lessons that teach the same thing in different words.
 2. Run `private_memory.py compact`, with `--same ID ID` for each such pair. Exact repeats merge on
    their own. Two lessons merge only when the fixes of one are the first fixes of the other, in the same
-   order, and they have no different active versions. Every version keeps its place and gets the evidence
-   of both. Other pairs stay as they are, and `compact` prints how many.
+   order, and they have no different active versions. They also stay apart when one ends before the
+   other's active version, because its latest edit would then be filed as replaced. Every version keeps
+   its place and gets the evidence of both. Other pairs stay as they are, and `compact` prints how many.
 3. Tell the user only the counts it printed.
 
 ## Propose for wider use

@@ -254,9 +254,12 @@ def put(lesson, new):
 
 def merge(state, keep, dup):
     """Fold dup into keep and return True when the fixes of one are the first fixes of the other, in order, and they
-    have no different active versions. Else leave both."""
+    have no different active versions, and neither ends before the other's active version: its latest edit would be
+    filed as replaced. Else leave both."""
     both = list(zip(keep["versions"], dup["versions"]))
     if any(bare(a) != bare(b) for a, b in both) or len({keep["active"], dup["active"]} - {None}) > 1:
+        return False
+    if max(keep["active"] or 0, dup["active"] or 0) > len(both):
         return False
     if not keep["active"] and dup["active"]:
         keep, dup = dup, keep  # the owner activated that claim and version number: both stay as they are

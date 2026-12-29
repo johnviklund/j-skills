@@ -268,8 +268,8 @@ class Capture(Base):
     def test_compaction_never_buries_a_newer_fix_or_revives_a_replaced_one(self):
         cases = {  # versions as (fix, evidence) and the active one, of each lesson; the merged list, or None for apart
             "a fix that came back": (("A1 B2", 1), ("A1 B2 A3", 0), "active A, pending B, pending A"),
-            "the same record twice": (("A1 B2", 2), ("A1", 0), "replaced A, active B"),
-            "more evidence for the first fix": (("A1 B2", 2), ("A3", 0), "replaced A, active B"),
+            "the same record twice": (("A1 B2", 2), ("A1", 0), None),
+            "an earlier fix again": (("A1 B2", 2), ("A3", 0), None),
             "more evidence for the active fix": (("A1 B2", 1), ("A3", 0), "active A, pending B"),
             "equal fixes": (("A1 B2", 0), ("A3 B4", 0), "pending A, pending B"),
             "the same active version": (("A1 B2", 1), ("A3", 1), "active A, pending B"),
@@ -294,6 +294,8 @@ class Capture(Base):
                     if want is None:
                         self.assertEqual(self.state(), before)
                         self.assertIn("kept apart: 1 pair", said)
+                        if name == "an earlier fix again":
+                            self.assertCountEqual(self.fixes(), [[("replaced", "A"), ("active", "B")], [("pending", "A")]])
                         continue
                     self.assertEqual([", ".join(map(" ".join, l)) for l in self.fixes()], [want])
                     lesson, draft = self.state()["lessons"][0], self.state()["draft"]
