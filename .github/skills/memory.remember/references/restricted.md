@@ -6,8 +6,9 @@ In the commands below, `private_memory.py` means `python3 <this skill's folder>/
 Run them inside the repo, or put `--repo DIR` before the command.
 
 Every command stops with a non-zero exit when the policy or the store is missing, broken, readable by
-others, half set up, or inside a worktree where Git could track it. There is no second place to save. Tell the owner the printed error, keep the
-lesson out of every file, and run the command again after the repair.
+others, half set up, inside a worktree where Git could track it, or inside another repo's linked worktree.
+There is no second place to save. Tell the owner the printed error, keep the lesson out of every file, and
+run the command again after the repair.
 
 ## Remember
 
@@ -38,8 +39,9 @@ nothing from them into a tracked file, commit, issue or pull request.
 
 1. Run `private_memory.py list` and look for lessons that teach the same thing in different words.
 2. Run `private_memory.py compact`, with `--same ID ID` for each such pair. Exact repeats merge on
-   their own. Evidence, versions and the active version all survive. Two lessons that each have a
-   different active version stay apart.
+   their own. Two lessons merge only when the fixes of one are the first fixes of the other, in the same
+   order, and they have no different active versions. Every version keeps its place and gets the evidence
+   of both. Other pairs stay as they are, and `compact` prints how many.
 3. Tell the user only the counts it printed.
 
 ## Propose for wider use
@@ -80,6 +82,9 @@ POLICY
   shared clone lacks, and for common secret formats. Every worktree counts, also one that is gone, if a
   lesson was saved from it. They match text, not meaning, so read the preview.
   List a one-word top folder, a nested file's bare name or a private host yourself when it must not leave.
+- The name of a worktree or its folder is not refused when it is only digits, because issue numbers look the
+  same. List a sensitive number in `private_terms`. Terms of up to three characters match only as a whole
+  word, and longer ones also inside a longer word or number.
 - `target` is the one clone a proposal may go to. `origin` must equal its `remote.origin.url`. Use
   `null` to allow none.
 - To change the policy, edit `jskills-private/policy.json`. The next command in any worktree follows it.
@@ -88,14 +93,20 @@ POLICY
 **Allow local reuse.** `private_memory.py activate ID VERSION` shows that version and asks for a code.
 
 **Publish.** `private_memory.py review` shows the exact text, file name, lesson version, checkout, branch
-and origin, and asks for a code. It checks everything again before it writes. The last check comes right
-before the write: it refuses when `policy.json` changed since the checks began, or when another folder
-or Git directory took the clone's place. A rejected, cancelled or interrupted
-review leaves nothing to reuse: the next one starts from a new preview. The shared clone must be on the
-same filesystem as this one.
+and origin, and asks for a code. Then it checks everything again before it writes. "Review again" means that
+the policy, a lesson, a worktree or the tracked files of either clone changed meanwhile. The last check comes
+after all slow work, right before the write. It reads only the marker, `policy.json`, and the shared clone's
+folder, Git directory, origin and branch. A change in the instant between that check and the write is not
+seen, and the file then lands in the folder you previewed. A rejected, cancelled or interrupted review leaves
+nothing to reuse: the next one starts from a new preview. The shared clone must be on the same filesystem as
+this one.
 
 **Repair.** "The Git directory lies in a worktree" means that an ordinary Git command could add or delete
-the store. Move the Git directory out of that worktree. "The restriction marker is missing" with a store in place means that enrolling stopped
-halfway, or that the config changed. If the store is sound, run
+the store. Move the Git directory out of that worktree. "The Git directory lies in a linked worktree of
+another repo" means that removing that worktree would delete the store. It happens to a clone inside such a
+worktree, and to a submodule that was set up there. Restrict a clone outside it, or the submodule in the main
+checkout. When lessons are already in the store, copy `jskills-private/` out before you remove that worktree.
+"The restriction marker is missing" with a store in place means that enrolling stopped halfway, or that the
+config changed. If the store is sound, run
 `git config --local jskills.restrictedMemory true`. To end the restriction, move `jskills-private/`
 out of the Git directory, then run `git config --local --unset-all jskills.restrictedMemory`.

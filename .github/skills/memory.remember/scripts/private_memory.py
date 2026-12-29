@@ -16,6 +16,7 @@ import subprocess
 import sys
 import unicodedata
 from contextlib import contextmanager
+from itertools import combinations
 from pathlib import Path
 
 KEY, STORE, FOLDER, SUFFIX = "jskills.restrictedMemory", "jskills-private", "memory-proposals", ".proposal.md"
@@ -77,8 +78,21 @@ def enrolled(common):
     return True
 
 
+def linked(top):
+    """True when this folder is a linked worktree: its `.git` leads to a private folder, which names the common one."""
+    dot = top / ".git"
+    if os.path.isfile(dot):
+        dot = top / os.fsdecode(dot.read_bytes()).partition("gitdir: ")[2].rstrip("\r\n")
+    return exists(dot / "commondir")
+
+
 def check_place(common):
-    """Stop when a worktree holds the Git directory as ordinary files. Git itself skips anything under a `.git` name."""
+    """Stop when removing another repo's linked worktree would remove the Git directory, or when a worktree holds it as
+    ordinary files. Git itself skips anything under a `.git` name."""
+    for p in common.parents:
+        need(not linked(p) and not (exists(p / "commondir") and exists(p / "gitdir")),
+             "the Git directory lies in a linked worktree of another repo, or in its private Git folder: "
+             "removing that worktree would delete the store")
     top = git(common, "--git-dir=.", "config", "--get", "core.worktree", codes=(0, 1)).rstrip("\n")
     top = top and os.path.realpath(common / top)
     for p in (common, *common.parents):
@@ -227,43 +241,31 @@ def bare(version):
     return {k: version[k] for k in TEXT}
 
 
-def put(lesson, new, start):
-    """Save the evidence of a fix on the version that holds it, looking from number `start` on, or as a new last
-    version. Evidence already saved for that same fix changes nothing. Returns where to look for the next one."""
+def put(lesson, new):
+    """Save the evidence of a fix on the last version, or as a new one when that holds another fix: an older fix that
+    comes back is a new edit. Evidence already saved for that same fix changes nothing."""
     held = [e for v in lesson["versions"] if bare(v) == bare(new) for e in v["evidence"]]
     left = [e for e in new["evidence"] if e not in held]
-    if not left:
-        return start
-    n = next((n for n, v in enumerate(lesson["versions"], 1) if n >= start and bare(v) == bare(new)), None)
-    if n:
-        lesson["versions"][n - 1]["evidence"] += left
-        return n
-    lesson["versions"].append({**bare(new), "evidence": left})
-    return len(lesson["versions"])
+    if left and lesson["versions"] and bare(lesson["versions"][-1]) == bare(new):
+        lesson["versions"][-1]["evidence"] += left
+    elif left:
+        lesson["versions"].append({**bare(new), "evidence": left})
 
 
 def merge(state, keep, dup):
-    """Fold dup into keep and return True, or leave both when each has its own active text."""
-    if dup["active"]:
-        if keep["active"] and bare(keep["versions"][keep["active"] - 1]) != bare(dup["versions"][dup["active"] - 1]):
-            return False
-        if not keep["active"]:
-            keep, dup = dup, keep  # the owner activated that claim and version number: both stay as they are
-    d = state["draft"]
-    source = d and next((l for l in (keep, dup) if l["id"] == d["lesson"]), None)
-    basis = source and d["version"] == len(source["versions"]) and bare(source["versions"][-1])
+    """Fold dup into keep and return True when the fixes of one are the first fixes of the other, in order, and they
+    have no different active versions. Else leave both."""
+    both = list(zip(keep["versions"], dup["versions"]))
+    if any(bare(a) != bare(b) for a, b in both) or len({keep["active"], dup["active"]} - {None}) > 1:
+        return False
+    if not keep["active"] and dup["active"]:
+        keep, dup = dup, keep  # the owner activated that claim and version number: both stay as they are
+    for mine, theirs in zip(keep["versions"], dup["versions"]):
+        add(mine["evidence"], theirs["evidence"])
+    keep["versions"] += dup["versions"][len(both):]
     add(keep["claims"], dup["claims"])
-    replaced = {"versions": keep["versions"][:(keep["active"] or 1) - 1]}
-    for v in dup["versions"][:(dup["active"] or 1) - 1]:
-        put(replaced, v, 1)  # what the owner replaced there does not become pending here
-    if keep["active"]:
-        keep["versions"][:keep["active"] - 1] = replaced["versions"]
-        keep["active"] = len(replaced["versions"]) + 1
-    at = keep["active"] or 1  # an earlier version is replaced: evidence added there would hide a pending edit
-    for v in dup["versions"][(dup["active"] or 1) - 1:]:
-        at = put(keep, v, at)
-    if source:  # the draft follows its text; 0 keeps an outdated draft outdated
-        d.update(lesson=keep["id"], version=len(keep["versions"]) if basis == bare(keep["versions"][-1]) else 0)
+    if state["draft"] and state["draft"]["lesson"] == dup["id"]:
+        state["draft"]["lesson"] = keep["id"]  # its version keeps its number, so a longer history makes it outdated
     state["lessons"].remove(dup)
     return True
 
@@ -315,10 +317,32 @@ def remember_source(state, repo):
     state["files"] = sorted(tracked(git_dir(repo)).union(state["files"]))
 
 
+def worktrees(repo):
+    return [l[9:] for l in lines(git(repo, "worktree", "list", "--porcelain")) if l.startswith("worktree ")]
+
+
+def indexes(common):
+    """The Git directory of every worktree: each has its own index."""
+    return [common, *(g.parent for g in common.glob("worktrees/*/gitdir"))]
+
+
+def inventory(common, repo, target):
+    """A cheap mark of what the scan reads: the worktrees, and which index file each has, how large and how old."""
+    mark = {}
+    for own in (*indexes(common), Path(target["Git directory"])):
+        info = os.stat(own / "index") if exists(own / "index") else None
+        mark[own] = info and (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return worktrees(repo), mark
+
+
+def same_inventory(before, *where):
+    need(inventory(*where) == before, "mismatch: the tracked files or worktrees changed during the check: review again")
+
+
 def source_names(common, repo, target, state):
     """The source's checkout, worktree and remote names, and its paths that the target does not have too."""
-    listed = [l[9:] for l in lines(git(repo, "worktree", "list", "--porcelain")) if l.startswith("worktree ")]
-    trees = {*listed, *checkout_of(repo), *state["trees"]}  # a separate Git directory is listed instead of its checkout
+    # A separate Git directory is listed instead of its checkout.
+    trees = {*worktrees(repo), *checkout_of(repo), *state["trees"]}
     names = {str(common), *trees}
     names |= {str(p) for p in [Path.home()] if len(words(str(p))) > 1}  # /root would refuse the word root
     names |= {n for n in (re.sub(r"\.git$", "", Path(t).name) for t in trees)
@@ -328,8 +352,7 @@ def source_names(common, repo, target, state):
         for url in urls(repo, remote):
             parts = url_parts(url)[-2:]
             names |= {url, "/".join(parts), *parts[-1:]} | (set(parts) - shared)
-    indexes = [common, *(g.parent for g in common.glob("worktrees/*/gitdir"))]
-    files = set(state["files"]).union(*map(tracked, indexes))
+    files = set(state["files"]).union(*map(tracked, indexes(common)))
     return {n for n in names | (paths(files) - paths(tracked(target["Git directory"]))) if words(n)}
 
 
@@ -384,29 +407,36 @@ def opened(target):
             os.close(fd)
 
 
-def last_check(common, seen, target, fds):
-    """Right before the write, after all slow work: the permission and the clone are still the ones just checked."""
-    there = resolve(common, seen[0])
+def last_check(common, policy, target, fds):
+    """The last step before the write. It reads only small live facts, so its time does not grow with a repo or the store."""
+    need(enrolled(common), "this repo is not restricted")
+    there = resolve(common, policy)
     for k in target:
         need(there[k] == target[k], f"mismatch: the target {k} changed after the preview")
-    need(load(common) == seen, "mismatch: the policy changed during the last check: review again")
+    now = check_policy(read(common / STORE, "policy.json"))
+    need(now == policy, "mismatch: the policy changed during the last check: review again")
+    paths = {**target, FOLDER: os.path.join(target["checkout"], FOLDER)}
     for k, fd in fds.items():
-        need(os.path.samestat(os.stat(target[k]), os.fstat(fd)), f"mismatch: the target {k} was replaced after the preview")
+        need(os.path.samestat(os.lstat(paths[k]), os.fstat(fd)), f"mismatch: the target {k} was replaced after the preview")
 
 
-def outgoing(common, repo, policy, state):
+def outgoing(common, repo, policy, state, live=lambda: None):
     """Every check on the staged draft against live state, at staging, at preview and after the decision.
-    Returns the draft and the resolved target."""
+    Returns the draft, the resolved target and the mark of the inventory that the scan read. `live` runs right after
+    the scan: what it refuses is a more exact reason than a changed inventory."""
     draft = state["draft"]
     need(draft, "nothing is staged")
     lesson = find(state, draft["lesson"])
     need(draft["version"] == len(lesson["versions"]), "the lesson changed since staging: stage again")
     target = resolve(common, policy)
+    mark = inventory(common, repo, target)
     refuse_private(policy, source_names(common, repo, target, state), draft)
+    live()
+    same_inventory(mark, common, repo, target)
     need(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", draft["name"]), "the file name must be lowercase letters, digits and hyphens")
     bad = {unicodedata.category(c) for c in draft["body"] if c not in "\n\t"} & {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
     need(draft["body"].strip() and not bad, "the text is empty or holds invisible or control characters")
-    return draft, target
+    return draft, target, mark
 
 
 def relative(draft):
@@ -431,8 +461,9 @@ def open_folder(top, create):
     return fd, made
 
 
-def place(top, draft, finished=None):
-    """Refuse an unsafe or taken path in the open checkout; link the finished file into it in one step."""
+def place(top, draft, finished=None, last=None):
+    """Refuse an unsafe or taken path in the open checkout. With a finished file, run the last check on the open
+    folder, then link the file into it in one step."""
     folder, made, done = None, False, False
     name = os.path.basename(relative(draft))
     try:
@@ -443,6 +474,7 @@ def place(top, draft, finished=None):
         need(".git" not in held, f"unsafe target: {FOLDER} is another Git repo")
         need(name not in held, "unsafe target: that file already exists")
         if finished:
+            last(folder)
             try:
                 os.link(finished, name, dst_dir_fd=folder)
                 done = True
@@ -512,7 +544,7 @@ def capture(a, common):
         if not lesson:
             lesson = {"id": secrets.token_hex(4), "claims": [claim], "versions": [], "active": None}
             state["lessons"].append(lesson)
-        put(lesson, version, len(lesson["versions"]))  # an older fix that comes back is a new edit
+        put(lesson, version)
         remember_source(state, a.repo)
         if json.dumps(state) != before:
             save(common / STORE, "lessons.json", state)
@@ -560,22 +592,26 @@ def activate(a, common):
 
 
 def compact(a, common):
+    def alike(one, two):
+        return set(map(same, one["claims"])) & set(map(same, two["claims"]))
+
     with locked(common) as (_, state):
-        before, kept = len(state["lessons"]), 0
+        before, apart = len(state["lessons"]), set()
         for one, two in a.same:
             need(one != two, "--same needs two different ids")
-            kept += not merge(state, find(state, one), find(state, two))
+            if not merge(state, find(state, one), find(state, two)):
+                apart.add(frozenset((one, two)))
         i = 0
         while i < len(state["lessons"]):
             one = state["lessons"][i]
-            dup = next((l for l in state["lessons"][i + 1:] if set(map(same, one["claims"])) & set(map(same, l["claims"]))
-                        and merge(state, one, l)), None)
+            dup = next((l for l in state["lessons"][i + 1:] if alike(one, l) and merge(state, one, l)), None)
             i += dup is None  # a merge may widen the claims: look again
+        apart |= {frozenset((x["id"], y["id"])) for x, y in combinations(state["lessons"], 2) if alike(x, y)}
         if len(state["lessons"]) != before:
             save(common / STORE, "lessons.json", state)
     print(f"compacted privately: {before} → {len(state['lessons'])} lessons")
-    if kept:
-        print(f"{kept} named pairs kept apart: each side has its own active version")
+    if apart:
+        print(f"kept apart: {len(apart)} pair{'s' * (len(apart) > 1)} with different fixes or active versions")
 
 
 def stage(a, common):
@@ -594,7 +630,7 @@ def stage(a, common):
 
 def review(a, common):
     attended()
-    draft, target = outgoing(common, a.repo, *load(common))
+    draft, target, _ = outgoing(common, a.repo, *load(common))
     with opened(target) as fds:
         place(fds["checkout"], draft)
         data, edge = draft["body"].encode("utf-8"), secrets.token_hex(3)  # the text cannot fake this edge
@@ -610,13 +646,19 @@ def review(a, common):
             need(now, "nothing is staged any more: review again")
             need(now["body"] == draft["body"], "mismatch: the text changed after the preview")
             need(now["name"] == draft["name"], "mismatch: the file name changed after the preview")
-            need(outgoing(common, a.repo, *seen)[0] == draft, "mismatch: the draft changed after the preview")
+            latest, _, mark = outgoing(common, a.repo, *seen, lambda: last_check(common, seen[0], target, fds))
+            need(latest == draft, "mismatch: the draft changed after the preview")
             store = common / STORE
             tmp = store / "outgoing.tmp"
             fresh(tmp, data, 0o644)
+
+            def last(folder):
+                same_inventory(mark, common, a.repo, target)
+                last_check(common, seen[0], target, {**fds, FOLDER: folder})
+
             try:
-                last_check(common, seen, target, fds)
-                place(fds["checkout"], draft, tmp)
+                need(load(common) == seen, "mismatch: the policy changed or a lesson changed during the scan: review again")
+                place(fds["checkout"], draft, tmp, last)
             finally:
                 tmp.unlink()
             save(store, "lessons.json", {**seen[1], "draft": None})

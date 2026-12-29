@@ -32,6 +32,26 @@ os.link = link
 sys.argv = sys.argv[2:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
+# Runs the script and logs each step: a file it opens, a folder it lists, a git command, the link. Right before step
+# number N it runs a shell command, so a test changes the input at one chosen moment and never has to wait for it.
+STEP = """import os, runpy, subprocess, sys
+log, number, do = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+run, seen = subprocess.run, []
+def watch(owner, name, label):
+    real = getattr(owner, name)
+    def call(*a, **k):
+        seen.append(label(a))
+        with open(log, "a") as f: f.write(seen[-1] + chr(10))
+        if len(seen) == number: run(do, shell=True, check=True, capture_output=True)
+        return real(*a, **k)
+    setattr(owner, name, call)
+watch(os, "open", lambda a: "open " + os.path.basename(a[0]))
+watch(os, "listdir", lambda a: "listdir")
+watch(os, "link", lambda a: "link")
+watch(subprocess, "run", lambda a: "git " + " ".join(a[0][3:]))
+sys.argv = sys.argv[4:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 # Stands in for git. Once armed, it holds the next redaction scan until the test says go.
 SLOW_GIT = """#!/bin/sh
 case " $* " in *" ls-files "*) if mv {at}/armed {at}/fired 2>/dev/null; then
@@ -188,8 +208,9 @@ class Capture(Base):
                                                    "versions": [v(f, ev) for f in fixes], "active": active}
         state = {"v": 1, "draft": None, "trees": [], "files": [], "lessons": [
             rec("d1", "Rates lag", ["1"], ["old"], None), rec("a1", "rates  LAG", ["2", "1"], ["old", "edit"], 1),
-            rec("b1", "Other", ["1"], ["b"], None), rec("b2", "Other, said differently", ["9"], ["c"], None),
-            rec("x1", "Split", ["1"], ["p"], 1), rec("x2", "Split", ["2"], ["q"], 1)]}
+            rec("b1", "Other", ["1"], ["b"], None), rec("b2", "Other, said differently", ["9"], ["b", "c"], None),
+            rec("x1", "Split", ["1"], ["p"], 1), rec("x2", "Split", ["2"], ["q"], 1),
+            rec("y1", "Fork", ["1"], ["p", "q"], None), rec("y2", "Fork", ["2"], ["q"], None)]}
         (self.store / "lessons.json").write_text(json.dumps(state))
         writers = [subprocess.Popen([sys.executable, str(SCRIPT), "--repo", str(self.src), *args], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, text=True, env=self.env)
@@ -200,11 +221,12 @@ class Capture(Base):
         self.assertEqual([(w.wait(), w.stdout.close())[0] for w in writers], [0] * 7)
         got = {l["id"]: l for l in self.state()["lessons"]}
         self.assertEqual(sum(l["claims"][0].startswith("New") for l in got.values()), 6)
-        self.assertEqual({k for k in got if len(k) == 2}, {"a1", "b1", "x1", "x2"})
+        self.assertEqual({k for k in got if len(k) == 2}, {"a1", "b1", "x1", "x2", "y1", "y2"})
         self.assertEqual((evidence(got["a1"]), got["a1"]["active"], [x["fix"] for x in got["a1"]["versions"]]),
                          (["1", "2"], 1, ["old", "edit"]))
         self.assertEqual((evidence(got["b1"]), [x["fix"] for x in got["b1"]["versions"]]), (["1", "9"], ["b", "c"]))
         self.assertEqual(self.capture("other, said differently", "9", "c"), "b1")
+        self.assertIn("kept apart: 2 pairs", self.run_it("compact"))
 
     def test_compaction_keeps_the_staged_draft_on_its_text(self):
         self.enroll()
@@ -216,10 +238,10 @@ class Capture(Base):
         self.assertEqual(self.answer(self.start("review"))[0], 0)
         self.run_it("stage", "--lesson", outdated, "--name", "later", stdin=BODY)
         self.capture("Third", fix="same")
-        self.capture("First", fix="old")
-        self.run_it("compact", "--same", first, outdated)
+        other = self.capture("Fourth", fix="old")
+        self.run_it("compact", "--same", other, outdated)
+        self.assertEqual(self.state()["draft"]["lesson"], other)
         self.assertIn("lesson changed since staging", self.start("review")[2])
-
 
     def fixes(self):
         """What `list` says of each lesson: its versions' state and fix."""
@@ -244,32 +266,45 @@ class Capture(Base):
         self.assertEqual(self.fixes(), [back + [("pending", "B")]])
 
     def test_compaction_never_buries_a_newer_fix_or_revives_a_replaced_one(self):
-        cases = {  # versions as (fix, evidence) and the active one, of each lesson; then the merged list
-            "an earlier fix again": (("A1 B2", 2), ("A3", 0), "replaced A, active B, pending A"),
+        cases = {  # versions as (fix, evidence) and the active one, of each lesson; the merged list, or None for apart
+            "a fix that came back": (("A1 B2", 1), ("A1 B2 A3", 0), "active A, pending B, pending A"),
             "the same record twice": (("A1 B2", 2), ("A1", 0), "replaced A, active B"),
+            "more evidence for the first fix": (("A1 B2", 2), ("A3", 0), "replaced A, active B"),
             "more evidence for the active fix": (("A1 B2", 1), ("A3", 0), "active A, pending B"),
-            "order of the second lesson": (("Z1", 0), ("A1 B2 A3", 0), "pending Z, pending A, pending B, pending A"),
-            "replaced in the second lesson": (("B1", 1), ("A1 B2", 2), "replaced A, active B"),
+            "equal fixes": (("A1 B2", 0), ("A3 B4", 0), "pending A, pending B"),
+            "the same active version": (("A1 B2", 1), ("A3", 1), "active A, pending B"),
+            "different active versions": (("A1 B2", 1), ("A1 B2", 2), None),
+            "another first fix": (("Z1", 0), ("A1 B2 A3", 0), None),
+            "another second fix": (("A1 B2", 0), ("A1 C2", 0), None),
+            "only the later fix": (("B1", 1), ("A1 B2", 2), None),
         }
         self.enroll()
         for name, (*sides, want) in cases.items():
-            with self.subTest(case=name):
-                state = self.state()
-                state |= {"lessons": [], "draft": None}
-                (self.store / "lessons.json").write_text(json.dumps(state))
-                keys = []
-                for claim, (versions, active) in zip(("One", "Two"), sides):
-                    keys += {self.capture(claim, v[1], v[0]) for v in versions.split()}
-                    if active:
-                        self.assertEqual(self.answer(self.start("activate", keys[-1], str(active)))[0], 0)
-                self.stage()  # from the first lesson
-                self.run_it("compact", "--same", *keys)
-                got = self.fixes()
-                self.assertEqual([", ".join(map(" ".join, l)) for l in got], [want])
-                self.assertEqual(evidence(self.state()["lessons"][0]),
-                                 sorted({v[1] for versions, _ in sides for v in versions.split()}))
-                stale = got[0][-1][1] != sides[0][0].split()[-1][0]
-                self.assertEqual(self.state()["draft"]["version"], 0 if stale else len(got[0]))
+            for sides in (sides, sides[::-1]):
+                with self.subTest(case=name, sides=sides):
+                    (self.store / "lessons.json").write_text(json.dumps(self.state() | {"lessons": [], "draft": None}))
+                    keys = []
+                    for claim, (versions, active) in zip(("One", "Two"), sides):
+                        keys += {self.capture(claim, v[1], v[0]) for v in versions.split()}
+                        if active:
+                            self.assertEqual(self.answer(self.start("activate", keys[-1], str(active)))[0], 0)
+                    self.stage()  # from the first lesson
+                    before = self.state()
+                    said = self.run_it("compact", "--same", *keys)
+                    if want is None:
+                        self.assertEqual(self.state(), before)
+                        self.assertIn("kept apart: 1 pair", said)
+                        continue
+                    self.assertEqual([", ".join(map(" ".join, l)) for l in self.fixes()], [want])
+                    lesson, draft = self.state()["lessons"][0], self.state()["draft"]
+                    histories = [versions.split() for versions, _ in sides]
+                    self.assertEqual([sorted(v["evidence"]) for v in lesson["versions"]],
+                                     [sorted({h[n][1] for h in histories if n < len(h)}) for n in range(want.count(",") + 1)])
+                    self.assertEqual(draft["lesson"], lesson["id"])
+                    if len(lesson["versions"]) == len(histories[0]):
+                        self.assertEqual(draft["version"], len(histories[0]))
+                    else:
+                        self.assertIn("lesson changed since staging", self.answer_free("review"))
 
 
 class Policy(Base):
@@ -404,6 +439,31 @@ class Policy(Base):
         (out / ".git").write_text(f"gitdir: {out}/metadata\n")
         for args in (("status",), ("capture",), ("list",)):
             self.assertIn("Git can track or remove", self.run_it(*args, repo=out, stdin=lesson, ok=False))
+
+    def test_the_store_never_goes_away_with_another_repos_worktree(self):
+        policy, lesson = json.dumps(self.policy(target=None)), json.dumps({"lesson": "a", "evidence": "1", "fix": "b"})
+        clone = lambda where: self.git(self.tmp, "clone", "-q", str(self.src), str(where))
+        self.git(self.sibling, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.src), "part")
+        self.git(self.sibling, "commit", "-qm", "part")
+        tree = self.tmp / "sibling-tree"
+        self.git(self.sibling, "worktree", "add", "-q", str(tree))
+        self.git(tree, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+        for where in (self.sibling / "nested", tree / "nested", self.tmp / "later"):
+            clone(where)
+        self.git(self.sibling, "worktree", "add", "-q", str(self.sibling / "inner"))
+        for repo in (self.sibling / "part", self.sibling / "nested", self.sibling / "inner", self.tmp / "later"):
+            with self.subTest(allowed=repo.name):
+                self.run_it("enroll", repo=repo, stdin=policy)
+                self.assertEqual(self.run_it("status", repo=repo), "restricted\n")
+        for repo in (tree / "part", tree / "nested"):
+            with self.subTest(refused=repo.name):
+                before = self.snapshot()
+                self.assertIn("linked worktree", self.run_it("enroll", repo=repo, stdin=policy, ok=False))
+                self.assertEqual(self.snapshot(), before)
+                self.assertFalse(list(tree.rglob("jskills-private")))
+        os.rename(self.tmp / "later", tree / "later")  # a sound clone, moved there after it was enrolled
+        for args in (("status",), ("capture",), ("list",)):
+            self.assertIn("linked worktree", self.run_it(*args, repo=tree / "later", stdin=lesson, ok=False))
 
     def test_worktrees_share_one_live_policy_and_the_lessons_outlive_them(self):
         self.enroll()
@@ -553,6 +613,102 @@ class Publish(Base):
                     self.assertEqual(self.published(), before[0])
                     self.assertFalse((self.store / "outgoing.tmp").exists())
 
+    def steps(self, number=0, do=":"):
+        """A confirmed review that runs `do` right before that step. Returns its exit code, output and steps."""
+        log = self.tmp / "slow/steps"
+        log.parent.mkdir(exist_ok=True)
+        log.unlink(missing_ok=True)
+        code, said = self.answer(self.start("review", wrap=("-c", STEP, str(log), str(number), do)))
+        return code, said, log.read_text().splitlines()
+
+    def moments(self, *kinds):
+        """The number of the last step of each kind in a review that publishes, and all its steps. Undoes that review."""
+        self.stage()
+        draft = self.state()["draft"]
+        code, said, took = self.steps()
+        self.assertEqual((code, took.count("link")), (0, 1), said)
+        shutil.rmtree(self.shared / "memory-proposals")
+        (self.store / "lessons.json").write_text(json.dumps(self.state() | {"draft": draft}))
+        return [max(n for n, s in enumerate(took, 1) if re.match(k, s)) for k in kinds], took
+
+    def refuses(self, says, number, do, at):
+        code, said, took = self.steps(number, do)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(took[number - 1], at)
+        self.assertRegex(said, says)
+        self.assertNotIn("link", took)
+        self.assertFalse((self.shared / "memory-proposals").exists())
+        self.assertFalse((self.store / "outgoing.tmp").exists())
+
+    def test_only_the_small_live_facts_are_read_after_the_slow_work(self):
+        slow = r"open (lessons\.json|outgoing\.tmp|memory-proposals)$|listdir|git (ls-files|--git-dir=\. ls-files|worktree)"
+        (read, last), took = self.moments(r"open lessons\.json$", slow)
+        new, old = self.tmp / "slow/new.json", self.tmp / "slow/old.json"
+        new.write_text(json.dumps(self.policy(target=None)))
+        shutil.copy(self.store / "policy.json", old)
+        put = lambda path: f"cat {shlex.quote(str(path))} > {shlex.quote(str(self.store / 'policy.json'))}"
+        origin = lambda url: f"git -C {shlex.quote(str(self.shared))} remote set-url origin {url}"
+        mark = f"git -C {shlex.quote(str(self.src))} config"
+        for case, do, undo, says in (
+                ("withdrawn", put(new), put(old), "policy changed"),
+                ("origin", origin("https://github.com/me/other"), origin(ORIGIN), "origin does not match"),
+                ("marker", f"{mark} --unset {KEY}", f"{mark} {KEY} true", "marker"),
+                ("branch", *(f"git -C {shlex.quote(str(self.shared))} symbolic-ref HEAD refs/heads/{b}" for b in ("b2", "main")),
+                 "branch changed")):
+            for number in (read, last):
+                with self.subTest(change=case, at=took[number - 1]):
+                    self.refuses(says, number, do, took[number - 1])
+                subprocess.run(undo, shell=True, check=True, env=self.env)
+        self.assertEqual(self.steps()[0], 0)
+        tail = took[last:took.index("link")]
+        for fact in (f"git config --file .*{KEY}", r"open policy\.json", r"git config --get-all remote\.origin\.url",
+                     "git symbolic-ref", "git rev-parse --absolute-git-dir"):
+            self.assertTrue([s for s in tail if re.match(fact, s)], (fact, tail))
+        self.assertFalse([s for s in tail if not re.match(r"open policy\.json$|git (config|rev-parse|symbolic-ref) ", s)])
+
+    def test_a_folder_moved_away_after_it_was_opened_gets_nothing(self):
+        (number,), _ = self.moments("listdir")
+        folder, aside = self.shared / "memory-proposals", self.sibling / "aside"
+        folder.mkdir()
+        number += 1  # the preview lists the folder too when it is there already
+        code, said, took = self.steps(number, f"mv {shlex.quote(str(folder))} {shlex.quote(str(aside))}"
+                                   f" && ln -s {shlex.quote(str(aside))} {shlex.quote(str(folder))}")
+        self.assertNotEqual(code, 0)
+        self.assertEqual(took[number - 1], "listdir")
+        self.assertIn("memory-proposals was replaced", said)
+        self.assertEqual(list(aside.iterdir()), [])
+
+    def test_a_file_that_becomes_tracked_during_the_scan_refuses(self):
+        for root in (self.src, self.shared):
+            (root / "plover_notes.md").write_text("")
+        at = lambda root: f"git -C {shlex.quote(str(root))} "
+        extra = shlex.quote(str(self.tmp / "extra"))
+        (scan, read), took = self.moments(r"git --git-dir=\. ls-files", r"open lessons\.json$")
+        self.stage(body="See plover_notes.md now\n")
+        for case, do, undo in (
+                ("source", at(self.src) + "add plover_notes.md", at(self.src) + "rm -q --cached plover_notes.md"),
+                ("shared clone", at(self.shared) + "add plover_notes.md", at(self.shared) + "rm -q --cached plover_notes.md"),
+                ("worktree", at(self.src) + f"worktree add -q {extra}", at(self.src) + f"worktree remove {extra}")):
+            for number in (scan, read):
+                with self.subTest(change=case, at=took[number - 1]):
+                    self.refuses("review again", number, do, took[number - 1])
+                    if case == "source":
+                        self.assertIn("source name or path", self.stage(body="See plover_notes.md now\n", ok=False))
+                subprocess.run(undo, shell=True, check=True, env=self.env, capture_output=True)
+        self.assertEqual(self.steps()[0], 0)
+        log, before = self.tmp / "slow/steps", self.state()
+        for number in (0, None):  # staging: the control, then a change at its last index read
+            if number is None:
+                number = max(n for n, s in enumerate(log.read_text().splitlines(), 1) if "ls-files" in s)
+                (self.store / "lessons.json").write_text(json.dumps(before))
+            log.unlink()
+            p = subprocess.run([sys.executable, "-c", STEP, str(log), str(number), at(self.src) + "add plover_notes.md", str(SCRIPT),
+                                "--repo", str(self.src), "stage", "--lesson", before["lessons"][0]["id"], "--name", "n"],
+                               input="See plover_notes.md now\n", capture_output=True, text=True, env=self.env)
+            self.assertEqual(p.returncode == 0, number == 0, p.stderr)
+        self.assertIn("review again", p.stderr)
+        self.assertEqual(self.state(), before)
+
     def published(self):
         return {p: b for p, b in self.snapshot().items() if "/slow/" not in p}
 
@@ -618,6 +774,14 @@ class Publish(Base):
         self.assertIn("Zebra", self.run_it("list"))
         self.stage(body="Zebras rate a guide in docs/guide.md, a token: explained, and\n" + "=" * 50 + "\n")
 
+    def test_a_listed_number_is_private_and_an_unlisted_folder_number_is_not(self):
+        self.git(self.src, "worktree", "add", "-q", str(self.tmp / "417"))
+        self.capture("From a numbered folder", "7", "x", repo=self.tmp / "417")
+        self.stage("audit-417", "See 417 now\n")
+        self.set_policy(self.policy(terms=["417"]))
+        self.assertIn("the text holds a private term", self.stage(body="See 417 now\n", ok=False))
+        self.assertIn("the file name holds a private term", self.stage("audit-417", ok=False))
+        self.stage("audit-24170", "See 4170 and 2417 now\n")
 
     def test_redaction_reads_the_whole_file_name_that_is_written(self):
         spans = ["audit proposal", "proposals audit", "audit.proposal.md"]
