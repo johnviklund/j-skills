@@ -17,6 +17,19 @@ description: >
 
 Reduce memory to its essential active pages without losing audit trail or searchable history.
 
+## First: is this repo restricted?
+
+Before you read, report or write anything, run this in the repo:
+
+```sh
+python3 <memory.remember skill's folder>/scripts/private_memory.py status
+```
+
+- `restricted`: read [restricted repos](../memory.remember/references/restricted.md), follow only its
+  **Compact** section, and end there. Write no proposal and accept none, not even one written earlier.
+- `standalone`: go on below.
+- Anything else: stop. Write nothing anywhere, tell the user the error it printed, and do not guess.
+
 ## Memory Layers
 
 Read `memory.remember`'s *Where memory lives*, *Memory Layers* and *Memory schema — pages, not
@@ -215,10 +228,17 @@ Print:
 - If archive changes were proposed: **"Review the archive diff: `cd <mem> && diff MEMORY_ARCHIVE.md MEMORY_ARCHIVE.proposed.md`"**
 - If skill-promotion candidates were found: **"Review the candidates: `cat skill-promotion-candidates.proposed.md`"**
 - Instruction — **accept as one guarded sequence, never piecemeal** (print it filled in with the
-  proposal's `Source:` sha). It finds `<mem>` with `memory.remember`'s rule and works only there:
+  proposal's `Source:` sha). It refuses in a restricted repo, finds `<mem>` with `memory.remember`'s
+  rule and works only there:
   ```sh
   (
     set -e
+    common=$(git rev-parse --git-common-dir)
+    marker=0
+    git config --file "$common/config" --no-includes --get-all jskills.restrictedMemory >/dev/null || marker=$?
+    if [ "$marker" != 1 ] || [ ! -r "$common/config" ] || [ -e "$common/jskills-private" ] || [ -L "$common/jskills-private" ]; then
+      echo "this repo's memory is restricted, or that cannot be ruled out: nothing changed"; exit 1
+    fi
     top=$(git rev-parse --show-toplevel) && mem=$top
     if [ -d "$top/brain" ] && [ ! -L "$top/brain" ] && [ ! -e "$top/brain/.git" ] \
       && [ -z "$(git -C "$top" ls-files -s -- brain | awk '$1 == 160000 && $4 == "brain"')" ]; then

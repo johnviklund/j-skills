@@ -1,0 +1,93 @@
+# Restricted repos
+
+One owner can restrict a clone. Its lessons then stay in `jskills-private/` under the common Git
+directory. Every worktree shares that folder, Git never tracks it, and no other skill reads it.
+In the commands below, `private_memory.py` means `python3 <this skill's folder>/scripts/private_memory.py`.
+Run them inside the repo, or put `--repo DIR` before the command.
+
+Every command stops with a non-zero exit when the policy or the store is missing, broken, readable by
+others or half set up. There is no second place to save. Tell the owner the printed error, keep the
+lesson out of every file, and run the command again after the repair.
+
+## Remember
+
+Save each durable lesson, including each human correction, with `capture`. Then stop.
+
+```sh
+private_memory.py capture <<'LESSON'
+{"lesson": "<the claim in one line>", "evidence": "<run slug, #N or sha>",
+ "applies": "<when it matters>", "cause": "<why it happens>", "fix": "<what to do>"}
+LESSON
+```
+
+- `applies` and `cause` are optional. The same lesson with the same evidence counts once, and new
+  evidence is added to it. Run `private_memory.py list` first and reuse the exact `lesson` line of a
+  match. A changed `fix` becomes a new pending version, and the active version stays in use.
+- Save where a secret lives, never its value.
+- Write nothing else: no memory page, `AGENTS.md`, `README.md`, `DESIGN.md`, `TODO.md`, skill,
+  `SKILL-IMPACT.md` row, `[routed → ...]` mark, issue, comment or skill-edit prompt.
+- Tell the user only how many lessons you saved, and that `list` shows them.
+
+`private_memory.py recall` prints the lessons the owner made active. Use them in this repo, and copy
+nothing from them into a tracked file, commit, issue or pull request.
+
+## Compact
+
+1. Run `private_memory.py list` and look for lessons that teach the same thing in different words.
+2. Run `private_memory.py compact`, with `--same ID ID` for each such pair. Exact repeats merge on
+   their own. Evidence, versions and the active version all survive. Two lessons that each have a
+   different active version stay apart.
+3. Tell the user only the counts it printed.
+
+## Propose for wider use
+
+Only when the user asks to share a lesson. Activation gives no right to share.
+
+1. Write the reusable idea from scratch, without names, paths, data or run details of this repo. Then
+   stage it. `NAME` is lowercase letters, digits and hyphens:
+
+   ```sh
+   private_memory.py stage --lesson ID --name NAME <<'TEXT'
+   <the whole proposal, in Markdown>
+   TEXT
+   ```
+
+   It refuses text or a name that holds a private term, a name or path of this repo, or a secret, and
+   says which kind without repeating it. It holds one draft, so staging again replaces the last one.
+2. Ask the owner to run `private_memory.py review` in their own terminal. Give them the full path of
+   the script. Do not run it for them.
+3. Stop there. The review writes one file, `memory-proposals/NAME.proposal.md`, in the one permitted
+   clone. Nothing reads it as a skill. Do not edit a skill, add a `SKILL-IMPACT.md` row, commit, push,
+   install or write a prompt for it.
+
+## For the owner
+
+**Restrict a clone.** Run this once, in any worktree:
+
+```sh
+private_memory.py enroll <<'POLICY'
+{"v": 1, "private_terms": ["Acme", "Project Falcon"],
+ "target": {"checkout": "/absolute/path/to/shared-clone", "origin": "https://github.com/you/skills"}}
+POLICY
+```
+
+- `private_terms` lists words that must never leave. The checks also look for the names and paths of
+  this repo, its worktrees and its remotes, for tracked paths such as `src/rates.py` that the shared
+  clone lacks, and for common secret formats. They match text, not meaning, so read the preview. List a
+  top-level file name or a private host yourself when it must not leave.
+- `target` is the one clone a proposal may go to. `origin` must equal its `remote.origin.url`. Use
+  `null` to allow none.
+- To change the policy, edit `jskills-private/policy.json`. The next command in any worktree follows it.
+- The restriction covers this clone and its worktrees. Enroll a fresh clone again.
+
+**Allow local reuse.** `private_memory.py activate ID VERSION` shows that version and asks for a code.
+
+**Publish.** `private_memory.py review` shows the exact text, file name, checkout, branch and origin,
+and asks for a code. It checks everything again before it writes. A rejected, cancelled or interrupted
+review leaves nothing to reuse: the next one starts from a new preview. The shared clone must be on the
+same filesystem as this one.
+
+**Repair.** "The restriction marker is missing" with a store in place means that enrolling stopped
+halfway, or that the config changed. If the store is sound, run
+`git config --local jskills.restrictedMemory true`. To end the restriction, move `jskills-private/`
+out of the Git directory, then run `git config --local --unset-all jskills.restrictedMemory`.

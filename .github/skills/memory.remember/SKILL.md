@@ -18,6 +18,22 @@ description: >
 
 Persist the parts of this session that future sessions should not have to rediscover, while keeping repo startup memory small.
 
+## First: is this repo restricted?
+
+An owner can restrict a clone's memory, so that nothing learned there reaches a tracked file, another
+repo or GitHub. Before you classify, report or write anything, run this. `<source>` is the repo the
+lessons come from: the `--repo` of a jflow run that named one, else the current repo.
+
+```sh
+python3 <this skill's folder>/scripts/private_memory.py --repo <source> status
+```
+
+- `restricted`: read [restricted repos](references/restricted.md) and follow only its **Remember**
+  section, or **Propose for wider use** when the user asks to share a lesson. End there: nothing
+  below this section applies.
+- `standalone`: go on below. Nothing about restricted repos applies.
+- Anything else: stop. Write nothing anywhere, tell the user the error it printed, and do not guess.
+
 ## Scope
 
 This is a global skill, available from any repo via both Codex CLI and Copilot CLI — not tied to one project or product line.

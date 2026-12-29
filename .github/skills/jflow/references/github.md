@@ -43,7 +43,8 @@ comment's first line, the marker, so never post a jflow comment by hand:
 - `jflow.py learn <slug> --event fix|accepted|correction|inline --symptom S --cause C --fix F`
   posts a learning as a `jflow:record` comment: on the pull request, or on the issue before one
   exists. It needs the issue. Save one for each resolved check defect, accepted defect and human
-  correction; a clean run needs none. `show` lists learnings under `run.jsonl`; `show --spec` does not.
+  correction, unless [restricted.md](restricted.md) keeps it private; a clean run needs none.
+  `show` lists learnings under `run.jsonl`; `show --spec` does not.
 - `jflow.py recall <slug> --step spec|build|check|fix --query Q` reads the `knowledge` provider
   (`command`, optional `person` and `budgets`) named in `.jflow/config.json`, `--config` or
   `$JFLOW_CONFIG`. Spec gets preferences, lessons, memory and research in

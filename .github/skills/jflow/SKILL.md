@@ -67,7 +67,8 @@ every row then runs again.
 the builder adds a line under `## Accepted` at the end of `spec.md` in its own
 commit `jflow accept <slug>`; no row reruns and the bar stays as written. Accepted defects stay
 there. `jflow.py escaped <slug> "<line>"` logs a post-done bug to `run.jsonl`, and the builder's
-`jflow.py learn` a lesson as it happens; commit them.
+`jflow.py learn` a lesson as it happens; commit them. A human correction first follows
+[restricted](references/restricted.md).
 
 ```markdown
 ## Accepted

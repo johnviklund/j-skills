@@ -449,6 +449,7 @@ def main(argv=None):
         return jflow_suites.run(a, repo, SLUG, git_fn=git)
     if a.cmd == "checklist" and not a.slug:
         return jflow_checklist.run(repo, a.base)
+    jflow_learn.guard(a, repo)
     hub = jflow_gh.Hub.of(a, repo, SLUG)
     repo, run = (hub.repo, hub.run) if hub else (repo, repo / ".jflow" / a.slug)
     if a.cmd in jflow_gh.COMMENTS_ONLY:
@@ -519,7 +520,7 @@ def main(argv=None):
     if a.step == "fix":
         entry["n"] = 1 + sum(r.get("step") == "fix" for r in records)
         if jflow_learn.missing(records):
-            print(f"jflow: no learning recorded since the newest check: save what this fix taught with"
+            print(f"jflow: no learning recorded since the newest check: unless it is a private correction, save it with"
                   f" jflow.py learn {a.slug} --event fix --symptom ... --cause ... --fix ...", file=sys.stderr)
     if a.step == "done":
         entry["summary"] = summary(repo, run)

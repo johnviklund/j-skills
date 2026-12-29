@@ -69,8 +69,9 @@ items share it. Then rerun the row or the failing input, and run the fast static
 Build. Reporting a wrong finding is part of the job: when the input does not fail, answer with the
 command and its output and leave the code as it is. For each defect you resolved, save its lesson
 with `jflow.py learn <slug> --event fix --symptom S --cause C --fix F --ref check-N#D`: one line each,
-what failed, why, and what fixed it. Follow **Build and fix handoff** for `fix`.
-Ignore the missing learning warning only for a wrong finding.
+what failed, why, and what fixed it. When a human correction resolved it, read
+[restricted.md](restricted.md) first. Follow **Build and fix handoff** for `fix`.
+Ignore the missing learning warning only for a wrong finding or a correction kept private there.
 
 ## Check cap
 
@@ -88,8 +89,9 @@ Print that question and wait for the human.
 
 ## Learnings
 
-Save a lesson the moment it is clear, not at the end: `--event accepted` when the human accepts a
-defect, `--event correction` when the human corrects your approach or code, `--event inline` for
+Before saving a human correction, read [restricted.md](restricted.md): in a restricted repo it goes
+to private memory and never into an event. Save a lesson the moment it is clear, not at the end:
+`--event accepted` when the human accepts a defect, `--event correction` when the human corrects your approach or code, `--event inline` for
 anything else worth keeping. Add `--scope cross-repo` when the lesson holds beyond this repo. A
 clean run, with no check defect and no correction, needs no learning. Commit `run.jsonl` with the
 step it belongs to.
