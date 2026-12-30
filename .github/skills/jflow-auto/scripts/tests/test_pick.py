@@ -16,6 +16,8 @@ import pick  # noqa: E402
 def item(n, writes, repo="acme/app", **kw):
     base = {"id": f"{repo}#{n}", "approval": "granted", "builder": "vendor-a",
             "checker": "vendor-b", "after": [], "writes": writes, "resources": []}
+    if kw.get("resume"):
+        base["review"] = {"lane": "jflow", "specialist": None, "used": 1, "bound": 2}
     base.update(kw)
     return base
 
@@ -236,6 +238,32 @@ class Resume(unittest.TestCase):
 
     def batch(self, **two):
         return [item(1, ["src"]), item(2, ["src", "src/dirty.txt"], resume=True, **two)]
+
+    def test_amendment_never_replenishes_the_budget_or_releases_parked_writes(self):
+        for used, bound, extra, allowed in (
+                (2, 1, {}, True), (2, 3, {}, False), (3, 1, {}, False), (3, 0, {}, True),
+                (3, 1, {"extra": 4}, True), (4, 1, {"extra": 4}, False), (3, 2, {"extra": 4}, False),
+                (None, 1, {}, False), (False, 1, {}, False), (1, None, {}, False), (1, -1, {}, False)):
+            with self.subTest(used=used, bound=bound, extra=extra):
+                q = self.batch(review=dict(lane="jflow", used=used, bound=bound, **extra))
+                out = pick.plan(plan_of(q + [item(3, ["docs"])]))
+                self.assertEqual(out["launch"], (["acme/app#2"] if allowed else []) + ["acme/app#3"])
+                self.assertEqual(states(out)["acme/app#1"], "conflict")
+        q = self.batch()
+        del q[1]["review"]
+        self.assertEqual(states(pick.plan(plan_of(q)))["acme/app#2"], "blocked")
+        for used, bound in ((0, 0), (1, 2)):
+            fresh = item(1, ["src"], review=dict(lane="jflow", used=used, bound=bound))
+            self.assertEqual(states(pick.plan(plan_of([fresh])))["acme/app#1"], "blocked")
+
+    def test_specialist_is_one_distinct_vendor_only_when_required(self):
+        for lane, vendor, allowed in (("jflow", None, True), ("jflow", "vendor-c", False),
+                                      ("jflow-plus-review", "vendor-c", True), ("jflow-plus-review", None, False),
+                                      ("jflow-plus-review", "VENDOR-A", False), ("jflow-plus-review", "unknown", False),
+                                      ("jflow-plus-review", ["vendor-c", "vendor-d"], False)):
+            with self.subTest(lane=lane, vendor=vendor):
+                q = item(1, ["src"], review=dict(lane=lane, specialist=vendor, used=0, bound=3))
+                self.assertEqual(bool(pick.plan(plan_of([q]))["launch"]), allowed)
 
     def test_existing_work_outranks_a_newly_granted_earlier_item(self):
         out = pick.plan(plan_of(self.batch()))

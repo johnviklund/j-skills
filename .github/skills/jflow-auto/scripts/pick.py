@@ -12,7 +12,7 @@ argument is accepted. One contract, one automatic ceiling; nobody picks a slot c
   holds. A queue entry with "resume" is refused: parked work stays in unmerged and shows as held.
 - Dispatch (no argument): only verified grants start, and only `launch` is acted on.
 
-Input, every key required except a queue entry's `resume`, no other key and no duplicate key:
+Input, every key required except the options below, no other key and no duplicate key:
 
     {"caps":     {"host": 3, "seat:vendor-a": 2},
      "merged":   ["owner/repo#3"],
@@ -20,7 +20,8 @@ Input, every key required except a queue entry's `resume`, no other key and no d
      "unmerged": [{"id": "owner/repo#5", "writes": null}],
      "queue":    [{"id": "owner/repo#9", "approval": "granted", "builder": "vendor-a",
                    "checker": "vendor-b", "after": ["owner/repo#3"],
-                   "writes": ["src/api/"], "resources": []}]}
+                   "writes": ["src/api/"], "resources": [],
+                   "review": {"lane": "jflow", "specialist": null, "used": 0, "bound": 3}}]}
 
 - caps: every verified limit on concurrent runs, by name: host, factory, seat, an explicit serial
   policy (1) or the owner's request to run serially (1). Slots are the smallest value; with no
@@ -41,6 +42,11 @@ Input, every key required except a queue entry's `resume`, no other key and no d
 - queue: the frozen items not running, in batch order. approval is "granted" (the owner's verified
   yes for this exact scope), "pending" (not asked, not answered or not verified) or "withheld".
 - builder, checker: seat vendor names, or null. A placeholder such as "unknown" counts as null.
+- review: coordinator-verified facts. Required for resumes. Omitting it on a fresh issue means
+  standard jflow and no history. jflow-plus-review requires one specialist vendor independent
+  of the builder. used counts chargeable checks across specs. bound is the maximum additional
+  checks this invocation can run before a guaranteed stop (0 for finish-only). Unknown counts
+  block the item. Optional extra is the exact next check number the owner explicitly authorized.
 - writes: repo-relative files or folders, or "*" for the whole repo; null means unknown and also
   claims the whole repo. Paths compare without case; globs, backslashes, drive letters, `~`,
   absolute paths and `..` are refused. resources: shared names such as a port, a database or a
@@ -103,7 +109,7 @@ SHAPES = {
     "queue": {"id": str, "approval": str, "builder": VENDOR, "checker": VENDOR, "after": IDS,
               "writes": PATHS, "resources": NAMES},
 }
-OPTIONAL = {"queue": {"resume": bool}}
+OPTIONAL = {"queue": {"resume": bool, "review": dict}}
 
 
 class PlanError(Exception):
@@ -230,6 +236,34 @@ def vendor_problem(name, seat):
     v = name.strip().casefold()
     if v in PLACEHOLDERS or not VENDOR_RE.match(v):
         return f"{seat} seat {name!r} is a placeholder, not a vendor"
+    return None
+
+
+def review_problem(review, builder, resume):
+    """Apply the issue-wide budget to the whole launch, including a Conductor auto-retry."""
+    if review is None:
+        return "review history required before resuming"
+    if review.keys() - {"lane", "specialist", "used", "bound", "extra"}:
+        return "unknown review field"
+    lane, specialist = review.get("lane"), review.get("specialist")
+    if lane == "jflow-plus-review":
+        if not isinstance(specialist, str) or vendor_problem(specialist, "specialist"):
+            return "one eligible specialist vendor required"
+        if specialist.strip().casefold() == builder.strip().casefold():
+            return "specialist vendor matches builder vendor"
+    elif lane != "jflow" or specialist is not None:
+        return "standard jflow uses only the independent checker; verify the review lane"
+    used, bound = review.get("used"), review.get("bound")
+    if any(type(n) is not int or n < 0 for n in (used, bound)):
+        return "verify cumulative checks and the bound on new checks"
+    if not resume and (used or not bound):
+        return "a fresh issue starts with zero checks used and needs a check; resume existing work"
+    if "extra" in review:
+        extra = review["extra"]
+        if type(extra) is not int or used < 3 or extra != used + 1 or bound != 1:
+            return "an exception covers only the next check after the cap"
+    elif bound > max(0, 3 - used):
+        return f"{used} checks used across specs; launch could exceed the three-check cap"
     return None
 
 
@@ -372,6 +406,8 @@ def plan(data, preview=False):
         q.blocked = vendor_problem(e["builder"], "builder") or vendor_problem(e["checker"], "checker")
         if not q.blocked and e["builder"].strip().casefold() == e["checker"].strip().casefold():
             q.blocked = "checker vendor matches builder vendor"
+        if not q.blocked and (q.resume or "review" in e):
+            q.blocked = review_problem(e.get("review"), e["builder"], q.resume)
         queue.append(q)
 
     by_id = {q.id: q for q in queue}

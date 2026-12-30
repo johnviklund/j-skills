@@ -141,6 +141,10 @@ Use it after `roadmap tidy`, in a factory that runs [HQ](https://github.com/john
   changes nothing.
 - The coordinating session only watches, delegates and reports. It never edits a file, posts,
   changes a label or merges. Human stops are parked and resumed with your own reply.
+- A standard run uses one independent checker. Sensitive work adds one focused specialist and
+  at most one round of corrections from that review. The three-check budget follows each issue
+  across spec revisions. Only the owner can grant another check. See the
+  [review rules](.github/skills/jflow-auto/references/run.md#review-rules).
 - `scripts/pick.py` reads the batch as JSON on stdin and prints which items may start now.
 
 ### plain

@@ -89,6 +89,54 @@ describe a private lookup as a logged retrieval record. Respect the factory's po
 - Use the checkout, branch, worktree and effective config the worker reported for that run, never
   a stale default.
 
+## Review rules
+
+**Choose once.** Verify the lane against factory policy and the planned changes. Put the
+review plan in the existing approval. For a major design decision, prefer one focused private
+challenge before building. Use multiple perspectives only when requested. A design critique
+cannot replace a required check. The coordinator consolidates results without running another
+general review. Where possible, finish bookkeeping before the last check.
+
+**Count before dispatch.** Supply `review` on each queue item. Existing runs, including
+amendments and findings, use the normal resume rules. Use `lane` (`jflow` or `jflow-plus-review`)
+and `specialist` (null or the approved reviewer's vendor). For sensitive work, pin a separate,
+read-only reviewer for the named risk, independent of the builder. Keep the same assignment
+through the correction. Count reviewer sessions against the shared pool. Honor any stricter
+requirements in addition to this minimum.
+
+- `used` is the cumulative number of chargeable checks on the canonical issue. Read the
+  full trusted receipt history, including earlier specs. Count each check number once. Exclude
+  only verified unchanged BLOCKED or WAITING reruns. Count fresh proof of changed code, including
+  after a finding. Specialist reviews, CI retries and design critiques are separate. Reconcile
+  with the previous handoff and run history. Never lower the count after an amendment, checkout
+  change or lost context. Use 0 only for verified zero and null for unknown. Include the
+  count, limit, specialist and whether the correction was used in each item's handoff.
+- `bound` is the maximum **additional** chargeable checks Conductor can run before a guaranteed
+  stop. Include automatic fixes. A fresh ordinary run allows 3. After two checks on the same
+  spec the ordinary limit leaves 1. After an amendment JFlow may allow 3 again, even though
+  Auto has only 1 left. The picker controls dispatch only. Verify an existing host limit that
+  stops the invocation in time or hold that item. Never assume that observing a running
+  process can enforce a stop. Never invent a bound or write a guard.
+  Use null if unknown and 0 only for a verified path that cannot start a chargeable check.
+- At three, park any further correction. Report the failing behavior, impact, count, test
+  growth and one recommendation. Prefer splitting or revisiting the design for repeated
+  failures. An explicit owner exception for one further check sets `extra` to that exact ordinal
+  (4 after 3) with `bound` 1. The exception expires with that check. A spec approval, new
+  finding or technical retry grants no exception. Respect JFlow's own gates too.
+
+**Triage by consequence.** Require evidence and a concrete effect. Block broken acceptance
+criteria, regressions in required checks, unauthorized access or approvals, privacy leaks,
+wrong credentials, data loss and false verification. A recoverable, low-impact limitation
+outside those criteria gets a named follow-up. Style and speculative improvements are optional.
+Never waive a required pass, change the spec or accept risk for the owner. Escalate unresolved
+blocking disagreements once, with a recommendation. Only suggest backlog work unless authorized.
+
+**Close once.** Run the specialist on the checked candidate. Combine actionable findings in
+one sanitized handoff from the assigned reviewer. Allow one specialist-driven correction round
+within the remaining checks. Require fresh independent proof and CI on the final head, then have
+the specialist recheck only the fixes and affected behavior there. If blockers remain, stop.
+No new panel, rotating reviewers or repeated general reviews. A clean standard run needs none.
+
 ## Buckets and replanning
 
 - Every replan starts from one fresh snapshot, and each id sits in exactly one bucket.
@@ -116,8 +164,8 @@ change the owner's words.
   until it merges; it is not done before that.
 - **Exit 2, a real stop:** the output names a question or wait point. The run parks in `unmerged`
   and frees its slot. Add its question, with one recommendation and its reason, to the next
-  consolidated owner message. Only the owner clears it. Stale proof or pending CI is different,
-  and needs a new check.
+  consolidated owner message. Only the owner clears it. Wait for pending CI without repeating
+  proof. Stale proof needs a new check within budget.
 - **Exit 2, a transport error:** usage, argument or parse errors are not a human stop. `hq conduct`
   splits argv before it forwards to Conductor, which rejects a flag-shaped reply such as one
   starting with `-`. Report the transport error, keep the item parked, and never reword the answer.
@@ -132,10 +180,12 @@ current grant. For example, if #2 parked on `src` and the owner has just granted
 ```json
 {"caps": {"seat": 1}, "merged": [], "running": [], "unmerged": [],
  "queue": [{"id": "owner/repo#1", "approval": "granted", "builder": "<build vendor>",
-            "checker": "<check vendor>", "after": [], "writes": ["src"], "resources": []},
+            "checker": "<check vendor>", "after": [], "writes": ["src"], "resources": [],
+            "review": {"lane": "jflow", "specialist": null, "used": 0, "bound": 3}},
            {"id": "owner/repo#2", "approval": "granted", "builder": "<build vendor>",
             "checker": "<check vendor>", "after": [], "writes": ["src", "src/changed.py"],
-            "resources": [], "resume": true}]}
+            "resources": [], "resume": true,
+            "review": {"lane": "jflow-plus-review", "specialist": "vendor-c", "used": 2, "bound": 1}}]}
 ```
 
 The helper reserves #2's writes first, so #1 waits until #2's work merges. Never duplicate the id or drop

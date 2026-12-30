@@ -52,6 +52,18 @@ failure:
 
 At the start, read the factory's current `AGENTS.md`. Where it is stricter, it wins.
 
+## Review policy
+
+Use the factory's lane and the actual risk. Standard `jflow` needs one independent checker
+from another vendor. Stop at a clean check. For `jflow-plus-review` add one focused specialist
+from a vendor other than the builder's. Use that lane for authorization, credentials, privacy,
+money, destructive changes, migrations and concurrency. Keep stricter rules and existing owner
+commitments. Never quietly replace a required review.
+
+Allow three chargeable JFlow checks per issue across **all** specs, resumes and findings.
+Use [the review rules](references/run.md#review-rules) before drafting, dispatch and handoff.
+Keep the issue count in the handoff line. Only the owner can authorize one specific extra check.
+
 ## Automatic concurrency
 
 Nobody chooses how many runs go at once. Put every verified limit on concurrent runs in the
@@ -105,7 +117,8 @@ holds as if granted, `waves`, the tentative groups, and `held`, the parked or in
 python3 <skill>/scripts/pick.py --plan <<'JSON'
 {"caps": {"host": 2}, "merged": [], "running": [], "unmerged": [],
  "queue": [{"id": "owner/repo#9", "approval": "pending", "builder": "<build vendor>",
-            "checker": "<check vendor>", "after": [], "writes": null, "resources": null}]}
+            "checker": "<check vendor>", "after": [], "writes": null, "resources": null,
+            "review": {"lane": "jflow", "specialist": null, "used": 0, "bound": 3}}]}
 JSON
 ```
 
@@ -136,7 +149,8 @@ go back to drafting and bring them all to one new approval round.
 ## 4. One approval
 
 Send one message. Per item: the exact final draft in full, its Base, writes and resources, builder
-and checker with model and effort, every public action (the spec post, which swaps `next` for
+and checker with model and effort, review lane, any specialist and scope, remaining checks,
+every public action (the spec post, which swaps `next` for
 `ready-for-agent`, any JFlow record, the pull request), paid or live stops and gates, and the
 forecast holds. For the batch: the automatic ceiling and what set it, and the tentative waves,
 stated plainly: independent items run at the same time up to that ceiling. Ask for an explicit yes
@@ -159,7 +173,7 @@ text and Base match the grant; otherwise the item is `pending` again.
 ## 6. Dispatch
 
 Only verified grants dispatch, through the helper with no argument. On every replan, take one
-fresh snapshot (step 1), recheck the Base before each new launch, then run the helper with `caps`
+fresh snapshot (step 1), recheck the Base before each new launch, then run the helper with `review`, `caps`
 and real approvals. Act only on its `launch` list. [references/run.md](references/run.md) has the
 launch and resume commands, the resume input, quoting, transport errors, findings, and
 [waiting](references/run.md#waiting-and-waking).
@@ -170,7 +184,7 @@ One short table, then decisions. Per item: `merged`, `ready for review`, `in pro
 `waiting` (dependency, slot or conflict), `spec pending`, `approval pending`, `withheld`,
 `blocked`, `recovering` or `unknown`, each with its reason; say which states are conservative
 guesses. Name the builder and checker the run actually used. `Ready` needs the clean latest proof
-receipt from the trusted record and passing CI, both on the pull request's current head SHA. A
-later commit makes the proof stale, which needs a new check, not an owner answer. Report board
+receipt from the trusted record, all required reviews and passing CI on the current head SHA.
+A later commit makes proof stale. A fresh check still needs budget. Report board
 drift, such as a card that disagrees with its pull request, and never repair it. End with the
 review and merge order, each outstanding decision with its owner, and the handoff line.
