@@ -68,9 +68,9 @@ def digest(body):
     return hashlib.sha256(body.replace("\r\n", "\n").encode()).hexdigest()
 
 
-def text_sha(text):
-    """A receipt's fingerprint: exact but for CRLF and one final newline, which its file and its comment may not share."""
-    return digest(text.replace("\r\n", "\n").removesuffix("\n"))
+def text_sha(data):
+    """A receipt's fingerprint: its exact bytes but for CRLF and one final newline, which file and comment may not share."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n").removesuffix(b"\n")).hexdigest()
 
 
 def github_mode(a, repo):

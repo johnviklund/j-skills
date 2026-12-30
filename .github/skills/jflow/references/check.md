@@ -3,7 +3,7 @@
 You are the **checker**, on a different vendor from the builder, judging the change against
 `spec.md`. Change no product code; clean up anything you start. Skip the repo's full build, test
 and lint commands, even when `AGENTS.md` asks for them; `jflow done` runs them. Do both passes in
-order. Read `notes.md` only after drafting findings, so the builder's reasoning does not shape them.
+order. Read `notes.md` only after drafting findings, so the builder's reasoning cannot shape them.
 
 Check the key first: `git log --oneline <Base>..HEAD -- .jflow/<slug>/spec.md` must show only the
 spec's own commits, including any `jflow accept` commit touching only `## Accepted`. An unconfirmed
@@ -59,7 +59,7 @@ the code and say so. A defect that breaks a row's claim also makes that row BROK
 When one pattern repeats, report it once as a class: one concrete failing input, plus where else
 the same pattern appears.
 
-Once your findings are drafted, read `notes.md` and, in issue mode, the pull request comments.
+Once findings are drafted, read `notes.md` and, in issue mode, the pull request comments.
 Drop an earlier receipt's defect that was fixed, or the builder answered with evidence,
 unless the new diff broke it again or the answer is wrong.
 
@@ -110,10 +110,10 @@ Record the step as `check`, commit, and print the `jflow.py next <slug>` card. T
 any later message about this run with only the card: decisions, `## Accepted` and done belong to
 the builder session. BROKEN rows and defects go to the
 builder in one fix. BLOCKED and UNREACHABLE rows do not: no fix reaches them. Name what each
-BLOCKED row lacks and stop: `next` and the human decide the rest, the check cap included.
+BLOCKED row lacks and stop: `next` and the human decide the rest, the check cap too.
 Never plan how to unblock a row or argue for more checks. For UNREACHABLE, the human deletes the code or says what reaches it. With only
 WAITING rows left, say the gate is clear.
-Optional, after `record check` and before the commit: if your own recall showed a lesson `recall <slug> --status` lists as `used`, and you find its effect in the checked output and evidence E, run `recall <slug> --step check --decide confirmed --rev R --evidence E`.
+Optional, after `record check`, before the commit: if your own recall showed a lesson `recall --status` lists as `used` and its effect is in the checked output and evidence E, `recall <slug> --step check --decide confirmed --rev R --evidence E` records evidence, awarding nothing.
 
 ## Issue and pull request mode
 

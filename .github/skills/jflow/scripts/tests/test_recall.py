@@ -1,4 +1,5 @@
 """jflow.py recall: Proof rows 1 to 5 of #39."""
+import hashlib
 import json
 import re
 import subprocess
@@ -57,6 +58,16 @@ LEAKS = ("ebra", "zed", "forged", "docs/a.md", "plain plain", "qqq", "ppp")
 def serve(root, *entries):
     (root / "entries.json").write_text(json.dumps({"entries": entries}))
     return {"command": [sys.executable, "-c", "import sys; print(open(sys.argv[1]).read())", str(root / "entries.json")]}
+
+
+def view(self, status):
+    """The lessons --status shows, once both of its outputs say that nothing is credited."""
+    s, text = json.loads(raw := status("--json")), status()
+    self.assertEqual((s["credit"], s["credit_status"], {x["credit"] for x in s["lessons"]}), (0, "not_evaluated", {0}))
+    self.assertNotIn("verified", text + raw)
+    self.assertEqual(text.count("no credit is evaluated or awarded"), 1)
+    self.assertEqual(text.count("no credit awarded"), [x["decision"] for x in s["lessons"]].count("confirmed"))
+    return s["lessons"]
 
 
 class FileMode(unittest.TestCase):
@@ -223,12 +234,10 @@ class FileMode(unittest.TestCase):
         return err
 
     def lessons(self):
-        return json.loads(self.main("recall", "demo", "--status", "--json")[0])["lessons"]
+        return view(self, lambda *form: self.main("recall", "demo", "--status", *form)[0])
 
     def begin(self):
         config(self.repo / ".jflow/config.json", serve(self.repo, PUBLIC, PRIVATE))
-        with (self.run_dir / "spec.md").open("a") as f:
-            f.write(f"\n## Accepted\n- Row 1 · a miss · \"fine\" · 2026-12-30 · {self.git('rev-parse', 'HEAD')}\n")
         (self.run_dir / "receipts/.keep").touch()
         revs = self.look("build", "--budget", "200")
         self.commit("build")
@@ -242,7 +251,7 @@ class FileMode(unittest.TestCase):
             serve(self.repo, dict(PUBLIC, **change))
             seen.update(self.look())
         self.assertRegex(" ".join(seen), r"^(lrev-[0-9a-f]{16} ?){5}$")
-        self.assertEqual({(x["state"], x["credit"]) for x in self.lessons()}, {("retrieved_only", 0)})
+        self.assertEqual({x["state"] for x in self.lessons()}, {"retrieved_only"})
         for step, what, *evidence in (("check", "used", "row:1"), ("build", "used"), ("build", "confirmed", "row:1")):
             self.decide(step, what, whole, *evidence, ok=False)  # the first has no check record yet
         self.receipt(1, "BROKEN", "- 1. app.py: input -> crash -> ok. Evidence: run, boom")
@@ -256,10 +265,10 @@ class FileMode(unittest.TestCase):
             self.decide("build", "used", whole, evidence)
         self.assertEqual([(r["step"], r["attempt"], r["evidence"], r["entries"]) for r in self.log() if "rev" in r],
                          [("retrieval", "build-0", e, []) for e in ("row:1", "check-1#1", "commit:" + head)])
-        self.assertRegex(self.main("recall", "demo", "--status")[0], r"(?s)never that a lesson went unused.*not enough")
+        self.assertIn("never that a lesson went unused", self.main("recall", "demo", "--status")[0])
         for step, what in (("fix", "superseded"), ("build", "rejected_outdated"), ("build", "retrieved_only")):
             self.decide(step, what, whole)
-            self.assertIn((step, what, 0), [(str(x["attempt"])[:-2], x["state"], x["credit"]) for x in self.lessons()])
+            self.assertIn((step, what), [(str(x["attempt"])[:-2], x["state"]) for x in self.lessons()])
         text = (log := self.run_dir / "run.jsonl").read_text()
         self.assertEqual(([w for w in LEAKS if w in text], '"layer": "private"' in text), ([], True))
         path = self.repo / ".git/jflow-recall/slug-demo.json"
@@ -274,61 +283,54 @@ class FileMode(unittest.TestCase):
             path.write_text(text := json.dumps(bad and dict(saved, revs={**saved["revs"], **bad})))
             path.chmod(mode)
             self.assertIn("map not saved", self.main("recall", "demo", "--step", "build", "--query", "q")[1])
-            self.assertEqual({(x["state"], x["credit"]) for x in self.lessons()}, {("unknown", 0)})
+            self.assertEqual({x["state"] for x in self.lessons()}, {"unknown"})
             path.chmod(0o600)
             self.assertEqual(path.read_text(), text)
 
     # Row 2 of #62. Each letter is one command, run in order from a fresh build commit.
-    def test_only_a_check_that_reread_the_lesson_verifies_a_claim(self):
+    def test_a_confirmation_needs_its_own_lookup_and_awards_nothing(self):
         head, rev, other = self.begin()
-        commit, defect = "commit:" + head, "- 1. app.py%s: in -> crash -> ok. Evidence: run, boom"
+        receipt, log = self.run_dir / "receipts/check-1.md", self.run_dir / "run.jsonl"
+        says = {"U": ("build", "used"), "u": ("check", "used"), "r": ("check", "retrieved_only")}
+        steps = {"S": "spec", "F": "fix", "D": "done", "1": "check", "2": "check", "b": "check"}
 
-        def check(op):  # b is a broken check-1, d a check-2 that carries its defect; c and h edit the recorded receipt, q and p quote a verdict
-            if op in "2d":  # a second check needs a note newer than the first receipt
+        def act(op):
+            if op == "2":  # a second check needs a note newer than the first receipt
                 self.commit("check-1")
                 (self.run_dir / "notes.md").write_text("answered\n")
                 self.commit("notes")
-            found = {"b": defect % "", "d": defect % ", carried from check-1"}.get(op, "- none")
-            verdict = {"a": "ACCEPTED", "q": "ACCEPTED", "b": "BROKEN", "c": "BROKEN"}.get(op, "PROVED")
-            self.receipt(1 + (op in "2d"), verdict, found, self.git("rev-parse", "HEAD")[:7])
-            rewrite("receipts/check-1.md", r"\Z", {"q": "```\n| 1 | PROVED | x |\n```\n", "p": "| 1 | BROKEN | x |\n"}.get(op, ""))
-            self.main("record", "demo", "check", *tlearn.MODEL)
-            rewrite("receipts/check-1.md", *{"c": ("BROKEN", "PROVED"), "h": ("check-1", "check-2")}.get(op, ("", "")))
-
-        def rewrite(name, old, new):
-            (path := self.run_dir / name).write_text(re.sub(old, new, path.read_text(), count=1))
-
-        def act(op):
-            if op in "UuKxow":  # x and o are refused, o names another lesson and w other evidence
-                said = {"U": ("build", "used"), "u": ("check", "used")}.get(op, ("check", "confirmed"))
-                self.decide(*said, other if op == "o" else rev, "row:2" if op == "w" else evidence, ok=op not in "xo")
-            elif op in "SBFD":
-                self.main("record", "demo", {"S": "spec", "B": "build", "F": "fix", "D": "done"}[op], *tlearn.MODEL)
-            else:
+            if op in "12b":
+                found = ("BROKEN", "- 1. app.py: in -> crash -> ok. Evidence: run, boom") if op == "b" else ("PROVED", "- none")
+                self.receipt(1 + (op == "2"), *found)
+            if op in steps:
+                self.main("record", "demo", steps[op], *tlearn.MODEL)
+            elif op in "UurKxo":  # x and o are refused, and o names another lesson
+                self.decide(*says.get(op, ("check", "confirmed")), other if op == "o" else rev, evidence, ok=op not in "xo")
+            else:  # z leaves an older check record
                 {"L": lambda: self.look("check", "--budget", "200"),
-                 "s": lambda: rewrite("receipts/check-1.md", r"(?s)BROKEN(.*?)PROVED", r"PROVED\1BROKEN"),  # equal totals
-                 "t": lambda: rewrite("receipts/check-1.md", r"\Z", " \t\n"),
-                 "z": lambda: rewrite("run.jsonl", r', "receipt_sha256": "[0-9a-f]{64}"', ""),
-                 "n": lambda: self.receipt(2, "PROVED", "- none"),  # not recorded yet
-                 "M": lambda: self.git("commit", "-q", "--allow-empty", "-m", "later"),
-                 "N": lambda: self.assertIn('"step": "done"', self.main("next", "demo", "--json")[0])
-                 }.get(op, lambda: check(op))()
+                 "N": lambda: self.assertIn('"step": "done"', self.main("next", "demo", "--json")[0]),
+                 "z": lambda: log.write_text(re.sub(r', "receipt_sha256": "[0-9a-f]{64}"', "", log.read_text()))}[op]()
 
-        for ops, evidence, proven in (
-                ("UL1K", "row:1", 1), ("UL1KNDM", "row:1", 1), ("UL1K", commit, 1), ("bUL2K", "check-1#1", 1),
-                ("bULdK", commit, 0), ("ULqK", commit, 0), ("ULpK", commit, 1), *((ops, "row:1", 0) for ops in (
-                    "U UL1ND U1xND LU1x UL12x UL1K1 UL1K2 UL1u L1u L1x UL1ow ULbK ULaK UL1MK USL1x UL1KS UL1SULx"
-                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK ULcK ULbsK ULbKs UL1zKND UL1Kn ULqK UL1tK UL1Kt").split())):
-            with self.subTest(ops=ops, evidence=evidence[:6]):
-                self.git("reset", "-q", "--hard", head)
-                self.git("clean", "-fdq", ".jflow")
-                list(map(act, ops))
-                claims = [x for x in self.lessons() if x["decision"] == "used"]
-                at = self.git("rev-parse", "HEAD") if "2" in ops else head
-                self.assertEqual([(x["verified_at"], x["credit"], "rule" in x) for x in claims],
-                                 [(at, 1, False)] if proven else [(None, 0, True)] * len(claims))
-        import jflow_feedback  # record check refuses a repeated row, so only a direct call reaches it
-        self.assertFalse(jflow_feedback.passed("row:1", 1, "| 1 | BROKEN | x |\n| 1 | PROVED | x |\n", ""))
+        for states, runs in (
+                ("used", "UL1ND UL1K2 U1x LU1x UL12x UL1o L1ux U1LF1x U1LF2x U1FLx UL1SULx"), ("retrieved_only", "UL1KS USL1x"),
+                ("used retrieved_only", "UL1Kr"), ("used confirmed", "cUL1K bUL2K UL1K UL1zKND UL1KND")):
+            for ops in runs.split():
+                evidence = {"c": "commit:" + head, "b": "check-1#1"}.get(ops[0], "row:1")
+                with self.subTest(ops=ops):
+                    self.git("reset", "-q", "--hard", head)
+                    self.git("clean", "-fdq", ".jflow")
+                    list(map(act, ops.lstrip("c")))
+                    self.assertEqual([x["state"] for x in self.lessons() if x["rev"] == rev], states.split())
+        look, claim, reread, check, confirmed, done = self.log()  # a finished run keeps all that a later evaluation needs
+        self.assertEqual([(r["for_step"], rev in str(r["entries"])) for r in (look, reread)], [("build", True), ("check", True)])
+        self.assertEqual([[r[k] for k in ("attempt", "decision", "evidence", "sha")] for r in (claim, confirmed)],
+                         [["build-0", "used", "row:1", head], ["check-1", "confirmed", "row:1", head]])
+        sha = hashlib.sha256((text := receipt.read_bytes())[:-1]).hexdigest()
+        self.assertEqual([check[k] for k in ("n", "sha", "receipt_sha256")], [1, head, sha])
+        marks = [receipt.write_bytes(b) and self.main("record", "demo", "check", *tlearn.MODEL) and self.log()[-1]["receipt_sha256"]
+                 for b in (text, text.replace(b"\n", b"\r\n"), text[:-1], text[:-1] + b" \n", text[:-1] + b"\r",
+                           text.replace(b"\n", b"\r", 1))]
+        self.assertEqual([marks.index(m) for m in marks], [0, 0, 0, 3, 4, 5])
 
 
 class GitHub(unittest.TestCase):
@@ -402,18 +404,15 @@ class GitHub(unittest.TestCase):
         self.ok("stage", "#32")
         self.ok("record", "#32", "check", *tlearn.MODEL, "--file", self.file("r.md", tl.tg.receipt(1, self.code())), local=True)
         self.ok("sync", "#32")
-        body = self.state.read_text().replace(r'\n"', '"')  # GitHub may drop the final newline and return other line ends
-        self.state.write_text(body.replace(r"\n", r"\r\n"))
-        self.ok("recall", "#32", "--step", "check", "--decide", "confirmed", *used[6:], "row:1")
-        self.assertIn(f"verified at {self.head()}", self.ok("recall", url, "--status"))
+        posted = self.load()["comments"][str(pull)][-2]["body"].split(" -->\n", 1)[1].removesuffix("\n")
+        self.assertEqual(self.last(pull)["receipt_sha256"], hashlib.sha256(posted.encode()).hexdigest())
         self.ok("stage", "#32")
-        self.ok("pr", "#32", "push", local=True)
-        self.fails("sync", "#32", env={"GITLEAKS_EXIT": "1"})  # stops at the push, so no queued item has "seen"
-        for now, before_status in ((True, ()), (False, ()), (False, ("sync", "#32")), (True, ("stage", "#32"))):
-            before_status and self.ok(*before_status)
-            self.assertEqual("verified at" in self.ok("recall", url, "--status", local=now), bool(before_status))
-        self.post(pull, "receipt", tl.tg.receipt(1, self.head()), n=1)  # corrected, but its record is still to come
-        self.assertNotIn("verified at", self.ok("recall", url, "--status"))
+        self.ok("recall", "#32", "--step", "check", "--decide", "confirmed", *used[6:], "row:1", local=True)
+        self.save(dict(self.load(), posts=0, lose_post=1))
+        for sync, now in ((None, True), (self.fails, True), (self.ok, False)):  # staged, interrupted, live
+            sync and sync("sync", "#32")
+            shown = view(self, lambda *form: self.ok("recall", url, "--status", *form, local=now))
+            self.assertEqual([x["state"] for x in shown], ["used", "confirmed"])
         self.assertEqual([w for w in LEAKS if w in json.dumps(self.load()["comments"]) + before], [])
 
 

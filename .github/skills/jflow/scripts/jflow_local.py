@@ -64,7 +64,6 @@ class Box:
     def __init__(self, real, ident):
         self.dir = Path(git(real, "rev-parse", "--path-format=absolute", "--git-dir")) / "jflow" / str(ident)
         self.outbox, self.local = self.dir / "outbox.jsonl", local()
-        self.syncing = self.dir / "syncing"  # there from a sync's first send until it, or a later stage, finishes
 
     def items(self):
         try:
@@ -112,7 +111,6 @@ def stage(hub, a):
     tmp = hub.box.dir / "snapshot.tmp"
     tmp.write_text(json.dumps(snap), "utf-8")
     os.replace(tmp, hub.box.dir / "snapshot.json")
-    hub.box.syncing.unlink(missing_ok=True)
     print(f"staged {hub.slug}: issue #{hub.issue}, " + (f"PR #{hub.pr}" if hub.pr else "no pull request")
           + f", {len(hub.raw)} jflow comments in {hub.box.dir}")
 
@@ -234,14 +232,11 @@ def sync(hub, a):
                 published_sha=actual_pub, published_known=pub_known)
             if not ok:
                 raise SystemExit(f"sync refused: stale proof before publishing done/ready: {err}; nothing was synced")
-    if items:
-        hub.box.syncing.touch()
     for item in items:
         send(hub, item, push_sha=push_sha)
         hub.box.drop()
     # The snapshot no longer matches GitHub: the next local step stages again.
     (hub.box.dir / "snapshot.json").unlink(missing_ok=True)
-    hub.box.syncing.unlink(missing_ok=True)
     print(f"synced {len(items)} queued jflow writes for {hub.slug}" + (f" (PR #{hub.pr})" if hub.pr else ""))
 
 

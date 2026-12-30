@@ -53,7 +53,7 @@ comment's first line, the marker, so never post a jflow comment by hand:
   spec, the person defaults to the issue's first assignee, which `stage` saves. `show` lists
   lookups under `run.jsonl`; `show --spec` does not.
 - `jflow.py recall <slug> --step S --decide used|rejected_outdated|superseded|retrieved_only|confirmed --rev R [--evidence E]` posts one optional decision on a lesson revision from this run's lookups: spec after `record spec`, check after `record check`. `used` and `confirmed` need `row:N`, `check-N#D` or `commit:SHA`.
-- `jflow.py recall <slug> --status [--json]` posts nothing: it prints each decision and what the newest check verified. After an interrupted `sync` it verifies nothing until a retry or a later `stage` finishes. Records hold only opaque IDs; what they stand for stays in `<git-common-dir>/jflow-recall/`, and without that file they read as `unknown`.
+- `jflow.py recall <slug> --status [--json]` posts nothing: it prints each decision as recorded evidence. No credit is evaluated or awarded. Records hold only opaque IDs; what they stand for stays in `<git-common-dir>/jflow-recall/`, and without that file they read as `unknown`.
 - `jflow.py usage <slug> --step S` posts a `step: "usage"` record like a learning: on the pull
   request, or on the issue before one exists. [Usage](#usage) lists its options. `show` lists usage
   under `run.jsonl`; `show --spec` does not.

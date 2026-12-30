@@ -32,7 +32,7 @@ def add_args(sub):
     p.add_argument("--decide", choices=feedback.DECISIONS, help="log what this step did with the lesson --rev names")
     p.add_argument("--rev", help="with --decide: the lesson's rev from a lookup in this run")
     p.add_argument("--evidence", help="with --decide: row:N, check-N#D or commit:SHA; used and confirmed need it")
-    p.add_argument("--status", action="store_true", help="print each lesson's decisions and what a check verified")
+    p.add_argument("--status", action="store_true", help="print the decisions on each lesson; no credit is awarded")
     p.add_argument("--person", type=record_value, help="spec only: whose preferences to read")
     p.add_argument("--budget", type=int, help="the token budget, instead of the step's default")
     p.add_argument("--json", action="store_true")
