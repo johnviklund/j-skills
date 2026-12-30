@@ -226,14 +226,14 @@ class FileMode(unittest.TestCase):
 
     def begin(self):
         config(self.repo / ".jflow/config.json", serve(self.repo, PUBLIC, PRIVATE))
-        (self.repo / "app.py").write_text("a = 2\n")
+        with (self.run_dir / "spec.md").open("a") as f:
+            f.write(f"\n## Accepted\n- Row 1 · a miss · \"fine\" · 2026-12-30 · {self.git('rev-parse', 'HEAD')}\n")
         (self.run_dir / "receipts/.keep").touch()
         revs = self.look("build", "--budget", "200")
         self.commit("build")
         return (self.git("rev-parse", "HEAD"), *revs)
 
-    # Rows 1, 3 and 4 of #62
-    def test_a_decision_names_one_revision_and_real_evidence(self):
+    def test_a_decision_names_one_revision_and_real_evidence(self):  # rows 1, 3 and 4 of #62
         head, whole, cut = self.begin()
         self.assertEqual([e["cut"] for e in self.log()[0]["entries"]], [False, True])
         seen = {whole, cut, *self.look("build", "--budget", "190")}
@@ -282,15 +282,16 @@ class FileMode(unittest.TestCase):
         head, rev, other = self.begin()
         commit, defect = "commit:" + head, "- 1. app.py%s: in -> crash -> ok. Evidence: run, boom"
 
-        def check(op):  # b is a broken check-1, d a check-2 that carries its defect; a and h edit the recorded receipt
+        def check(op):  # b is a broken check-1, d a check-2 that carries its defect; c and h edit the recorded receipt
             if op in "2d":  # a second check needs a note newer than the first receipt
                 self.commit("check-1")
                 (self.run_dir / "notes.md").write_text("answered\n")
                 self.commit("notes")
             found = {"b": defect % "", "d": defect % ", carried from check-1"}.get(op, "- none")
-            self.receipt(1 + (op in "2d"), "BROKEN" if op == "b" else "PROVED", found, self.git("rev-parse", "HEAD")[:7])
+            verdict = {"a": "ACCEPTED", "b": "BROKEN", "c": "BROKEN"}.get(op, "PROVED")
+            self.receipt(1 + (op in "2d"), verdict, found, self.git("rev-parse", "HEAD")[:7])
             self.main("record", "demo", "check", *tlearn.MODEL)
-            edit, path = {"a": ("PROVED", "ACCEPTED"), "h": ("check-1", "check-2")}, self.run_dir / "receipts/check-1.md"
+            edit, path = {"c": ("BROKEN", "PROVED"), "h": ("check-1", "check-2")}, self.run_dir / "receipts/check-1.md"
             path.write_text(path.read_text().replace(*edit.get(op, ("", "")), 1))
 
         def act(op):
@@ -309,7 +310,7 @@ class FileMode(unittest.TestCase):
                 ("UL1K", "row:1", 1), ("UL1KNDM", "row:1", 1), ("UL1K", commit, 1), ("bUL2K", "check-1#1", 1),
                 ("bULdK", commit, 0), *((ops, "row:1", 0) for ops in (
                     "U UL1ND U1xND LU1x UL12x UL1K1 UL1K2 UL1u L1u L1x UL1ow ULbK ULaK UL1MK USL1x UL1KS UL1SULx"
-                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK").split())):
+                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK ULcK").split())):
             with self.subTest(ops=ops, evidence=evidence[:6]):
                 self.git("reset", "-q", "--hard", head)
                 self.git("clean", "-fdq", ".jflow")
@@ -367,8 +368,7 @@ class GitHub(unittest.TestCase):
         self.assertEqual(len(self.load()["comments"][str(pull)]), 4)
         self.ok("recall", "#32", "--status")  # read-only: no public-write prompt
 
-    # Rows 2, 3 and 4 of #62, staged
-    def test_staged_feedback_syncs_once_and_leaks_nothing(self):
+    def test_staged_feedback_syncs_once_and_leaks_nothing(self):  # rows 2, 3 and 4 of #62
         pull, url = self.pr_open(), "https://github.com/o/r/issues/32"
         self.ok("stage", "#32")
         self.dead()

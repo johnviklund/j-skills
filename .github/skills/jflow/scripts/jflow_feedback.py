@@ -113,17 +113,17 @@ def reread(records, rev, claimed):
     return any(e.get("rev") == rev for e in lookups(records[start + 1:], "check"))
 
 
-def defects(receipt):
-    return re.findall(r"^- (\d+)\.", "\n".join(safety._section_bullets(receipt, "Defects")), re.M)
-
-
-def passed(evidence, n, receipt, spec):
+def passed(evidence, check, receipt, spec):
+    """True when the evidence passed in this receipt and the check record still counts what the receipt says."""
     rows = dict(re.findall(r"^\|\s*(\d+)\s*\|\s*([A-Z]+)\s*\|", receipt, re.M))
+    found = safety._section_bullets(receipt, "Defects")
+    counts = {v: [*rows.values()].count(v) for v in rows.values()}, sum("carried from" not in d.lower() for d in found)
+    recorded = counts == (check["rows"], check["defects"])  # else corrected since, and not recorded again
     if evidence.startswith("row:"):
-        return rows.get(evidence[4:]) == "PROVED"
+        return recorded and rows.get(evidence[4:]) == "PROVED"
     source = re.match(r"check-(\d+)#", evidence) or (0, 0)  # a commit counts as older than any check
     whole = set(rows) >= {str(r) for r in safety._spec_proof_rows(spec)} and set(rows.values()) == {"PROVED"}
-    return whole and int(source[1]) < n and not defects(receipt)
+    return recorded and whole and int(source[1]) < check["n"] and not found
 
 
 def verified_at(records, spec, receipts, made, rev, at):
@@ -136,7 +136,7 @@ def verified_at(records, spec, receipts, made, rev, at):
     head = re.match(rf"# check-{n} @ ([0-9a-f]{{7,40}})\b", receipt := receipts.get(str(n), ""))
     return ok["sha"] if (ok.get("decision") == "confirmed" and ok["evidence"] == used["evidence"]
                          and head and ok["sha"].startswith(head[1]) and ok["sha"].startswith(records[check].get("sha") or "-")
-                         and reread(records[:place], rev, claimed) and passed(ok["evidence"], n, receipt, spec)) else None
+                         and reread(records[:place], rev, claimed) and passed(ok["evidence"], records[check], receipt, spec)) else None
 
 
 def pointer(value, repo, spec, receipts):
@@ -144,7 +144,7 @@ def pointer(value, repo, spec, receipts):
     if m := re.fullmatch(r"row:([1-9][0-9]*)", value):
         return value if int(m[1]) in safety._spec_proof_rows(spec) else None
     if m := re.fullmatch(r"check-([1-9][0-9]*)#([1-9][0-9]*)", value):
-        return value if m[2] in defects(receipts.get(m[1], "")) else None
+        return value if any(d.startswith(f"- {m[2]}.") for d in safety._section_bullets(receipts.get(m[1]), "Defects")) else None
     found = re.fullmatch(r"commit:([0-9a-fA-F]{7,40})", value), re.search(r"^Base:\s*([0-9a-f]{7,40})\b", spec, re.M)
     sha, base = (m and safety.resolve_commit(Hub._git_raw, repo, m[1]) for m in found)
     return f"commit:{sha}" if sha and base and sha in git(repo, "rev-list", f"{base}..HEAD").split() else None
