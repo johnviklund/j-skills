@@ -163,7 +163,7 @@ class Hub:
             self.issue = int(m[2] if m.re is URL else m[1]) if m else self.find(a.slug)
             raw = []
         step = getattr(a, "step", None)
-        if a.cmd in ("record", "note", "pr", "learn", "recall", "usage") and not self.box.local:
+        if a.cmd in ("record", "note", "pr", "learn", "recall", "usage") and not (self.box.local or getattr(a, "status", False)):
             self.confirm(a)
         self.slug = f"#{self.issue}" if m else a.slug
         if a.cmd in ("show", "learn", "usage") and not (self.issue and (self.box.local or
