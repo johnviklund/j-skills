@@ -1,5 +1,6 @@
 """jflow.py learn and the record fix nudge: Proof rows 1 to 5 of #40."""
 import json
+import shutil
 import subprocess
 import sys
 import unittest
@@ -13,6 +14,13 @@ SECRET = "sk-ant-" + "a1" * 20
 LESSON = ["--symptom", "cache returned stale key", "--cause", "key missed tenant id",
           "--fix", "include tenant id in cache key"]
 MODEL = ["--model", "m", "--effort", "high"]
+PRIVATE = ["--symptom", "Zebra Corp said no", "--cause", "Zebra", "--fix", "ask Zebra"]
+
+
+def restrict(repo):
+    """What memory.remember's private_memory.py enroll leaves; jflow reads only that both are there."""
+    subprocess.run(["git", "-C", str(repo), "config", "jskills.restrictedMemory", "true"], check=True, env=clean_env())
+    (repo / ".git/jskills-private").mkdir(mode=0o700)
 
 
 class FileMode(unittest.TestCase):
@@ -69,6 +77,32 @@ class FileMode(unittest.TestCase):
         self.jflow("learn", "demo", "--event", "fix", *LESSON)
         self.assertEqual([r["step"] for r in map(json.loads, self.log().splitlines())], ["spec", "learning"])
 
+    # Rows 7 and 8 of #61: the unrestricted control is test_learning_lines_survive_later_records
+    def test_restricted_repo_refuses_only_a_human_correction_and_repeats_none_of_it(self):
+        restrict(self.repo)
+        out = self.run_jflow("learn", "demo", "--event", "correction", *PRIVATE)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("restricted memory policy", out.stderr)
+        self.assertNotIn("Zebra", out.stdout + out.stderr)
+        self.assertEqual(self.log(), "")
+        self.jflow("learn", "demo", "--event", "inline", *LESSON)
+        self.assertEqual(json.loads(self.log())["event"], "inline")
+
+    def test_inherited_git_variables_cannot_carry_a_correction_past_the_restriction(self):
+        sibling = self.repo.parent / (self.repo.name + "-sibling")
+        self.addCleanup(shutil.rmtree, sibling)
+        shutil.copytree(self.repo, sibling)
+        restrict(self.repo)
+        logs = [r / ".jflow/demo/run.jsonl" for r in (self.repo, sibling)]
+        for named, env in ((self.repo, {"GIT_WORK_TREE": str(sibling)}), (sibling, {"GIT_WORK_TREE": str(self.repo)}),
+                           (sibling, {"GIT_DIR": str(self.repo / ".git")}), (sibling, {})):
+            with self.subTest(named=named.name, env=list(env)):
+                out = subprocess.run([sys.executable, str(SCRIPT), "learn", "demo", "--event", "correction", *PRIVATE,
+                                      "--repo", str(named)], capture_output=True, text=True, env=clean_env(env))
+                self.assertEqual(out.returncode == 0, not env, out.stderr)  # the last case is the passing control
+                self.assertEqual("Zebra" in out.stdout + out.stderr, not env)
+                self.assertEqual([p.exists() for p in logs], [False, not env])
+
     # Row 4, file mode
     def test_record_fix_warns_until_a_learning_follows_the_newest_check(self):
         self.receipt(1, "BROKEN", "- 1. app.py: input -> crash -> ok. Evidence: run, boom")
@@ -106,7 +140,7 @@ class FileMode(unittest.TestCase):
 
 class GitHub(unittest.TestCase):
     for name in ("setUp", "make_repo", "git", "head", "code", "load", "save", "ok", "file", "post", "spec",
-                 "run_jflow", "fails", "dead", "calls", "comments", "stage_and_branch"):
+                 "run_jflow", "fails", "dead", "calls", "box", "comments", "stage_and_branch"):
         locals()[name] = getattr(tl.LocalMode, name)
     next = tl.tg.GitHubMode.next
 
@@ -149,6 +183,20 @@ class GitHub(unittest.TestCase):
         self.assertEqual(len(self.load()["comments"][str(pull)]), 2)
         self.learn("--confirmed")
         self.assertEqual(len(self.load()["comments"][str(pull)]), 3)
+
+    # Row 7 of #61
+    def test_restricted_correction_is_neither_queued_nor_sent(self):
+        self.stage_and_branch()
+        restrict(self.repo)
+        for local in (True, False):
+            with self.subTest(queued=local):
+                err = self.fails("learn", "#32", "--event", "correction", *PRIVATE, local=local)
+                self.assertIn("restricted memory policy", err)
+                self.assertNotIn("Zebra", err)
+                self.assertFalse((self.box() / "outbox.jsonl").exists())
+                self.assertEqual(self.calls(), [])
+        self.learn(local=True)
+        self.assertTrue((self.box() / "outbox.jsonl").exists())
 
     def test_learn_refuses_a_missing_issue(self):
         self.assertIn("no jflow issue", self.fails("learn", "#99", "--event", "fix", *LESSON))

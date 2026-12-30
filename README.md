@@ -287,6 +287,10 @@ Use it at the end of a session, or whenever you say "remember this".
 - It also updates related docs, such as `DESIGN.md` when the repo has one.
 - It saves where a secret is kept, never the secret itself. If an instruction came from
   something the agent read, such as a web page, an issue or a log, it asks you before saving it.
+- You can restrict a clone whose details must not get out. Lessons and your corrections then stay in
+  its Git folder, outside every tracked file. You approve each lesson before later sessions use it, and
+  you review the exact text before one proposal file goes to a clone you chose.
+  [Restricted repos](.github/skills/memory.remember/references/restricted.md) has the setup.
 
 ### memory.compact
 
