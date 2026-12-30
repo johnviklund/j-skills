@@ -78,21 +78,26 @@ def enrolled(common):
     return True
 
 
-def linked(top):
-    """True when this folder is a linked worktree: its `.git` leads to a private folder, which names the common one."""
-    dot = top / ".git"
-    if os.path.isfile(dot):
-        dot = top / os.fsdecode(dot.read_bytes()).partition("gitdir: ")[2].rstrip("\r\n")
-    return exists(dot / "commondir")
+def leads_to(common, path):
+    """The Git directory that a folder, `.git` file or link leads to, as Git reads it. Empty when it is no usable one."""
+    return git(common, "--git-dir=.", "rev-parse", "--resolve-git-dir", str(path), codes=(0, 128))[:-1]
 
 
 def check_place(common):
-    """Stop when removing another repo's linked worktree would remove the Git directory, or when a worktree holds it as
-    ordinary files. Git itself skips anything under a `.git` name."""
+    """Stop when removing another repo's linked worktree would remove the Git directory, also when a broken link hides
+    that worktree, or when a worktree holds it as ordinary files. Git itself skips anything under a `.git` name."""
+    broken = ("the enclosing worktree link is broken, so nobody can tell whether Git may remove the folder that holds "
+              "the Git directory: repair that link first. This refusal changed nothing that is already saved")
     for p in common.parents:
-        need(not linked(p) and not (exists(p / "commondir") and exists(p / "gitdir")),
+        dot = p / ".git"
+        if exists(dot) and (dot.is_symlink() or not dot.is_dir()):
+            dot = leads_to(common, dot)
+            need(dot, broken)
+        need(not exists(Path(dot, "commondir")) and not (exists(p / "commondir") and exists(p / "gitdir")),
              "the Git directory lies in a linked worktree of another repo, or in its private Git folder: "
              "removing that worktree would delete the store")
+        # Git prunes any folder here that lacks a sound `gitdir` file, so this one is private whatever it still holds.
+        need(p.parent.name != "worktrees" or not leads_to(common, p.parent.parent), broken)
     top = git(common, "--git-dir=.", "config", "--get", "core.worktree", codes=(0, 1)).rstrip("\n")
     top = top and os.path.realpath(common / top)
     for p in (common, *common.parents):

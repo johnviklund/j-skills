@@ -6,9 +6,9 @@ In the commands below, `private_memory.py` means `python3 <this skill's folder>/
 Run them inside the repo, or put `--repo DIR` before the command.
 
 Every command stops with a non-zero exit when the policy or the store is missing, broken, readable by
-others, half set up, inside a worktree where Git could track it, or inside another repo's linked worktree.
-There is no second place to save. Tell the owner the printed error, keep the lesson out of every file, and
-run the command again after the repair.
+others, half set up, inside a worktree where Git could track it, inside another repo's linked worktree, or
+below a broken worktree link. There is no second place to save. Tell the owner the printed error, keep the
+lesson out of every file, and run the command again after the repair.
 
 ## Remember
 
@@ -107,6 +107,13 @@ the store. Move the Git directory out of that worktree. "The Git directory lies 
 another repo" means that removing that worktree would delete the store. It happens to a clone inside such a
 worktree, and to a submodule that was set up there. Restrict a clone outside it, or the submodule in the main
 checkout. When lessons are already in the store, copy `jskills-private/` out before you remove that worktree.
+"The enclosing worktree link is broken" means that a folder above the Git directory has a `.git` file or link
+that leads to no usable Git directory, or is a linked worktree's private Git folder with a file missing. Nobody
+can then tell whether Git may remove that folder. Repair the link first, often with `git worktree repair <path>`
+in that worktree's main checkout, and do not prune or remove a worktree before that. The refusal changes nothing
+that is already saved: in a safe place the lessons load again after the repair. The check looks at the
+surroundings when a command runs, so it cannot see an enclosing worktree whose `.git` file was removed
+altogether, or a clone that is moved into a worktree later until the next command.
 "The restriction marker is missing" with a store in place means that enrolling stopped halfway, or that the
 config changed. If the store is sound, run
 `git config --local jskills.restrictedMemory true`. To end the restriction, move `jskills-private/`

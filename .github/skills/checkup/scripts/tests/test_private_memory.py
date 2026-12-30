@@ -421,10 +421,15 @@ class Policy(Base):
         lesson = json.dumps({"lesson": "a", "evidence": "1", "fix": "b"})
         out = self.separate("outside", self.tmp / "gitdirs/outside")
         self.git(self.src, "worktree", "add", "-q", str(self.tmp / "linked"))
-        self.git(self.tmp, "clone", "-q", "--bare", str(self.src), "bare/.bare")
-        (self.tmp / "bare/.git").write_text("gitdir: ./.bare\n")  # bare, so this folder is no worktree
-        for repo in (self.tmp / "linked", out, self.tmp / "bare"):
+        for name in ("bare", "bare-too"):
+            self.git(self.tmp, "clone", "-q", "--bare", str(self.src), f"{name}/.bare")
+            (self.tmp / name / ".git").write_text("gitdir: ./.bare\n")  # bare, so this folder is no worktree
+        self.git(self.tmp / "bare-too", "worktree", "add", "-q", "beside")
+        self.workspace("early", relative=True)
+        os.rename(self.tmp / "early", self.tmp / "renamed")
+        for repo in (self.tmp / "linked", out, self.tmp / "bare", self.tmp / "bare-too/beside", self.tmp / "renamed/review"):
             with self.subTest(allowed=repo.name):
+                self.assertEqual(self.run_it("status", repo=repo), "standalone\n")
                 self.run_it("enroll", repo=repo, stdin=json.dumps(self.policy(target=None)))
                 self.run_it("capture", repo=repo, stdin=lesson)
         moved = self.separate("moved", self.tmp / "moved/metadata")
@@ -442,19 +447,37 @@ class Policy(Base):
         for args in (("status",), ("capture",), ("list",)):
             self.assertIn("Git can track or remove", self.run_it(*args, repo=out, stdin=lesson, ok=False))
 
-    def test_the_store_never_goes_away_with_another_repos_worktree(self):
-        policy, lesson = json.dumps(self.policy(target=None)), json.dumps({"lesson": "a", "evidence": "1", "fix": "b"})
-        clone = lambda where: self.git(self.tmp, "clone", "-q", str(self.src), str(where))
+    def workspace(self, name, relative=False):
+        """The folder of a repo `main` and its linked worktree `review`, which holds a clone in an ignored folder."""
+        top = self.tmp / name
+        main = self.repo(f"{name}/main", {".gitignore": "scratch/\n"}, ORIGIN)
+        self.git(main, "worktree", "add", "-q", "../review")
+        if relative:
+            (top / "review/.git").write_text("gitdir: ../main/.git/worktrees/review\n")
+            (main / ".git/worktrees/review/gitdir").write_text("../../../../review/.git\n")
+        self.git(self.tmp, "clone", "-q", str(self.src), str(top / "review/scratch/inner"))
+        return top
+
+    def sibling_tree(self):
+        """A linked worktree of the sibling, with a submodule `part` and a clone `nested`. The sibling has both too."""
+        tree = self.tmp / "sibling-tree"
         self.git(self.sibling, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.src), "part")
         self.git(self.sibling, "commit", "-qm", "part")
-        tree = self.tmp / "sibling-tree"
         self.git(self.sibling, "worktree", "add", "-q", str(tree))
         self.git(tree, "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
-        for where in (self.sibling / "nested", tree / "nested", self.tmp / "later"):
-            clone(where)
+        for where in (self.sibling, tree):
+            self.git(self.tmp, "clone", "-q", str(self.src), str(where / "nested"))
+        return tree
+
+    def test_the_store_never_goes_away_with_another_repos_worktree(self):
+        policy, lesson = json.dumps(self.policy(target=None)), json.dumps({"lesson": "a", "evidence": "1", "fix": "b"})
+        tree = self.sibling_tree()
+        later = self.tmp / "worktrees/box/later"  # an ordinary folder that only has the name Git uses
+        self.git(self.tmp, "clone", "-q", str(self.src), str(later))
         self.git(self.sibling, "worktree", "add", "-q", str(self.sibling / "inner"))
-        for repo in (self.sibling / "part", self.sibling / "nested", self.sibling / "inner", self.tmp / "later"):
+        for repo in (self.sibling / "part", self.sibling / "nested", self.sibling / "inner", later):
             with self.subTest(allowed=repo.name):
+                self.assertEqual(self.run_it("status", repo=repo), "standalone\n")
                 self.run_it("enroll", repo=repo, stdin=policy)
                 self.assertEqual(self.run_it("status", repo=repo), "restricted\n")
         for repo in (tree / "part", tree / "nested"):
@@ -463,9 +486,79 @@ class Policy(Base):
                 self.assertIn("linked worktree", self.run_it("enroll", repo=repo, stdin=policy, ok=False))
                 self.assertEqual(self.snapshot(), before)
                 self.assertFalse(list(tree.rglob("jskills-private")))
-        os.rename(self.tmp / "later", tree / "later")  # a sound clone, moved there after it was enrolled
+        os.rename(later, tree / "later")  # a sound clone, moved there after it was enrolled
         for args in (("status",), ("capture",), ("list",)):
             self.assertIn("linked worktree", self.run_it(*args, repo=tree / "later", stdin=lesson, ok=False))
+
+    def refuses_enrollment(self, repo, says, *skip):
+        """Neither enroll nor capture creates or changes anything, and the clone still counts as standalone."""
+        self.assertEqual(self.run_it("status", repo=repo), "standalone\n")
+        before = self.snapshot(*skip)
+        self.assertIn(says, self.run_it("enroll", repo=repo, stdin=json.dumps(self.policy(target=None)), ok=False))
+        self.run_it("capture", repo=repo, stdin='{"lesson":"a","evidence":"1","fix":"b"}', ok=False)
+        self.assertEqual(self.snapshot(*skip), before)
+        self.assertFalse(list(self.tmp.rglob("jskills-private*")))
+
+    def test_a_renamed_workspace_never_hides_an_enclosing_worktree(self):
+        for relative, says in ((False, "link is broken"), (True, "linked worktree")):
+            with self.subTest(relative=relative):
+                self.refuses_enrollment(self.workspace("early", relative) / "review/scratch/inner", "linked worktree")
+                late = self.tmp / f"late-{relative}"
+                os.rename(self.tmp / "early", late)
+                self.refuses_enrollment(late / "review/scratch/inner", says)
+                self.git(late / "main", "worktree", "repair", "../review")
+                self.refuses_enrollment(late / "review/scratch/inner", "linked worktree")
+                self.git(late / "main", "worktree", "remove", "../review")  # without force, as Git allows
+                self.assertFalse((late / "review").exists())
+
+    def test_a_broken_link_or_private_folder_above_refuses_enrollment(self):
+        tree = self.sibling_tree()
+        dot, private, away = tree / ".git", self.sibling / ".git/worktrees/sibling-tree", self.tmp / "away"
+
+        def pruned():
+            os.rename(tree, away)
+            self.git(self.sibling, "worktree", "prune")
+            os.rename(away, tree)
+
+        def without(*names):
+            return lambda: [(private / n).unlink() for n in names]
+
+        kept = {top: self.tmp / f"kept-{top.name}" for top in (self.sibling, tree)}
+        for top, copy in kept.items():
+            shutil.copytree(top, copy, symlinks=True)
+        broken, linked = "link is broken", "linked worktree"
+        for name, repo, says, change in (
+                ("control", "nested", linked, lambda: None), ("control", "part", linked, lambda: None),
+                ("pruned entry", "nested", broken, pruned),
+                ("malformed file", "nested", broken, lambda: dot.write_text(f"{private}\n")),
+                ("empty file", "nested", broken, lambda: dot.write_text("")),
+                ("unreadable file", "nested", broken, lambda: dot.chmod(0)),
+                ("link to no repo", "nested", broken, lambda: (dot.unlink(), dot.symlink_to(self.tmp / "home"))),
+                ("no commondir", "nested", broken, without("commondir")),
+                ("no commondir", "part", broken, without("commondir")), ("no gitdir", "part", broken, without("gitdir")),
+                ("neither", "part", broken, without("commondir", "gitdir")), ("no HEAD", "part", linked, without("HEAD"))):
+            with self.subTest(state=name, repo=repo):
+                for top, copy in kept.items():
+                    shutil.rmtree(top)
+                    shutil.copytree(copy, top, symlinks=True)
+                change()
+                self.refuses_enrollment(tree / repo, says, dot)
+
+    def test_a_link_that_breaks_later_refuses_and_a_repair_brings_the_lessons_back(self):
+        repo = self.separate("top", self.tmp / "gitdirs/top") / "nested"
+        self.git(self.tmp, "clone", "-q", str(self.src), str(repo))
+        lesson = json.dumps({"lesson": "a", "evidence": "1", "fix": "b"})
+        self.run_it("enroll", repo=repo, stdin=json.dumps(self.policy(target=None)))
+        self.run_it("capture", repo=repo, stdin=lesson)
+        saved = lambda: {p.name: p.read_bytes() for p in (repo / ".git/jskills-private").iterdir()}
+        before, listed = saved(), self.run_it("list", repo=repo)
+        os.rename(self.tmp / "gitdirs", self.tmp / "gone")
+        for args in (("status",), ("capture",), ("list",), ("recall",), ("compact",)):
+            with self.subTest(command=args[0]):
+                self.assertIn("link is broken", self.run_it(*args, repo=repo, stdin=lesson.replace("1", "2"), ok=False))
+                self.assertEqual(saved(), before)
+        os.rename(self.tmp / "gone", self.tmp / "gitdirs")
+        self.assertEqual((self.run_it("list", repo=repo), saved()), (listed, before))
 
     def test_worktrees_share_one_live_policy_and_the_lessons_outlive_them(self):
         self.enroll()
