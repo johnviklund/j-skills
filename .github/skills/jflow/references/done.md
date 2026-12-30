@@ -93,6 +93,7 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
   `jflow.py pr <slug> edit --body-file F`:
   - **What changed**: two or three sentences.
   - **What was proved**: the proof count, any row accepted unproved, and the `Impact check` line.
+    When tests changed, include the latest test growth and focused runtime summary from the notes.
   - **What you need to do**: only what a person must judge before merge, or `Nothing for you to
     test.` Then add up to two separate `md` code blocks (omit either when empty):
     1. `After merge, tell an agent:` required chores for this merge only (rebuilds, skill updates,

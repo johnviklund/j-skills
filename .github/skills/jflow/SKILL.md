@@ -45,6 +45,10 @@ config and arguments without echoing them.
 Read the one reference for the command before opening anything in `.jflow/`, because check
 starts blind to part of that folder. Its completion criterion ends the step.
 
+Every Proof row needs evidence. Reuse tests across rows and fixes. Keep a new case only
+when it catches a distinct failure. Report cumulative test growth and focused runtime at
+[build and fix handoff](references/build.md#build-and-fix-handoff) when tests change.
+
 ## The run: `.jflow/<slug>/`
 
 Tracked in git, except in [issue and pull request mode](references/github.md): each step's last section.
