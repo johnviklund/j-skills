@@ -48,6 +48,11 @@ and lint commands, so leave them out. Each row must be able to fail, by one of:
 - a flow driven with the repo's `verify-*` skill, ending in a state someone can observe;
 - a measurement with a threshold.
 
+Prefer existing checks. Group related inputs under the outcome they prove. When one run
+can prove several rows, name it once and refer to it from each row with its own pass signal.
+Keep one-off investigations in the proof driver. A row requires evidence and can reuse
+existing regression coverage.
+
 A row that grades a model's judgement runs on a fixed labelled case set the builder can run
 free. A `keep` row needs no paid call and no approval, and reads its values at check time.
 

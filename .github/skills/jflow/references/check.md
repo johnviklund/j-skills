@@ -23,8 +23,9 @@ from the gate on. Once `Live done:` is in `notes.md` for a `Kind: live` row unde
 cap, verify its saved receipts and DB state instead of re-spending the cap on duplicate paid calls;
 run fresh paid calls only if receipts are missing or invalid.
 
-Run each row's Check. Leave full suites named only in Claims to `done`. A row that needs a driver
-reuses and extends `.jflow/<slug>/drive.py`. Give each row one verdict against its pass signal:
+Run an explicitly shared Check once here under identical conditions unless repetition is
+required. Give each row its own evidence and verdict. Leave full suites named only in Claims
+to `done`. Reuse and extend `.jflow/<slug>/drive.py` for driven rows.
 
 - **PROVED**: observed the pass signal.
 - **BROKEN**: ran, saw something else.
