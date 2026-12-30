@@ -516,7 +516,7 @@ def main(argv=None):
     elif a.test_budget:
         raise SystemExit("--test-budget applies only to build and fix")
     if a.step == "check":
-        entry.update(receipt_fields(receipts_of(run)[-1]))
+        entry.update(receipt_fields(p := receipts_of(run)[-1]), receipt_sha256=jflow_gh.text_sha(p.read_text("utf-8")))
     if a.step == "fix":
         entry["n"] = 1 + sum(r.get("step") == "fix" for r in records)
         if jflow_learn.missing(records):

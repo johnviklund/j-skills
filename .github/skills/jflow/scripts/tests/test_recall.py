@@ -1,5 +1,6 @@
 """jflow.py recall: Proof rows 1 to 5 of #39."""
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -291,8 +292,10 @@ class FileMode(unittest.TestCase):
             verdict = {"a": "ACCEPTED", "b": "BROKEN", "c": "BROKEN"}.get(op, "PROVED")
             self.receipt(1 + (op in "2d"), verdict, found, self.git("rev-parse", "HEAD")[:7])
             self.main("record", "demo", "check", *tlearn.MODEL)
-            edit, path = {"c": ("BROKEN", "PROVED"), "h": ("check-1", "check-2")}, self.run_dir / "receipts/check-1.md"
-            path.write_text(path.read_text().replace(*edit.get(op, ("", "")), 1))
+            rewrite("receipts/check-1.md", *{"c": ("BROKEN", "PROVED"), "h": ("check-1", "check-2")}.get(op, ("", "")))
+
+        def rewrite(name, old, new):
+            (path := self.run_dir / name).write_text(re.sub(old, new, path.read_text(), count=1))
 
         def act(op):
             if op in "UuKxow":  # x and o are refused, o names another lesson and w other evidence
@@ -302,6 +305,9 @@ class FileMode(unittest.TestCase):
                 self.main("record", "demo", {"S": "spec", "B": "build", "F": "fix", "D": "done"}[op], *tlearn.MODEL)
             else:
                 {"L": lambda: self.look("check", "--budget", "200"),
+                 "s": lambda: rewrite("receipts/check-1.md", r"(?s)BROKEN(.*?)PROVED", r"PROVED\1BROKEN"),  # equal totals
+                 "z": lambda: rewrite("run.jsonl", r', "receipt_sha256": "[0-9a-f]{64}"', ""),
+                 "n": lambda: self.receipt(2, "PROVED", "- none"),  # not recorded yet
                  "M": lambda: self.git("commit", "-q", "--allow-empty", "-m", "later"),
                  "N": lambda: self.assertIn('"step": "done"', self.main("next", "demo", "--json")[0])
                  }.get(op, lambda: check(op))()
@@ -310,7 +316,7 @@ class FileMode(unittest.TestCase):
                 ("UL1K", "row:1", 1), ("UL1KNDM", "row:1", 1), ("UL1K", commit, 1), ("bUL2K", "check-1#1", 1),
                 ("bULdK", commit, 0), *((ops, "row:1", 0) for ops in (
                     "U UL1ND U1xND LU1x UL12x UL1K1 UL1K2 UL1u L1u L1x UL1ow ULbK ULaK UL1MK USL1x UL1KS UL1SULx"
-                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK ULcK").split())):
+                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK ULcK ULbsK ULbKs UL1zKND UL1Kn").split())):
             with self.subTest(ops=ops, evidence=evidence[:6]):
                 self.git("reset", "-q", "--hard", head)
                 self.git("clean", "-fdq", ".jflow")
@@ -389,7 +395,11 @@ class GitHub(unittest.TestCase):
         self.assertEqual([p.name for p in (self.repo / ".git/jflow-recall").iterdir()], ["issue-32.json"])
         self.assertNotIn("retrieval", self.ok("show", "#32", "--spec"))
         self.ok("recall", "#32", "--step", "check", *look)
-        self.ok("record", "#32", "check", *tlearn.MODEL, "--file", self.file("r.md", tl.tg.receipt(1, self.code())))
+        self.ok("stage", "#32")
+        self.ok("record", "#32", "check", *tlearn.MODEL, "--file", self.file("r.md", tl.tg.receipt(1, self.code())), local=True)
+        self.ok("sync", "#32")
+        body = self.state.read_text().replace(r'\n"', '"')  # GitHub may drop the final newline and return other line ends
+        self.state.write_text(body.replace(r"\n", r"\r\n"))
         self.ok("recall", "#32", "--step", "check", "--decide", "confirmed", *used[6:], "row:1")
         self.assertIn(f"verified at {self.head()}", self.ok("recall", url, "--status"))
         self.post(pull, "receipt", tl.tg.receipt(1, self.head()), n=1)  # corrected, but its record is still to come

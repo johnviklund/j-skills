@@ -68,6 +68,11 @@ def digest(body):
     return hashlib.sha256(body.replace("\r\n", "\n").encode()).hexdigest()
 
 
+def text_sha(text):
+    """A receipt's fingerprint: the same for its file and its comment, whose line ends and final newline may differ."""
+    return digest(text.rstrip())
+
+
 def github_mode(a, repo):
     """A plain slug runs in GitHub mode when the external config or git config says so."""
     def mode(path):

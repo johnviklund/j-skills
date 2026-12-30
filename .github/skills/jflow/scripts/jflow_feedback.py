@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 import jflow_safety as safety
-from jflow_gh import Hub, git
+from jflow_gh import Hub, git, text_sha
 
 DECISIONS = ("used", "rejected_outdated", "superseded", "retrieved_only", "confirmed")
 NOTE = "retrieved_only and unknown mean that no use was reported, never that a lesson went unused"
@@ -113,17 +113,15 @@ def reread(records, rev, claimed):
     return any(e.get("rev") == rev for e in lookups(records[start + 1:], "check"))
 
 
-def passed(evidence, check, receipt, spec):
-    """True when the evidence passed in this receipt and the check record still counts what the receipt says."""
+def passed(evidence, n, receipt, spec):
+    """True when the evidence passed in this receipt, check n's."""
     rows = dict(re.findall(r"^\|\s*(\d+)\s*\|\s*([A-Z]+)\s*\|", receipt, re.M))
     found = safety._section_bullets(receipt, "Defects")
-    counts = {v: [*rows.values()].count(v) for v in rows.values()}, sum("carried from" not in d.lower() for d in found)
-    recorded = counts == (check["rows"], check["defects"])  # else corrected since, and not recorded again
     if evidence.startswith("row:"):
-        return recorded and rows.get(evidence[4:]) == "PROVED"
+        return rows.get(evidence[4:]) == "PROVED"
     source = re.match(r"check-(\d+)#", evidence) or (0, 0)  # a commit counts as older than any check
     whole = set(rows) >= {str(r) for r in safety._spec_proof_rows(spec)} and set(rows.values()) == {"PROVED"}
-    return recorded and whole and int(source[1]) < check["n"] and not found
+    return whole and int(source[1]) < n and not found
 
 
 def verified_at(records, spec, receipts, made, rev, at):
@@ -132,11 +130,13 @@ def verified_at(records, spec, receipts, made, rev, at):
     if not used or at != claimed or check <= newest(records, *WORK):
         return None
     n = records[check]["n"]
+    if str(n + 1) in receipts or text_sha(receipts.get(str(n), "")) != records[check].get("receipt_sha256"):
+        return None  # changed since and not recorded again, or recorded without a fingerprint
     place, ok = made.get((f"check-{n}", rev), (-1, {}))
     head = re.match(rf"# check-{n} @ ([0-9a-f]{{7,40}})\b", receipt := receipts.get(str(n), ""))
     return ok["sha"] if (ok.get("decision") == "confirmed" and ok["evidence"] == used["evidence"]
                          and head and ok["sha"].startswith(head[1]) and ok["sha"].startswith(records[check].get("sha") or "-")
-                         and reread(records[:place], rev, claimed) and passed(ok["evidence"], records[check], receipt, spec)) else None
+                         and reread(records[:place], rev, claimed) and passed(ok["evidence"], n, receipt, spec)) else None
 
 
 def pointer(value, repo, spec, receipts):
