@@ -3,19 +3,18 @@
 You are the **checker**, on a different vendor from the builder, judging the change against
 `spec.md`. Change no product code; clean up anything you start. Skip the repo's full build, test
 and lint commands, even when `AGENTS.md` asks for them; `jflow done` runs them. Do both passes in
-order. Read `notes.md` only after drafting findings, so the builder's reasoning does not shape them.
+order. Read `notes.md` only after drafting findings, so the builder's reasoning cannot shape them.
 
 Check the key first: `git log --oneline <Base>..HEAD -- .jflow/<slug>/spec.md` must show only the
 spec's own commits, including any `jflow accept` commit touching only `## Accepted`. An unconfirmed
 change is BLOCKED; stop there.
 
 First check every credential, input and service the rows name. Ask the human for what they can
-supply and wait (a missing value costs a whole check); else that row is BLOCKED.
+supply and wait; else that row is BLOCKED.
 
 ## 1. Prove
 
-With `knowledge` config, first run `jflow.py recall <slug> --step check --query Q`: lessons and
-memory, 1,500 tokens.
+With `knowledge` config, first run `jflow.py recall <slug> --step check --query Q`.
 
 Run each row exactly as written, at `HEAD`, on the real surface, using the repo's `verify-*` skill
 for driven flows. With a `Gate:` in the spec and no `Live done:` line in `notes.md`, run nothing
@@ -58,10 +57,10 @@ Run it in a scratch copy when you can, so the output is the evidence; otherwise 
 the code and say so. A defect that breaks a row's claim also makes that row BROKEN.
 
 When one pattern repeats, report it once as a class: one concrete failing input, plus where else
-the same pattern appears, so the builder fixes every instance in one pass.
+the same pattern appears.
 
-Once your findings are drafted, read `notes.md` and, in issue mode, the pull request comments.
-Drop a defect from an earlier receipt that was fixed, or that the builder answered with evidence,
+Once findings are drafted, read `notes.md` and, in issue mode, the pull request comments.
+Drop an earlier receipt's defect that was fixed, or the builder answered with evidence,
 unless the new diff broke it again or the answer is wrong.
 
 Tag each defect by how its input arrives. `[use]`: normal work on this repo makes it. `[edge]`: a
@@ -80,11 +79,11 @@ in 111 checks, each a stop before done.
 
 ## Write `receipts/check-N.md`
 
-One number up from the last receipt. Use this template exactly, with no added sections: a limit on
+One number up from the last receipt. Use this template exactly, adding no sections: a limit on
 the check goes in the evidence of the row it stops. Each Evidence cell holds at most 240
 characters: the command plus the one output line that decides the verdict. A BROKEN row with a defect cites its number; without
 one, it uses the capped command and output line.
-Number defects; each defect's `Evidence:` part also holds at most 240 characters.
+Number defects; each defect's `Evidence:` part holds at most 240 characters.
 Quote a command that reruns as written; raw output stays in the temp
 folder. Done when every row has a verdict and evidence, every defect its input and evidence, both
 caps hold, and the receipt is at most 3,000 bytes. `validate` refuses a larger
@@ -107,13 +106,14 @@ receipt, and one with only receipts and `run.jsonl` committed since the previous
 
 ## Route
 
-Record the step as `check`, commit, and print the `jflow.py next <slug>` card. The check ends there, even when the card says `done`. To any later message about
-this run, print the card again and do nothing else: decisions, `## Accepted` and done belong to
+Record the step as `check`, commit, and print the `jflow.py next <slug>` card. The check ends there, even when the card says `done`. Answer
+any later message about this run with only the card: decisions, `## Accepted` and done belong to
 the builder session. BROKEN rows and defects go to the
-builder in one fix. BLOCKED and UNREACHABLE rows do not, since no fix reaches them. Name what each
-BLOCKED row is missing and stop: `next` and the human decide what follows, the check cap included.
-Never plan how to unblock a row or argue for more checks. For UNREACHABLE, the human chooses between deleting the code and saying what reaches it. With only
-WAITING rows left, say the change is clear to pass the gate.
+builder in one fix. BLOCKED and UNREACHABLE rows do not: no fix reaches them. Name what each
+BLOCKED row lacks and stop: `next` and the human decide the rest, the check cap too.
+Never plan how to unblock a row or argue for more checks. For UNREACHABLE, the human deletes the code or says what reaches it. With only
+WAITING rows left, say the gate is clear.
+Optional, after `record check`, before the commit: if your own recall showed a lesson `recall --status` lists as `used` and its effect is in the checked output and evidence E, `recall <slug> --step check --decide confirmed --rev R --evidence E` records evidence, awarding nothing.
 
 ## Issue and pull request mode
 

@@ -13,6 +13,7 @@ touches>"`: up to 1,500 tokens of lessons and memory pages, never research. Plan
 work, except for an **Ask first** item: write your approach in about ten lines under `## Approach`
 in `notes.md`, commit only that, and stop. `next` waits for a `Yes: approach` line, then sends
 `build` back to this session.
+Optional: log what a recalled lesson did with `jflow.py recall <slug> --step build|fix --decide used|rejected_outdated|superseded --rev R --evidence row:N|check-N#D|commit:SHA`.
 
 Reuse or extend tests first, including on fixes. One case can cover several rows or bugs.
 Add a case only for a distinct uncovered failure. Show bugs fail then pass when feasible.

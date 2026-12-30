@@ -1,9 +1,14 @@
 """jflow.py recall: Proof rows 1 to 5 of #39."""
+import hashlib
 import json
+import re
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from env_helper import clean_env
 import test_jflow as fixture
@@ -44,6 +49,27 @@ def config(path, knowledge):
     return str(path)
 
 
+PRIVATE = {"ref": "/srv/zed/notes/zebra.md", "kind": "lesson", "layer": "zed-vault", "title": "Zebra title",
+           "text": "Zebra text " * 40, "rev": "forged", "cut": "forged"}
+PUBLIC = {"ref": "docs/a.md", "kind": "lesson", "layer": "repo", "title": "A", "text": "plain " * 100}
+LEAKS = ("ebra", "zed", "forged", "docs/a.md", "plain plain", "qqq", "ppp")
+
+
+def serve(root, *entries):
+    (root / "entries.json").write_text(json.dumps({"entries": entries}))
+    return {"command": [sys.executable, "-c", "import sys; print(open(sys.argv[1]).read())", str(root / "entries.json")]}
+
+
+def view(self, status):
+    """The lessons --status shows, once both of its outputs say that nothing is credited."""
+    s, text = json.loads(raw := status("--json")), status()
+    self.assertEqual((s["credit"], s["credit_status"], {x["credit"] for x in s["lessons"]}), (0, "not_evaluated", {0}))
+    self.assertNotIn("verified", text + raw)
+    self.assertEqual(text.count("no credit is evaluated or awarded"), 1)
+    self.assertEqual(text.count("no credit awarded"), [x["decision"] for x in s["lessons"]].count("confirmed"))
+    return s["lessons"]
+
+
 class FileMode(unittest.TestCase):
     setUp, tearDown = fixture.RunRecord.setUp, fixture.RunRecord.tearDown
     git, commit, jflow, receipt = (fixture.RunRecord.git, fixture.RunRecord.commit, fixture.RunRecord.jflow,
@@ -77,11 +103,11 @@ class FileMode(unittest.TestCase):
         for r in recs:
             self.assertEqual(r["tokens"], sum(e["tokens"] for e in r["entries"]))
             self.assertLessEqual(r["tokens"], r["budget"])
-            self.assertEqual(set(r["entries"][0]), {"ref", "kind", "layer", "tokens"})
+            self.assertEqual(set(r["entries"][0]), {"ref", "kind", "layer", "tokens", "rev", "cut"})
             self.assertEqual(r["status"], "ok")
         self.assertEqual({e["layer"] for e in recs[0]["entries"]}, {"factory", "repo", "upstream"})
         self.assertEqual(recs[0]["tokens"], 4000)  # the last entry is cut to fit exactly
-        self.assertEqual([e["ref"] for e in fix["entries"]], [e["ref"] for e in recs[3]["entries"]])
+        self.assertEqual([e["rev"] for e in fix["entries"]], [e["ref"] for e in recs[3]["entries"]])
         self.assertNotIn("body body", (self.run_dir / "run.jsonl").read_text())
         request = json.loads(self.saved.read_text())
         self.assertEqual(request, {"v": 1, "step": "fix", "kinds": ["lesson", "memory"], "query": "defect",
@@ -93,7 +119,7 @@ class FileMode(unittest.TestCase):
         self.jflow("recall", "demo", "--step", "build", "--query", "q")
         self.jflow("recall", "demo", "--step", "spec", "--query", "q", "--budget", "50")
         self.assertEqual([(r["budget"], r["tokens"]) for r in self.log()], [(600, 600), (50, 50)])
-        self.assertEqual((self.log()[1]["person"], "person" in self.log()[0]), ("bo", False))
+        self.assertEqual((json.loads(self.saved.read_text())["person"], "person" in self.log()[1]), ("bo", False))
 
     # Row 2
     def test_no_knowledge_or_null_override_is_silent_and_bad_config_fails(self):
@@ -137,7 +163,7 @@ class FileMode(unittest.TestCase):
                 self.assertEqual(self.log(repo=deep), [])
         out = self.run_jflow("recall", "demo", "--step", "build", "--query", "q", repo=deep)
         self.assertEqual((out.returncode, out.stderr), (0, ""))
-        self.assertEqual({e["ref"] for e in self.log(repo=deep)[0]["entries"]}, {SHA, f"docs/{SHA}.md"})
+        self.assertTrue(SHA in out.stdout and f"docs/{SHA}.md" in out.stdout and self.log(repo=deep)[0]["entries"])
         for mode in ("fail", "garbage", "missing", "nul"):
             with self.subTest(mode=mode):
                 self.knows(mode)
@@ -161,7 +187,7 @@ class FileMode(unittest.TestCase):
         out = self.run_jflow("recall", "demo", "--step", "fix", "--query", "q")
         self.assertIn("dropped 1", out.stderr)
         self.assertNotIn(SECRET, out.stdout + (self.run_dir / "run.jsonl").read_text())
-        self.assertEqual([e["ref"] for e in self.log()[0]["entries"]], ["a.md#b"])
+        self.assertEqual((len(self.log()[0]["entries"]), "a.md#b" in out.stdout), (1, True))
 
     def test_a_slow_provider_times_out_softly(self):
         import jflow_recall
@@ -185,6 +211,127 @@ class FileMode(unittest.TestCase):
         self.assertIn("jflow.py learn", fix.stderr)
         self.assertEqual([r["step"] for r in self.log()], ["check", "retrieval", "fix"])
 
+    def main(self, *args, ok=True):
+        import jflow  # in this process: much faster than a new one
+        env = mock.patch.dict("os.environ", clean_env(), clear=True)
+        with env, redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            try:
+                code = jflow.main([*args, "--repo", str(self.repo)])
+            except SystemExit as stop:
+                code = stop.code
+        self.assertEqual(not code, ok, (code, err.getvalue()))
+        return out.getvalue(), err.getvalue() + str(code)
+
+    def look(self, step="build", *extra):
+        out = self.main("recall", "demo", "--step", step, "--query", "qqq", "--json", *extra)[0]
+        return [e["rev"] for e in json.loads(out)["entries"]]
+
+    def decide(self, step, what, rev, *evidence, ok=True):
+        before = self.log()
+        out, err = self.main("recall", "demo", "--step", step, "--decide", what, "--rev", rev,
+                             *(("--evidence", *evidence) if evidence else ()), ok=ok)
+        self.assertTrue(ok or (self.log(), out) == (before, "") and not any(v in err for v in (rev, *evidence)), err)
+        return err
+
+    def lessons(self):
+        return view(self, lambda *form: self.main("recall", "demo", "--status", *form)[0])
+
+    def begin(self):
+        config(self.repo / ".jflow/config.json", serve(self.repo, PUBLIC, PRIVATE))
+        (self.run_dir / "receipts/.keep").touch()
+        revs = self.look("build", "--budget", "200")
+        self.commit("build")
+        return (self.git("rev-parse", "HEAD"), *revs)
+
+    def test_a_decision_names_one_revision_and_real_evidence(self):  # rows 1, 3 and 4 of #62
+        head, whole, cut = self.begin()
+        self.assertEqual([e["cut"] for e in self.log()[0]["entries"]], [False, True])
+        seen = {whole, cut, *self.look("build", "--budget", "190")}
+        for change in ({"title": "B"}, {"text": "other"}):
+            serve(self.repo, dict(PUBLIC, **change))
+            seen.update(self.look())
+        self.assertRegex(" ".join(seen), r"^(lrev-[0-9a-f]{16} ?){5}$")
+        self.assertEqual({x["state"] for x in self.lessons()}, {"retrieved_only"})
+        for step, what, *evidence in (("check", "used", "row:1"), ("build", "used"), ("build", "confirmed", "row:1")):
+            self.decide(step, what, whole, *evidence, ok=False)  # the first has no check record yet
+        self.receipt(1, "BROKEN", "- 1. app.py: input -> crash -> ok. Evidence: run, boom")
+        self.jflow("record", "demo", "check", *tlearn.MODEL)
+        for rev in ("lrev-" + "0" * 16, "zebra-" + SECRET):
+            self.assertIn("--rev", self.decide("build", "used", rev, "row:1", ok=False))
+        for bad in ("row:3", "row:01", "check-1#2", "check-2#1", "commit:" + SHA, "zebra " + SECRET,
+                    "commit:" + self.git("rev-list", "--max-parents=0", "HEAD")):
+            self.assertIn("--evidence", self.decide("build", "used", whole, bad, ok=False))
+        for evidence in ("row:1", "check-1#1", "commit:" + head[:8], "commit:" + head):  # the last is a retry
+            self.decide("build", "used", whole, evidence)
+        self.assertEqual([(r["step"], r["attempt"], r["evidence"], r["entries"]) for r in self.log() if "rev" in r],
+                         [("retrieval", "build-0", e, []) for e in ("row:1", "check-1#1", "commit:" + head)])
+        self.assertIn("never that a lesson went unused", self.main("recall", "demo", "--status")[0])
+        for step, what in (("fix", "superseded"), ("build", "rejected_outdated"), ("build", "retrieved_only")):
+            self.decide(step, what, whole)
+            self.assertIn((step, what), [(str(x["attempt"])[:-2], x["state"]) for x in self.lessons()])
+        text = (log := self.run_dir / "run.jsonl").read_text()
+        self.assertEqual(([w for w in LEAKS if w in text], '"layer": "private"' in text), ([], True))
+        path = self.repo / ".git/jflow-recall/slug-demo.json"
+        self.assertEqual([p.stat().st_mode & 0o777 for p in (path.parent, path)], [0o700, 0o600])
+        saved = json.loads(path.read_text())
+        self.assertEqual((set(saved), set(saved["revs"])), ({"key", "revs"}, seen))
+        self.assertEqual(saved["revs"][cut], {"ref": PRIVATE["ref"], "kind": "lesson", "layer": "zed-vault", "cut": True})
+        old = {"step": "retrieval", "status": "ok", "for_step": "build", "entries": [{"ref": "old.md", "kind": "lesson"}]}
+        log.write_text(text + json.dumps(old) + "\n")
+        self.assertEqual([x["state"] for x in self.lessons() if x["ref"] == "old.md"], ["unknown"])
+        for mode, bad in ((0o600, {}), (0, {}), (0o600, {cut: {}}), (0o600, {cut: dict(saved["revs"][cut], ref=[7])})):
+            path.write_text(text := json.dumps(bad and dict(saved, revs={**saved["revs"], **bad})))
+            path.chmod(mode)
+            self.assertIn("map not saved", self.main("recall", "demo", "--step", "build", "--query", "q")[1])
+            self.assertEqual({x["state"] for x in self.lessons()}, {"unknown"})
+            path.chmod(0o600)
+            self.assertEqual(path.read_text(), text)
+
+    # Row 2 of #62. Each letter is one command, run in order from a fresh build commit.
+    def test_a_confirmation_needs_its_own_lookup_and_awards_nothing(self):
+        head, rev, other = self.begin()
+        receipt, log = self.run_dir / "receipts/check-1.md", self.run_dir / "run.jsonl"
+        says = {"U": ("build", "used"), "u": ("check", "used"), "r": ("check", "retrieved_only")}
+        steps = {"S": "spec", "F": "fix", "D": "done", "1": "check", "2": "check", "b": "check"}
+
+        def act(op):
+            if op == "2":  # a second check needs a note newer than the first receipt
+                self.commit("check-1")
+                (self.run_dir / "notes.md").write_text("answered\n")
+                self.commit("notes")
+            if op in "12b":
+                found = ("BROKEN", "- 1. app.py: in -> crash -> ok. Evidence: run, boom") if op == "b" else ("PROVED", "- none")
+                self.receipt(1 + (op == "2"), *found)
+            if op in steps:
+                self.main("record", "demo", steps[op], *tlearn.MODEL)
+            elif op in "UurKxo":  # x and o are refused, and o names another lesson
+                self.decide(*says.get(op, ("check", "confirmed")), other if op == "o" else rev, evidence, ok=op not in "xo")
+            else:  # z leaves an older check record
+                {"L": lambda: self.look("check", "--budget", "200"),
+                 "N": lambda: self.assertIn('"step": "done"', self.main("next", "demo", "--json")[0]),
+                 "z": lambda: log.write_text(re.sub(r', "receipt_sha256": "[0-9a-f]{64}"', "", log.read_text()))}[op]()
+
+        for states, runs in (
+                ("used", "UL1ND UL1K2 U1x LU1x UL12x UL1o 1uLx U1LF1x U1LF2x U1FLx UL1SULx"), ("retrieved_only", "UL1KS USL1x"),
+                ("used retrieved_only", "UL1Kr"), ("used confirmed", "cUL1K bUL2K UL1K UL1zKND UL1KND")):
+            for ops in runs.split():
+                evidence = {"c": "commit:" + head, "b": "check-1#1"}.get(ops[0], "row:1")
+                with self.subTest(ops=ops):
+                    self.git("reset", "-q", "--hard", head)
+                    self.git("clean", "-fdq", ".jflow")
+                    list(map(act, ops.lstrip("c")))
+                    self.assertEqual([x["state"] for x in self.lessons() if x["rev"] == rev], states.split())
+        look, claim, reread, check, confirmed, done = self.log()  # a finished run keeps all that a later evaluation needs
+        self.assertEqual([(r["for_step"], rev in str(r["entries"])) for r in (look, reread)], [("build", True), ("check", True)])
+        self.assertEqual([[r[k] for k in ("attempt", "decision", "evidence", "sha")] for r in (claim, confirmed)],
+                         [["build-0", "used", "row:1", head], ["check-1", "confirmed", "row:1", head]])
+        sha = hashlib.sha256((text := receipt.read_bytes())[:-1]).hexdigest()
+        self.assertEqual([check[k] for k in ("n", "sha", "receipt_sha256")], [1, head, sha])
+        marks = [receipt.write_bytes(b) and self.main("record", "demo", "check", *tlearn.MODEL) and self.log()[-1]["receipt_sha256"]
+                 for b in (text, text.replace(b"\n", b"\r\n"), text[:-1], text[:-1] + b" \n", text[:-1] + b"\r",
+                           text.replace(b"\n", b"\r", 1))]
+        self.assertEqual([marks.index(m) for m in marks], [0, 0, 0, 3, 4, 5])
+
 
 class GitHub(unittest.TestCase):
     for name in ("setUp", "make_repo", "git", "head", "code", "load", "save", "ok", "file", "post", "spec",
@@ -204,7 +351,7 @@ class GitHub(unittest.TestCase):
         before = (json.loads(self.ok("summary", "#32", "--json")), self.next("#32"))
         self.recall("spec")
         self.assertEqual(json.loads(self.saved.read_text())["person"], "alice")
-        self.assertEqual((self.last(32)["for_step"], self.last(32)["person"]), ("spec", "alice"))
+        self.assertEqual((self.last(32)["for_step"], "person" in self.last(32)), ("spec", False))
         self.assertEqual((json.loads(self.ok("summary", "#32", "--json")), self.next("#32")), before)
         pull = self.pr_open()
         self.recall("build")
@@ -231,6 +378,42 @@ class GitHub(unittest.TestCase):
         self.assertEqual((len(self.load()["comments"][str(pull)]), self.saved.exists()), (3, False))
         self.recall("build", "--confirmed")
         self.assertEqual(len(self.load()["comments"][str(pull)]), 4)
+        self.ok("recall", "#32", "--status")  # read-only: no public-write prompt
+
+    def test_staged_feedback_syncs_once_and_leaks_nothing(self):  # rows 2, 3 and 4 of #62
+        pull, url = self.pr_open(), "https://github.com/o/r/issues/32"
+        self.ok("stage", "#32")
+        self.dead()
+        look = ("--query", "qqq", "--config", config(self.tmp / "k.json", serve(self.tmp, PRIVATE)), "--json")
+        [entry] = json.loads(self.ok("recall", url, "--step", "spec", "--person", "ppp", *look, local=True))["entries"]
+        self.assertEqual((entry["ref"], entry["title"], entry["layer"]), (PRIVATE["ref"], "Zebra title", "zed-vault"))
+        used = ("recall", "#32", "--step", "build", "--decide", "used", "--rev", entry["rev"], "--evidence")
+        self.ok(*used, "row:1", local=True)
+        before = (outbox := self.repo / ".git/jflow/32/outbox.jsonl").read_text()
+        self.ok(*used, "row:1", local=True)
+        self.assertNotIn("zebra", self.fails(*used, "zebra", local=True))
+        self.assertEqual((outbox.read_text(), before.count("retrieval"), self.calls()), (before, 2, []))
+        self.dead(False)
+        self.save(dict(self.load(), posts=0, lose_post=2))  # GitHub saves the feedback, but its reply is lost
+        self.fails("sync", "#32")
+        self.ok("sync", "#32")
+        self.assertEqual((self.comments(pull), self.last(pull)["status"]), (["jflow:record"] * 2, "feedback"))
+        self.assertEqual([p.name for p in (self.repo / ".git/jflow-recall").iterdir()], ["issue-32.json"])
+        self.assertNotIn("retrieval", self.ok("show", "#32", "--spec"))
+        self.ok("recall", "#32", "--step", "check", *look)
+        self.ok("stage", "#32")
+        self.ok("record", "#32", "check", *tlearn.MODEL, "--file", self.file("r.md", tl.tg.receipt(1, self.code())), local=True)
+        self.ok("sync", "#32")
+        posted = self.load()["comments"][str(pull)][-2]["body"].split(" -->\n", 1)[1].removesuffix("\n")
+        self.assertEqual(self.last(pull)["receipt_sha256"], hashlib.sha256(posted.encode()).hexdigest())
+        self.ok("stage", "#32")
+        self.ok("recall", "#32", "--step", "check", "--decide", "confirmed", *used[6:], "row:1", local=True)
+        self.save(dict(self.load(), posts=0, lose_post=1))
+        for sync, now in ((None, True), (self.fails, True), (self.ok, False)):  # staged, interrupted, live
+            sync and sync("sync", "#32")
+            shown = view(self, lambda *form: self.ok("recall", url, "--status", *form, local=now))
+            self.assertEqual([x["state"] for x in shown], ["used", "confirmed"])
+        self.assertEqual([w for w in LEAKS if w in json.dumps(self.load()["comments"]) + before], [])
 
 
 if __name__ == "__main__":

@@ -68,6 +68,11 @@ def digest(body):
     return hashlib.sha256(body.replace("\r\n", "\n").encode()).hexdigest()
 
 
+def text_sha(data):
+    """A receipt's fingerprint: its exact bytes but for CRLF and one final newline, which file and comment may not share."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n").removesuffix(b"\n")).hexdigest()
+
+
 def github_mode(a, repo):
     """A plain slug runs in GitHub mode when the external config or git config says so."""
     def mode(path):
@@ -163,7 +168,7 @@ class Hub:
             self.issue = int(m[2] if m.re is URL else m[1]) if m else self.find(a.slug)
             raw = []
         step = getattr(a, "step", None)
-        if a.cmd in ("record", "note", "pr", "learn", "recall", "usage") and not self.box.local:
+        if a.cmd in ("record", "note", "pr", "learn", "recall", "usage") and not (self.box.local or getattr(a, "status", False)):
             self.confirm(a)
         self.slug = f"#{self.issue}" if m else a.slug
         if a.cmd in ("show", "learn", "usage") and not (self.issue and (self.box.local or

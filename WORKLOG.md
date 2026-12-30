@@ -5,6 +5,11 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2026-12-30 · #62 · Record what each step did with a recalled lesson, as evidence that awards no credit · claude-opus-5-6
+- `jflow.py recall --decide` logs one decision per attempt and lesson revision, with a pointer to a Proof row, a defect or a commit. A check may record `confirmed` only after a maker's `used` claim and its own later lookup of that revision. `recall --status` shows the decisions and reports credit 0, `not_evaluated`: evaluating finished runs is johnviklund/hq#385. `record check` stores a SHA-256 fingerprint of the receipt's bytes, with CRLF read as LF and one final newline ignored. Public lookup records hold opaque IDs instead of refs, the query and the person; the map behind the IDs stays in `<git-common-dir>/jflow-recall/`.
+- Commits: 7d95776, ca92ead, 67e7c85, 81667c7, 231107e, ea481b9, 011dd72
+- jflow: 5 rows · 0 accepted · net code +174 · tests +183 · docs +4
+
 ## 2026-12-29 · #61 · Keep restricted lessons private until the owner reviews one proposal · claude-opus-5-6
 - An owner can restrict a clone. `memory.remember` and `memory.compact` then save only to a private store under the common Git directory, `jflow.py learn --event correction` refuses, and one owner-reviewed proposal file is the only way out. After five outside reviews the last check before the write reads only the live policy and the clone's identity, origin and branch, redaction covers every worktree and the whole file name and refuses when tracked files change meanwhile, compaction merges only lessons whose histories fit and never files a pending edit as replaced, the store is refused inside another repo's linked worktree and below a broken worktree link, and `memory.compact` works on its own in an ordinary clone. Setup is in `memory.remember/references/restricted.md`.
 - Commits: 9249cf3, 5987cb5, 475c359, 1cfd521, 0f00da3, d48b4bd, 754c08c
@@ -74,8 +79,3 @@ oldest when appending would exceed that.
 - `skill-trials.py` gains `--github` and reads `jflow.mode` of the first evidence repo, printing `removal candidate → todo Backlog issue` in GitHub mode. The memory, seats, workspace and report references split file mode from GitHub mode: pending tickets are checked with read-only `gh issue view`, pay-down items become `todo` issues, and `TODO.md` checks are skipped. This finishes the one-queue move #29 started. File mode keeps `TODO.md`.
 - Commits: 4364657 and this done commit
 - jflow: 3 sessions · 0 fix rounds · 8 rows · 0 accepted · check clean · net code +14 · tests +25 · docs +10
-
-## 2026-11-30 · #29 github-mode-todos-as-issues · in GitHub mode, follow-ups go to `todo`-labelled Backlog issues instead of TODO.md · claude-opus-5-5
-- In a repo with `jflow.mode github`, jflow done, bootstrap, memory.remember, verify maintain, understand, retro and roadmap now route undecided ideas and follow-ups to open Backlog issues labelled `todo`. GitHub-mode done proposes them under `After merge, tell an agent:`. `roadmap.py check --github` stops flagging missing item fields on a `todo` Backlog issue until it gains `next`. The goal is one queue on the board instead of a `TODO.md` the board never shows. File mode keeps `TODO.md`.
-- Commits: e371a20 e219325 and this done commit
-- jflow: 3 sessions · 0 fix rounds · 9 rows · 0 accepted · check clean · net code +3 · tests +8 · docs +28
