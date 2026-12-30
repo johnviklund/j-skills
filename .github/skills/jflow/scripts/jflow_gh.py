@@ -69,8 +69,8 @@ def digest(body):
 
 
 def text_sha(text):
-    """A receipt's fingerprint: the same for its file and its comment, whose line ends and final newline may differ."""
-    return digest(text.rstrip())
+    """A receipt's fingerprint: exact but for CRLF and one final newline, which its file and its comment may not share."""
+    return digest(text.replace("\r\n", "\n").removesuffix("\n"))
 
 
 def github_mode(a, repo):

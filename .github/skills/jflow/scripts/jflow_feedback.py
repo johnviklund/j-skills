@@ -69,13 +69,14 @@ def save(hub, run, record):  # on the pull request, or on the issue before one e
 
 
 def load(hub, run):
-    """The run's records, spec, receipts by number and whether the newest receipt still lacks its check record."""
+    """The run's records, spec, receipts by number and whether they are still in flux: a receipt
+    without its check record yet, or a sync that has not finished."""
     if hub:
         events = hub.current_events()
         last = max((i for i, e in enumerate(events) if e[2] == "receipt"), default=0)
         return (Hub.records(events), ([e[4] for e in events if e[2] == "spec"] or [""])[-1],
                 {e[3].get("n"): e[4] for e in events if e[2] == "receipt"},
-                newest(Hub.records(events[last:]), "check") < 0)
+                newest(Hub.records(events[last:]), "check") < 0 or hub.box.syncing.exists())
     log, spec = run / "run.jsonl", run / "spec.md"
     return ([json.loads(l) for l in log.read_text("utf-8").splitlines() if l.strip()] if log.is_file() else [],
             spec.read_text("utf-8") if spec.is_file() else "",
@@ -115,7 +116,8 @@ def reread(records, rev, claimed):
 
 def passed(evidence, n, receipt, spec):
     """True when the evidence passed in this receipt, check n's."""
-    rows = dict(re.findall(r"^\|\s*(\d+)\s*\|\s*([A-Z]+)\s*\|", receipt, re.M))
+    table = [[c.strip() for c in f"{l}||".split("|")[1:3]] for l in receipt.split("\n## ", 1)[0].splitlines() if l[:1] == "|"]
+    rows = {n: v if [r[0] for r in table].count(n) == 1 else "repeated" for n, v in table if n.isdigit()}
     found = safety._section_bullets(receipt, "Defects")
     if evidence.startswith("row:"):
         return rows.get(evidence[4:]) == "PROVED"

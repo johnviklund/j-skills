@@ -283,14 +283,15 @@ class FileMode(unittest.TestCase):
         head, rev, other = self.begin()
         commit, defect = "commit:" + head, "- 1. app.py%s: in -> crash -> ok. Evidence: run, boom"
 
-        def check(op):  # b is a broken check-1, d a check-2 that carries its defect; c and h edit the recorded receipt
+        def check(op):  # b is a broken check-1, d a check-2 that carries its defect; c and h edit the recorded receipt, q and p quote a verdict
             if op in "2d":  # a second check needs a note newer than the first receipt
                 self.commit("check-1")
                 (self.run_dir / "notes.md").write_text("answered\n")
                 self.commit("notes")
             found = {"b": defect % "", "d": defect % ", carried from check-1"}.get(op, "- none")
-            verdict = {"a": "ACCEPTED", "b": "BROKEN", "c": "BROKEN"}.get(op, "PROVED")
+            verdict = {"a": "ACCEPTED", "q": "ACCEPTED", "b": "BROKEN", "c": "BROKEN"}.get(op, "PROVED")
             self.receipt(1 + (op in "2d"), verdict, found, self.git("rev-parse", "HEAD")[:7])
+            rewrite("receipts/check-1.md", r"\Z", {"q": "```\n| 1 | PROVED | x |\n```\n", "p": "| 1 | BROKEN | x |\n"}.get(op, ""))
             self.main("record", "demo", "check", *tlearn.MODEL)
             rewrite("receipts/check-1.md", *{"c": ("BROKEN", "PROVED"), "h": ("check-1", "check-2")}.get(op, ("", "")))
 
@@ -306,6 +307,7 @@ class FileMode(unittest.TestCase):
             else:
                 {"L": lambda: self.look("check", "--budget", "200"),
                  "s": lambda: rewrite("receipts/check-1.md", r"(?s)BROKEN(.*?)PROVED", r"PROVED\1BROKEN"),  # equal totals
+                 "t": lambda: rewrite("receipts/check-1.md", r"\Z", " \t\n"),
                  "z": lambda: rewrite("run.jsonl", r', "receipt_sha256": "[0-9a-f]{64}"', ""),
                  "n": lambda: self.receipt(2, "PROVED", "- none"),  # not recorded yet
                  "M": lambda: self.git("commit", "-q", "--allow-empty", "-m", "later"),
@@ -314,9 +316,9 @@ class FileMode(unittest.TestCase):
 
         for ops, evidence, proven in (
                 ("UL1K", "row:1", 1), ("UL1KNDM", "row:1", 1), ("UL1K", commit, 1), ("bUL2K", "check-1#1", 1),
-                ("bULdK", commit, 0), *((ops, "row:1", 0) for ops in (
+                ("bULdK", commit, 0), ("ULqK", commit, 0), ("ULpK", commit, 1), *((ops, "row:1", 0) for ops in (
                     "U UL1ND U1xND LU1x UL12x UL1K1 UL1K2 UL1u L1u L1x UL1ow ULbK ULaK UL1MK USL1x UL1KS UL1SULx"
-                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK ULcK ULbsK ULbKs UL1zKND UL1Kn").split())):
+                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK ULcK ULbsK ULbKs UL1zKND UL1Kn ULqK UL1tK UL1Kt").split())):
             with self.subTest(ops=ops, evidence=evidence[:6]):
                 self.git("reset", "-q", "--hard", head)
                 self.git("clean", "-fdq", ".jflow")
@@ -325,6 +327,8 @@ class FileMode(unittest.TestCase):
                 at = self.git("rev-parse", "HEAD") if "2" in ops else head
                 self.assertEqual([(x["verified_at"], x["credit"], "rule" in x) for x in claims],
                                  [(at, 1, False)] if proven else [(None, 0, True)] * len(claims))
+        import jflow_feedback  # record check refuses a repeated row, so only a direct call reaches it
+        self.assertFalse(jflow_feedback.passed("row:1", 1, "| 1 | BROKEN | x |\n| 1 | PROVED | x |\n", ""))
 
 
 class GitHub(unittest.TestCase):
@@ -402,6 +406,12 @@ class GitHub(unittest.TestCase):
         self.state.write_text(body.replace(r"\n", r"\r\n"))
         self.ok("recall", "#32", "--step", "check", "--decide", "confirmed", *used[6:], "row:1")
         self.assertIn(f"verified at {self.head()}", self.ok("recall", url, "--status"))
+        self.ok("stage", "#32")
+        self.ok("pr", "#32", "push", local=True)
+        self.fails("sync", "#32", env={"GITLEAKS_EXIT": "1"})  # stops at the push, so no queued item has "seen"
+        for now, before_status in ((True, ()), (False, ()), (False, ("sync", "#32")), (True, ("stage", "#32"))):
+            before_status and self.ok(*before_status)
+            self.assertEqual("verified at" in self.ok("recall", url, "--status", local=now), bool(before_status))
         self.post(pull, "receipt", tl.tg.receipt(1, self.head()), n=1)  # corrected, but its record is still to come
         self.assertNotIn("verified at", self.ok("recall", url, "--status"))
         self.assertEqual([w for w in LEAKS if w in json.dumps(self.load()["comments"]) + before], [])
