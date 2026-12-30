@@ -13,16 +13,11 @@ work, except for an **Ask first** item: write your approach in about ten lines u
 in `notes.md`, commit only that, and stop. `next` waits for a `Yes: approach` line, then sends
 `build` back to this session.
 
-For each automated outcome and bug fix, find the existing test that would catch a regression.
-Reuse it or extend it first. For a bug, demonstrate the failure before the fix and the pass
-after when feasible. Add a permanent case only for a distinct failure still uncovered. One
-test can cover several Proof rows or bugs. Keep exploratory inputs in the checker's driver.
-
-Exercise combinations once at the cheapest layer that can detect the failure. At each real
-boundary cover the wiring and distinct side effects. Keep positive controls for refusals.
-For example, test malformed values at the shared parser, then prove each caller stops safely.
-Repeat the matrix only where the caller changes the outcome or the spec requires it.
-Commit as you go on the current branch.
+Reuse or extend tests first, including on fixes. One case can cover several rows or bugs.
+Add a case only for a distinct uncovered failure. Show bugs fail then pass when feasible.
+Test combinations once at the cheapest effective layer. At real boundaries check wiring,
+distinct effects and working controls for refusals. Repeat combinations where behavior
+differs or the spec requires it. Commit as you go on the current branch.
 
 `spec.md` is the answer key and stays as it is. If a goal or row is wrong or cannot be met, stop and
 tell the human: only `jflow spec` changes it.
@@ -36,31 +31,25 @@ fix what they report. When `AGENTS.md` lists none, skip this step. Slow or full 
 a check pass. Any rule you still disable or weaken needs both an inline justification and a note
 in `notes.md`.
 
-Run each Proof row you can yourself and nearby tests. Reuse a shared run within this step
-when the inputs, state and revision match. Read your diff and remove unnecessary branches,
-single-use helpers that add no clarity and redundant new tests.
+Run each Proof row you can and nearby tests. Reuse shared runs within this step under
+identical conditions. Review the diff and trim redundant code and new tests.
 
 With a `Gate:` in the spec, stop short of the gate: the checker needs the state that step removes,
 and a bug found before it still has a way back. Rows of Kind `live` wait.
 
 ## Build and fix handoff
 
-Commit changes before recording build or fix. Check cumulative net test growth from the spec's
-`Base` to `HEAD` against the repo budget. Use its counting rules and checker when available.
-An overrun blocks handoff even if the checker only warns and exits 0.
+Commit first. At every build and fix, report in existing notes the cumulative net test
+lines and cases from `Base` to `HEAD` when tests change. Include parameter and loop cases,
+focused runtime and scope, and the distinct failure each new group catches. Use the diff
+and usual output. Label estimates or missing data. Run no extra suites for metrics.
 
-Review the cumulative diff on every build and fix, even without a budget. Share fixtures
-and trim redundant cases introduced by the change. Count table rows and generated combinations
-even inside loops. Preserve existing regression coverage and required checks.
-Commit and recheck after test edits. For a budget exception, verify the repo's required
-approval covers this diff and cite it in the notes. Describing an exception does not grant it.
-
-Pass `--test-budget NET LIMIT` to `record` with measured growth and the approved limit for this diff.
-Without a budget, omit the flag. Report code and test lines added at build. When tests change,
-summarize in the existing notes the net test lines and cases since `Base`, elapsed time and
-scope of the focused run, and the distinct failure each added group catches. Use normal test
-output and the diff. Label estimates or unavailable figures. Skip extra full runs for metrics.
-Print the closing card only after `record` succeeds, the rows still pass and the tree is clean.
+Apply repo budget rules and checker. Even a warning-only overrun blocks handoff. Share
+fixtures and trim duplicates while preserving regression coverage. Recommit and recheck.
+Verify and cite required approval for any exception covering this diff.
+Pass `--test-budget NET LIMIT` to `record` with measured growth and approved limit.
+Without a budget omit it and report code and test lines added at build.
+Print the card only after `record` succeeds, rows pass and the tree is clean.
 
 ## Live steps
 
@@ -74,8 +63,8 @@ Print the closing card.
 
 A receipt comes back with BROKEN rows or defects. With `knowledge` configured, first run
 `jflow.py recall <slug> --step fix --query "<the defect in a few words>"`, same scope as build. Fix the cause, in one design when several
-items share it. Apply Build's coverage rule to fixes too. Then rerun the row or the failing
-input and run the fast static checks as in Build. When the input does not fail, answer with the
+items share it. Rerun the failing row or input and Build's fast static checks.
+When the input does not fail, answer with the
 command and its output and leave the code as it is. For each defect you resolved, save its lesson
 with `jflow.py learn <slug> --event fix --symptom S --cause C --fix F --ref check-N#D`: one line each,
 what failed, why, and what fixed it. Follow **Build and fix handoff** for `fix`.

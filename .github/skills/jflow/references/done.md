@@ -88,14 +88,13 @@ stopping for `[edge]`-only defects, Human checks, Maybes or proposed edits.
 - Step 4: leave the spec comment as it is; `record done` marks the run done. Post the `Impact
   check` line with `jflow.py note`, and repeat it in the pull request description.
 - Step 6: delete `drive.py` from `.git/jflow/<issue>/`.
-- Step 8: push with `jflow.py pr <slug> push`. Invoke the `plain` skill, then write the pull
-  request description with these three headings and update it with
-  `jflow.py pr <slug> edit --body-file F`:
+- Step 8: push with `jflow.py pr <slug> push`. Use `plain` and set these three headings
+  with `jflow.py pr <slug> edit --body-file F`:
   - **What changed**: two or three sentences.
-  - **What was proved**: the proof count, any row accepted unproved, and the `Impact check` line.
-    When tests changed, include the latest test growth and focused runtime summary from the notes.
-  - **What you need to do**: only what a person must judge before merge, or `Nothing for you to
-    test.` Then add up to two separate `md` code blocks (omit either when empty):
+  - **What was proved**: proof count, accepted gaps, `Impact check` and, for changed tests,
+    net lines, cases and focused runtime from notes.
+  - **What you need to do**: human judgments before merge or `Nothing for you to test.`
+    Add separate `md` blocks below only when needed:
     1. `After merge, tell an agent:` required chores for this merge only (rebuilds, skill updates,
        re-indexing). Never start the next issue or add `next` here.
     2. `Backlog spillovers, optional:` `todo` Backlog issues only, to triage later with `roadmap
