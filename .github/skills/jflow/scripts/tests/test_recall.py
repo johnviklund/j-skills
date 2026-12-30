@@ -312,7 +312,7 @@ class FileMode(unittest.TestCase):
                  "z": lambda: log.write_text(re.sub(r', "receipt_sha256": "[0-9a-f]{64}"', "", log.read_text()))}[op]()
 
         for states, runs in (
-                ("used", "UL1ND UL1K2 U1x LU1x UL12x UL1o L1ux U1LF1x U1LF2x U1FLx UL1SULx"), ("retrieved_only", "UL1KS USL1x"),
+                ("used", "UL1ND UL1K2 U1x LU1x UL12x UL1o 1uLx U1LF1x U1LF2x U1FLx UL1SULx"), ("retrieved_only", "UL1KS USL1x"),
                 ("used retrieved_only", "UL1Kr"), ("used confirmed", "cUL1K bUL2K UL1K UL1zKND UL1KND")):
             for ops in runs.split():
                 evidence = {"c": "commit:" + head, "b": "check-1#1"}.get(ops[0], "row:1")
