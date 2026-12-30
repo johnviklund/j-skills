@@ -60,7 +60,7 @@ When one pattern repeats, report it once as a class: one concrete failing input,
 the same pattern appears.
 
 Once your findings are drafted, read `notes.md` and, in issue mode, the pull request comments.
-Drop an earlier receipt's defect that was fixed, or that the builder answered with evidence,
+Drop an earlier receipt's defect that was fixed, or the builder answered with evidence,
 unless the new diff broke it again or the answer is wrong.
 
 Tag each defect by how its input arrives. `[use]`: normal work on this repo makes it. `[edge]`: a
@@ -79,11 +79,11 @@ in 111 checks, each a stop before done.
 
 ## Write `receipts/check-N.md`
 
-One number up from the last receipt. Use this template exactly, with no added sections: a limit on
+One number up from the last receipt. Use this template exactly, adding no sections: a limit on
 the check goes in the evidence of the row it stops. Each Evidence cell holds at most 240
 characters: the command plus the one output line that decides the verdict. A BROKEN row with a defect cites its number; without
 one, it uses the capped command and output line.
-Number defects; each defect's `Evidence:` part also holds at most 240 characters.
+Number defects; each defect's `Evidence:` part holds at most 240 characters.
 Quote a command that reruns as written; raw output stays in the temp
 folder. Done when every row has a verdict and evidence, every defect its input and evidence, both
 caps hold, and the receipt is at most 3,000 bytes. `validate` refuses a larger
@@ -113,7 +113,7 @@ builder in one fix. BLOCKED and UNREACHABLE rows do not: no fix reaches them. Na
 BLOCKED row lacks and stop: `next` and the human decide the rest, the check cap included.
 Never plan how to unblock a row or argue for more checks. For UNREACHABLE, the human deletes the code or says what reaches it. With only
 WAITING rows left, say the gate is clear.
-Optional, before that commit: if your own recall showed a lesson that `recall <slug> --status` lists as `used`, and you find its effect in the checked output and in evidence E, run `recall <slug> --step check --decide confirmed --rev R --evidence E`.
+Optional, after `record check` and before the commit: if your own recall showed a lesson `recall <slug> --status` lists as `used`, and you find its effect in the checked output and evidence E, run `recall <slug> --step check --decide confirmed --rev R --evidence E`.
 
 ## Issue and pull request mode
 

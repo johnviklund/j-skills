@@ -218,7 +218,7 @@ class FileMode(unittest.TestCase):
         before = self.log()
         out, err = self.main("recall", "demo", "--step", step, "--decide", what, "--rev", rev,
                              *(("--evidence", *evidence) if evidence else ()), ok=ok)
-        self.assertTrue(ok or (self.log(), out) == (before, ""))
+        self.assertTrue(ok or (self.log(), out) == (before, "") and not any(v in err for v in (rev, *evidence)), err)
         return err
 
     def lessons(self):
@@ -242,18 +242,15 @@ class FileMode(unittest.TestCase):
             seen.update(self.look())
         self.assertRegex(" ".join(seen), r"^(lrev-[0-9a-f]{16} ?){5}$")
         self.assertEqual({(x["state"], x["credit"]) for x in self.lessons()}, {("retrieved_only", 0)})
-        self.decide("check", "used", whole, "row:1", ok=False)  # no check record yet
+        for step, what, *evidence in (("check", "used", "row:1"), ("build", "used"), ("build", "confirmed", "row:1")):
+            self.decide(step, what, whole, *evidence, ok=False)  # the first has no check record yet
         self.receipt(1, "BROKEN", "- 1. app.py: input -> crash -> ok. Evidence: run, boom")
         self.jflow("record", "demo", "check", *tlearn.MODEL)
         for rev in ("lrev-" + "0" * 16, "zebra-" + SECRET):
-            err = self.decide("build", "used", rev, "row:1", ok=False)
-            self.assertTrue("--rev" in err and rev not in err, err)
+            self.assertIn("--rev", self.decide("build", "used", rev, "row:1", ok=False))
         for bad in ("row:3", "row:01", "check-1#2", "check-2#1", "commit:" + SHA, "zebra " + SECRET,
                     "commit:" + self.git("rev-list", "--max-parents=0", "HEAD")):
-            err = self.decide("build", "used", whole, bad, ok=False)
-            self.assertTrue("--evidence" in err and bad not in err, err)
-        self.decide("build", "used", whole, ok=False)
-        self.decide("build", "confirmed", whole, "row:1", ok=False)
+            self.assertIn("--evidence", self.decide("build", "used", whole, bad, ok=False))
         for evidence in ("row:1", "check-1#1", "commit:" + head[:8], "commit:" + head):  # the last is a retry
             self.decide("build", "used", whole, evidence)
         self.assertEqual([(r["step"], r["attempt"], r["evidence"], r["entries"]) for r in self.log() if "rev" in r],
@@ -272,15 +269,20 @@ class FileMode(unittest.TestCase):
         old = {"step": "retrieval", "status": "ok", "for_step": "build", "entries": [{"ref": "old.md", "kind": "lesson"}]}
         log.write_text(text + json.dumps(old) + "\n")
         self.assertEqual([x["state"] for x in self.lessons() if x["ref"] == "old.md"], ["unknown"])
-        path.write_text("{}")
-        self.assertEqual({(x["state"], x["credit"]) for x in self.lessons()}, {("unknown", 0)})
+        for mode, bad in ((0o600, {}), (0, {}), (0o600, {cut: {}}), (0o600, {cut: dict(saved["revs"][cut], ref=[7])})):
+            path.write_text(text := json.dumps(bad and dict(saved, revs={**saved["revs"], **bad})))
+            path.chmod(mode)
+            self.assertIn("map not saved", self.main("recall", "demo", "--step", "build", "--query", "q")[1])
+            self.assertEqual({(x["state"], x["credit"]) for x in self.lessons()}, {("unknown", 0)})
+            path.chmod(0o600)
+            self.assertEqual(path.read_text(), text)
 
     # Row 2 of #62. Each letter is one command, run in order from a fresh build commit.
     def test_only_a_check_that_reread_the_lesson_verifies_a_claim(self):
         head, rev, other = self.begin()
         commit, defect = "commit:" + head, "- 1. app.py%s: in -> crash -> ok. Evidence: run, boom"
 
-        def check(op):  # 1 and 2 are clean, b is a broken check-1, and d is a check-2 that carries its defect
+        def check(op):  # b is a broken check-1, d a check-2 that carries its defect; a and h edit the recorded receipt
             if op in "2d":  # a second check needs a note newer than the first receipt
                 self.commit("check-1")
                 (self.run_dir / "notes.md").write_text("answered\n")
@@ -288,15 +290,13 @@ class FileMode(unittest.TestCase):
             found = {"b": defect % "", "d": defect % ", carried from check-1"}.get(op, "- none")
             self.receipt(1 + (op in "2d"), "BROKEN" if op == "b" else "PROVED", found, self.git("rev-parse", "HEAD")[:7])
             self.main("record", "demo", "check", *tlearn.MODEL)
-            if op == "a":
-                self.receipt(1, "ACCEPTED", "- none", head[:7])
+            edit, path = {"a": ("PROVED", "ACCEPTED"), "h": ("check-1", "check-2")}, self.run_dir / "receipts/check-1.md"
+            path.write_text(path.read_text().replace(*edit.get(op, ("", "")), 1))
 
         def act(op):
-            said = {"U": ("build", "used", rev, evidence), "u": ("check", "used", rev, evidence),
-                    "K": ("check", "confirmed", rev, evidence), "x": ("check", "confirmed", rev, evidence),
-                    "o": ("check", "confirmed", other, "row:1"), "w": ("check", "confirmed", rev, "row:2")}
-            if op in said:
-                self.decide(*said[op], ok=op not in "xo")
+            if op in "UuKxow":  # x and o are refused, o names another lesson and w other evidence
+                said = {"U": ("build", "used"), "u": ("check", "used")}.get(op, ("check", "confirmed"))
+                self.decide(*said, other if op == "o" else rev, "row:2" if op == "w" else evidence, ok=op not in "xo")
             elif op in "SBFD":
                 self.main("record", "demo", {"S": "spec", "B": "build", "F": "fix", "D": "done"}[op], *tlearn.MODEL)
             else:
@@ -308,8 +308,8 @@ class FileMode(unittest.TestCase):
         for ops, evidence, proven in (
                 ("UL1K", "row:1", 1), ("UL1KNDM", "row:1", 1), ("UL1K", commit, 1), ("bUL2K", "check-1#1", 1),
                 ("bULdK", commit, 0), *((ops, "row:1", 0) for ops in (
-                    "U UL1ND U1xND LU1x UL12x UL1K1 UL1K2 UL1u L1u L1x UL1ow ULbK ULaK UL1MK USL1x UL1KS UL1SULK"
-                    " UL1KF UL1KB").split())):
+                    "U UL1ND U1xND LU1x UL12x UL1K1 UL1K2 UL1u L1u L1x UL1ow ULbK ULaK UL1MK USL1x UL1KS UL1SULx"
+                    " UL1KF UL1KB U1LF2x U1LF1x U1FLx ULhK").split())):
             with self.subTest(ops=ops, evidence=evidence[:6]):
                 self.git("reset", "-q", "--hard", head)
                 self.git("clean", "-fdq", ".jflow")
@@ -377,8 +377,7 @@ class GitHub(unittest.TestCase):
         self.assertEqual((entry["ref"], entry["title"], entry["layer"]), (PRIVATE["ref"], "Zebra title", "zed-vault"))
         used = ("recall", "#32", "--step", "build", "--decide", "used", "--rev", entry["rev"], "--evidence")
         self.ok(*used, "row:1", local=True)
-        outbox = self.repo / ".git/jflow/32/outbox.jsonl"
-        before = outbox.read_text()
+        before = (outbox := self.repo / ".git/jflow/32/outbox.jsonl").read_text()
         self.ok(*used, "row:1", local=True)
         self.assertNotIn("zebra", self.fails(*used, "zebra", local=True))
         self.assertEqual((outbox.read_text(), before.count("retrieval"), self.calls()), (before, 2, []))
@@ -393,6 +392,8 @@ class GitHub(unittest.TestCase):
         self.ok("record", "#32", "check", *tlearn.MODEL, "--file", self.file("r.md", tl.tg.receipt(1, self.code())))
         self.ok("recall", "#32", "--step", "check", "--decide", "confirmed", *used[6:], "row:1")
         self.assertIn(f"verified at {self.head()}", self.ok("recall", url, "--status"))
+        self.post(pull, "receipt", tl.tg.receipt(1, self.head()), n=1)  # corrected, but its record is still to come
+        self.assertNotIn("verified at", self.ok("recall", url, "--status"))
         self.assertEqual([w for w in LEAKS if w in json.dumps(self.load()["comments"]) + before], [])
 
 

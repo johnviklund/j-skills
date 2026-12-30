@@ -1,8 +1,7 @@
 """jflow.py recall --decide and --status: what each step did with a recalled lesson.
 
-Records hold an opaque ID per shown revision. The key and what each ID stands for stay in
-<git-common-dir>/jflow-recall/. Only the newest check can verify a maker's claim, judged from
-records and receipts, never from today's HEAD. Standard library, Python 3.9+.
+Records hold opaque IDs; the key and what each ID stands for stay in <git-common-dir>/jflow-recall/. Only the
+newest check can verify a claim, judged from records and receipts, never from HEAD. Standard library, Python 3.9+.
 """
 import datetime as dt
 import hashlib
@@ -21,76 +20,82 @@ DECISIONS = ("used", "rejected_outdated", "superseded", "retrieved_only", "confi
 NOTE = "retrieved_only and unknown mean that no use was reported, never that a lesson went unused"
 RULE = ("unverified: the newest check must look up this revision itself, then find its effect in the checked output and in"
         " the evidence. A matching ID, a maker's claim and a PROVED row are not enough, alone or together")
+KEPT = {"ref": str, "kind": str, "layer": str, "cut": bool}  # what the local map holds for each revision
+WORK = ("spec", "build", "fix")  # a check recorded before the newest of these judged older work
 
 
 def map_path(repo, hub, slug):
-    common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-    return common / "jflow-recall" / (f"issue-{hub.issue}.json" if hub else f"slug-{slug}.json")
+    return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"), "jflow-recall",
+                f"issue-{hub.issue}.json" if hub else f"slug-{slug}.json")
 
 
 def load_map(path):
-    """The run's key and revisions; None when the map is missing, unreadable or malformed."""
+    """The run's key and revisions: None when the map is missing, unreadable or malformed."""
     try:
         m = json.loads(path.read_text("utf-8"))
-        return m if len(bytes.fromhex(m["key"])) == 32 and all(isinstance(v, dict) for v in m["revs"].values()) else None
+        whole = all({k: type(x) for k, x in v.items()} == KEPT for v in m["revs"].values())
+        return m if whole and len(bytes.fromhex(m["key"])) == 32 else None
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
 
 def mint(path, shown):
     """Give each shown entry its revision ID. Without a saved map the ID later reads as unknown."""
-    m = path and load_map(path) or {"key": os.urandom(32).hex(), "revs": {}}
+    kept = path and load_map(path)
+    m = kept or {"key": os.urandom(32).hex(), "revs": {}}
     for e in shown:
         raw = json.dumps([e[k] for k in ("ref", "kind", "layer", "title", "text", "cut")]).encode()
         e["rev"] = "lrev-" + hmac.new(bytes.fromhex(m["key"]), raw, hashlib.sha256).hexdigest()[:16]
-        m["revs"][e["rev"]] = {k: e[k] for k in ("ref", "kind", "layer", "cut")}
-    if not path or not shown:
-        return
-    try:
-        path.parent.mkdir(mode=0o700, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent)  # mode 0600
-        with open(fd, "w", encoding="utf-8") as f:
-            json.dump(m, f)
-        os.replace(tmp, path)
-    except OSError as error:
-        print(f"jflow: lesson map not saved ({error.strerror}): these lessons will read as unknown", file=sys.stderr)
+        m["revs"][e["rev"]] = {k: e[k] for k in KEPT}
+    if path and shown:
+        try:
+            if not kept and path.exists():  # only a missing file starts a new map
+                raise OSError(0, "the file is unreadable or malformed")
+            path.parent.mkdir(mode=0o700, exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False, encoding="utf-8") as f:  # mode 0600
+                json.dump(m, f)
+            os.replace(f.name, path)
+        except OSError as error:
+            print(f"jflow: lesson map not saved ({error.strerror}): these lessons will read as unknown", file=sys.stderr)
 
 
 def save(hub, run, record):  # on the pull request, or on the issue before one exists
     if hub:
         return hub.learn(record)
     run.mkdir(parents=True, exist_ok=True)
-    log = run / "run.jsonl"
-    cut = log.is_file() and log.read_bytes()[-1:] not in (b"", b"\n")  # keep the last record whole
-    with log.open("a", encoding="utf-8") as f:
-        f.write("\n" * cut + json.dumps(record) + "\n")
+    with (run / "run.jsonl").open("a+", encoding="utf-8") as f:
+        f.seek(0)
+        f.write("\n" * (f.read()[-1:] not in ("", "\n")) + json.dumps(record) + "\n")  # keep the last record whole
 
 
 def load(hub, run):
-    """The run's records, spec and receipts by number, from trusted comments or from .jflow/."""
+    """The run's records, spec, receipts by number and whether the newest receipt still lacks its check record."""
     if hub:
         events = hub.current_events()
+        last = max((i for i, e in enumerate(events) if e[2] == "receipt"), default=0)
         return (Hub.records(events), ([e[4] for e in events if e[2] == "spec"] or [""])[-1],
-                {e[3].get("n"): e[4] for e in events if e[2] == "receipt"})
+                {e[3].get("n"): e[4] for e in events if e[2] == "receipt"},
+                newest(Hub.records(events[last:]), "check") < 0)
     log, spec = run / "run.jsonl", run / "spec.md"
     return ([json.loads(l) for l in log.read_text("utf-8").splitlines() if l.strip()] if log.is_file() else [],
             spec.read_text("utf-8") if spec.is_file() else "",
-            {p.stem[6:]: p.read_text("utf-8") for p in run.glob("receipts/check-*.md")})
+            {p.stem[6:]: p.read_text("utf-8") for p in run.glob("receipts/check-*.md")}, False)
 
 
-def places(records, step):
-    return [i for i, r in enumerate(records) if r.get("step") == step] or [-1]
+def newest(records, *steps):
+    """The place of the newest record of these steps, or -1."""
+    return max((i for i, r in enumerate(records) if r.get("step") in steps), default=-1)
 
 
-def lookups(records, step=None):
-    """(place, entry) for each lesson that an ok lookup showed."""
-    return [(i, e) for i, r in enumerate(records) if r.get("step") == "retrieval" and r.get("status") == "ok"
-            and step in (None, r.get("for_step")) for e in r.get("entries", ())]
+def lookups(records, *steps):
+    """Each lesson that an ok lookup showed, in these steps or in any."""
+    return [e for r in records if r.get("step") == "retrieval" and r.get("status") == "ok"
+            and (not steps or r.get("for_step") in steps) for e in r.get("entries", ())]
 
 
 def decisions(records):
     """{(attempt, rev): (place, record)}, latest per key, since the newest spec and, for check, the newest check."""
-    spec, check = places(records, "spec")[-1], places(records, "check")[-1]
+    spec, check = newest(records, "spec"), newest(records, "check")
     return {(r["attempt"], r["rev"]): (i, r) for i, r in enumerate(records)
             if r.get("step") == "retrieval" and r.get("status") == "feedback"
             and i > (max(spec, check) if r["for_step"] == "check" else spec)}
@@ -98,43 +103,40 @@ def decisions(records):
 
 def claim(made, rev):
     """The place and record of the makers' latest decision on rev when it is used, else (-1, None)."""
-    i, r = max((x for (_, v), x in made.items() if v == rev and x[1]["for_step"] != "check"),
-               key=lambda x: x[0], default=(-1, None))
-    return (i, r) if r and r["decision"] == "used" else (-1, None)
+    i, r = max((x for (_, v), x in made.items() if v == rev and x[1]["for_step"] != "check"), default=(-1, {}))
+    return (i, r) if r.get("decision") == "used" else (-1, None)
 
 
 def reread(records, rev, claimed):
-    """True when this check's own lookup showed rev, after the claim and after any earlier check."""
-    return any(i > max(claimed, *places(records, "check")[:-1], -1) and e.get("rev") == rev
-               for i, e in lookups(records, "check"))
+    """True when this check's own lookup showed rev: after the claim, any earlier check and the work it judges."""
+    start = max(claimed, newest(records[:newest(records, "check")], "check", *WORK))
+    return any(e.get("rev") == rev for e in lookups(records[start + 1:], "check"))
 
 
 def defects(receipt):
     return re.findall(r"^- (\d+)\.", "\n".join(safety._section_bullets(receipt, "Defects")), re.M)
 
 
-def passed(evidence, n, receipt):
+def passed(evidence, n, receipt, spec):
     rows = dict(re.findall(r"^\|\s*(\d+)\s*\|\s*([A-Z]+)\s*\|", receipt, re.M))
     if evidence.startswith("row:"):
         return rows.get(evidence[4:]) == "PROVED"
-    earlier = re.match(r"check-(\d+)#", evidence)
-    return not (earlier and int(earlier[1]) >= n) and set(rows.values()) == {"PROVED"} and not defects(receipt)
+    source = re.match(r"check-(\d+)#", evidence) or (0, 0)  # a commit counts as older than any check
+    whole = set(rows) >= {str(r) for r in safety._spec_proof_rows(spec)} and set(rows.values()) == {"PROVED"}
+    return whole and int(source[1]) < n and not defects(receipt)
 
 
-def verified_at(records, receipts, made, rev):
-    """The checked commit when the newest check confirmed the makers' claim on rev, from records alone."""
-    (claimed, used), check = claim(made, rev), places(records, "check")[-1]
-    if not used or check <= places(records, "spec")[-1]:  # a receipt for an older spec proves nothing now
+def verified_at(records, spec, receipts, made, rev, at):
+    """The checked commit when the newest check confirmed the makers' claim on rev, made at this place."""
+    (claimed, used), check = claim(made, rev), newest(records, "check")
+    if not used or at != claimed or check <= newest(records, *WORK):
         return None
     n = records[check]["n"]
     place, ok = made.get((f"check-{n}", rev), (-1, {}))
-    receipt, sha = receipts.get(str(n), ""), ok.get("sha", "")
-    head = re.match(r"# check-\d+ @ ([0-9a-f]{7,40})\b", receipt)
-    return sha if (ok.get("decision") == "confirmed" and ok["evidence"] == used["evidence"] and claimed < place
-                   and reread(records[:place], rev, claimed)
-                   and head and sha.startswith(head[1]) and sha.startswith(records[check].get("sha") or "-")
-                   and max(places(records, "build")[-1], places(records, "fix")[-1]) < check
-                   and passed(used["evidence"], n, receipt)) else None
+    head = re.match(rf"# check-{n} @ ([0-9a-f]{{7,40}})\b", receipt := receipts.get(str(n), ""))
+    return ok["sha"] if (ok.get("decision") == "confirmed" and ok["evidence"] == used["evidence"]
+                         and head and ok["sha"].startswith(head[1]) and ok["sha"].startswith(records[check].get("sha") or "-")
+                         and reread(records[:place], rev, claimed) and passed(ok["evidence"], n, receipt, spec)) else None
 
 
 def pointer(value, repo, spec, receipts):
@@ -149,11 +151,11 @@ def pointer(value, repo, spec, receipts):
 
 
 def decide(a, repo, hub, run):
-    records, spec, receipts = load(hub, run)
-    made, check = decisions(records), places(records, "check")[-1]
-    if a.rev not in {e["rev"] for _, e in lookups(records) if "rev" in e}:  # never echo a refused value
+    records, spec, receipts, _ = load(hub, run)
+    made, check = decisions(records), newest(records, "check")
+    if a.rev not in {e["rev"] for e in lookups(records) if "rev" in e}:  # never echo a refused value
         raise SystemExit("recall: --rev names no lesson that a lookup in this run showed")
-    if a.step == "check" and check < 0:
+    if a.step == "check" and check <= newest(records, *WORK):
         raise SystemExit("recall: a check decision needs a check record first: run record check")
     evidence = a.evidence and pointer(a.evidence, repo, spec, receipts)
     if not evidence and (a.evidence is not None or a.decide in ("used", "confirmed")):
@@ -173,16 +175,15 @@ def decide(a, repo, hub, run):
 
 
 def status(a, repo, hub, run):
-    records, _, receipts = load(hub, run)
+    records, spec, receipts, pending = load(hub, run)
     made, known = decisions(records), (load_map(map_path(repo, hub, a.slug)) or {"revs": {}})["revs"]
     out = []
-    for rev, ref in dict.fromkeys((e.get("rev"), e.get("ref")) for _, e in lookups(records)):
-        about = dict({"ref": ref, "kind": None, "layer": None, "cut": None}, **known.get(rev, {}))
+    for rev, ref in dict.fromkeys((e.get("rev"), e.get("ref")) for e in lookups(records)):
         for i, r in [x for (_, v), x in made.items() if v == rev] or [(-1, {})]:
-            sha = verified_at(records, receipts, made, rev) if rev in known and i == claim(made, rev)[0] >= 0 else None
-            out.append({"rev": rev, **about, "attempt": r.get("attempt"), "decision": r.get("decision"),
-                        "state": r.get("decision", "retrieved_only") if rev in known else "unknown",
-                        "evidence": r.get("evidence"), "credit": int(bool(sha)), "verified_at": sha,
+            sha = verified_at(records, spec, receipts, made, rev, i) if rev in known and not pending else None
+            out.append({"rev": rev, **known.get(rev, dict(dict.fromkeys(KEPT), ref=ref)), "attempt": r.get("attempt"),
+                        "decision": r.get("decision"), "evidence": r.get("evidence"), "credit": int(bool(sha)),
+                        "state": r.get("decision", "retrieved_only") if rev in known else "unknown", "verified_at": sha,
                         **({"rule": RULE} if r.get("decision") == "used" and not sha else {})})
     if a.json:
         return print(json.dumps({"slug": a.slug, "note": NOTE, "lessons": out}))
