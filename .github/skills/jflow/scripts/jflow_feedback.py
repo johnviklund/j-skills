@@ -61,31 +61,17 @@ def mint(path, shown):
 
 def save(hub, run, record):  # on the pull request, or on the issue before one exists
     if hub:
-        hub.learn(record)
-        return hub.box.local and local_events(hub, save=True)
+        return hub.learn(record)
     run.mkdir(parents=True, exist_ok=True)
     with (run / "run.jsonl").open("a+", encoding="utf-8") as f:
         f.seek(0)
         f.write("\n" * (f.read()[-1:] not in ("", "\n")) + json.dumps(record) + "\n")  # keep the last record whole
 
 
-def local_events(hub, save=False):
-    """The staged and queued events. A sync that stops part way has dropped what it sent from the outbox, and the
-    snapshot does not show it yet: this stage's queued file keeps those bodies, so a retry sees them."""
-    path = hub.box.dir / f"queued-{(hub.box.dir / 'snapshot.json').stat().st_mtime_ns}.json"
-    now = [c["body"] for c in hub.box.comments([])]
-    old = json.loads(path.read_text("utf-8")) if path.is_file() and hub.box.items() else []  # an empty outbox was discarded
-    sent = next(k for k in range(len(old) + 1) if old[k:] == now[:len(old) - k])  # sync drops from the front
-    bodies = old[:sent] + now
-    if save:
-        path.write_text(json.dumps(bodies), "utf-8")
-    return hub.parse_raw_events(hub.snap["comments"] + [{"created_at": "9", "id": i, "body": b} for i, b in enumerate(bodies)])
-
-
 def load(hub, run):
     """The run's records, spec and receipts by number."""
     if hub:
-        events = local_events(hub) if hub.box.local else hub.current_events(hub.box.items())
+        events = hub.current_events(hub.box.items())
         return (Hub.records(events), ([e[4] for e in events if e[2] == "spec"] or [""])[-1],
                 {e[3].get("n"): e[4] for e in events if e[2] == "receipt"})
     log, spec = run / "run.jsonl", run / "spec.md"
@@ -195,7 +181,7 @@ def remind(a, repo, hub, run):
     """One stderr line at record build or fix, and at a plain next after a check, while an entry that the step's lookups
     showed has no decision. It never fails the command."""
     try:
-        records = Hub.records(local_events(hub) if hub.box.local else hub.events) if hub else load(None, run)[0]
+        records = Hub.records(hub.events) if hub else load(None, run)[0]
         step, check = a.step if a.cmd == "record" else "check", newest(records, "check")
         due = step in ("build", "fix") if a.cmd == "record" else not (a.json or a.ask) and newest(records, *STEPS) == check >= 0
         n = [name for name, _ in unanswered(records)].count(attempt(records, step)[0])

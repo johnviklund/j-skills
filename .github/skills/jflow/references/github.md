@@ -158,14 +158,15 @@ plain slug. The handshake has three parts:
 2. The step runs with `JFLOW_GH_LOCAL=1`. `show`, `next`, `validate`, `summary`, `checklist`,
    `note`, `record`, `learn`, `recall`, `usage` and `pr` read the snapshot plus the queued writes, append new writes to
    `outbox.jsonl`, and never run `gh` or `git push`. A `pr create` counts as the linked pull
-   request until GitHub numbers it. Without a snapshot they stop and name `stage`. Under
+   request until GitHub numbers it. Without a usable snapshot they stop, queue nothing and name `stage`. Under
    `JFLOW_GH_LOCAL=1`, `note` refuses wait-point `Yes:` directives and `record spec` is refused.
 3. After the step, the host runs `jflow.py sync <slug>` with live access (optionally passing
    `--expected-sha`, `--expected-branch`, `--expected-nwo`, `--expected-issue`,
    `--expected-remote-sha`, and `--allow-pushed-sha` from host-side provenance). It validates the
    checkout, explicit commit SHA, remote ref and candidate-tree proof before sending any queued
    write, pushes `<sha>:refs/heads/jflow/<issue>` after a `gitleaks` scan, and drops each item once
-   GitHub has it so retries send only the rest. When the host sets `JFLOW_TRUSTED_DECISIONS` outside
+   GitHub has it so retries send only the rest. Before the first write it saves the queued comments in
+   `snapshot.json`, so a local retry also sees what an interrupted sync sent. When the host sets `JFLOW_TRUSTED_DECISIONS` outside
    `JFLOW_GH_LOCAL=1`, `jflow.py next` honors only decisions bound in that trusted ledger.
 
 `stage` and `sync` refuse to run under `JFLOW_GH_LOCAL=1`. Without it, `next` and `stage` refuse

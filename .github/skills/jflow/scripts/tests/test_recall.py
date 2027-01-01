@@ -111,9 +111,8 @@ class FileMode(unittest.TestCase):
         self.assertEqual(recs[0]["tokens"], 4000)  # the last entry is cut to fit exactly
         self.assertEqual([e["rev"] for e in fix["entries"]], [e["ref"] for e in recs[3]["entries"]])
         self.assertNotIn("body body", (self.run_dir / "run.jsonl").read_text())
-        request = json.loads(self.saved.read_text())
-        self.assertEqual(request, {"v": 1, "step": "fix", "kinds": ["lesson", "memory"], "query": "defect",
-                                   "budget": 1500, "repo": str(self.repo.resolve()), "person": None})
+        self.assertEqual(json.loads(self.saved.read_text()), {
+            "v": 1, "step": "fix", "kinds": ["lesson", "memory"], "query": "defect", "budget": 1500, "repo": str(self.repo.resolve()), "person": None})
 
     def test_budget_flag_and_config_budgets_override_the_default(self):
         k = provider(self, self.repo)
@@ -170,8 +169,7 @@ class FileMode(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.knows(mode)
                 if mode in ("missing", "nul"):
-                    name = "no-such-provider" if mode == "missing" else "provider\0name"
-                    config(self.repo / ".jflow/config.json", {"command": [str(self.repo / name)]})
+                    config(self.repo / ".jflow/config.json", {"command": [str(self.repo / {"missing": "none", "nul": "a\0b"}[mode])]})
                 out = self.run_jflow("recall", "demo", "--step", "check", "--query", "q", "--json")
                 self.assertEqual((out.returncode, out.stdout), (0, ""))
                 self.assertEqual(len(out.stderr.splitlines()), 1)
@@ -193,9 +191,8 @@ class FileMode(unittest.TestCase):
 
     def test_a_slow_provider_times_out_softly(self):
         import jflow_recall
-        self.addCleanup(setattr, jflow_recall, "TIMEOUT", jflow_recall.TIMEOUT)
-        jflow_recall.TIMEOUT = 0.2
-        got = jflow_recall.ask([sys.executable, "-c", "import time; time.sleep(5)"], {}, self.repo)
+        with mock.patch.object(jflow_recall, "TIMEOUT", 0.2):
+            got = jflow_recall.ask([sys.executable, "-c", "import time; time.sleep(5)"], {}, self.repo)
         self.assertEqual(got, (None, "timed out after 0.2 s"))
 
     # Row 5, file mode
@@ -299,25 +296,21 @@ class FileMode(unittest.TestCase):
         def batch(step, *items, ok=True):
             before, flags = log.read_text(), [x for i in items for x in (i.split("=") if i[:2] == "--" else ("--decide", i))]
             out, err = self.main("recall", "demo", "--step", step, *flags, ok=ok)
-            self.assertEqual(len(out.splitlines()), ok * len(items))
-            self.assertTrue(ok or log.read_text() == before and not re.search("lrev-|zebra", err), err)
+            self.assertTrue(len(out.splitlines()) == ok * len(items) and (ok or log.read_text() == before and not re.search("lrev-|zebra", err)), err)
 
         def nudges(count, step, *args):
             err = self.main(*args)[1]  # ends with the exit code
             self.assertRegex(err, rf"^jflow: {count} recalled entr[^\n]* demo --step {step} --decide 'REV:no_change\|[^\n]*\n0$" if count else "^0$")
             self.assertNotRegex(err, "lrev-|memory/|ebra|zed")
-            silent = [x["attempt"].split("-")[0] for x in self.lessons() if x["decision"] is None]
-            self.assertTrue(not count or silent.count(step) == count, silent)  # the reminder counts the status rows
+            count and self.assertEqual([x["attempt"][:-2] for x in self.lessons() if x["decision"] is None].count(step), count)  # the status rows
 
         nudges(3, "build", "record", "demo", "build", *tlearn.MODEL)
         for bad in (["zebra"], [page], [f"{lesson}:no_change"], ["zebra:no_change"], [f"{page}:used"], [f"{page}:used:"],
                     [f"{page}:no_change:zebra"], [f"{page}:confirmed:row:1"], [f"{page}:retrieved_only"], ["--rev=" + page]):
-            with self.subTest(bad=bad):
-                batch("build", good, *bad, ok=False)
+            batch("build", good, *bad, ok=False)
         batch("build", good)  # a partly posted batch, then the whole one twice
         nudges(2, "build", "record", "demo", "build", *tlearn.MODEL)
-        for _ in range(2):
-            batch("build", good, f"{page}:no_change", f"{private}:superseded")
+        [batch("build", good, f"{page}:no_change", f"{private}:superseded") for _ in range(2)]
         self.assertEqual([(r["attempt"], r["rev"], r["decision"]) for r in self.log() if "rev" in r],
                          [("build-0", *x) for x in ((lesson, "used"), (page, "no_change"), (private, "superseded"))])
         nudges(0, "build", "record", "demo", "build", *tlearn.MODEL)
@@ -376,8 +369,7 @@ class FileMode(unittest.TestCase):
                     self.git("reset", "-q", "--hard", head)
                     self.git("clean", "-fdq", ".jflow")
                     list(map(act, ops.lstrip("c")))
-                    shown = [x["decision"] or x["attempt"] or x["state"] for x in self.lessons() if x["rev"] == rev]
-                    self.assertEqual(shown, states.split())  # a missing answer shows its attempt
+                    self.assertEqual([x["decision"] or x["attempt"] or x["state"] for x in self.lessons() if x["rev"] == rev], states.split())
         look, claim, reread, check, confirmed, done = self.log()  # a finished run keeps all that a later evaluation needs
         self.assertEqual([(r["for_step"], rev in str(r["entries"])) for r in (look, reread)], [("build", True), ("check", True)])
         self.assertEqual([[r[k] for k in ("attempt", "decision", "evidence", "sha")] for r in (claim, confirmed)],
@@ -392,7 +384,7 @@ class FileMode(unittest.TestCase):
 
 class GitHub(unittest.TestCase):
     for name in ("setUp", "make_repo", "git", "head", "code", "load", "save", "ok", "file", "post", "spec",
-                 "run_jflow", "fails", "dead", "calls", "comments", "stage_and_branch"):
+                 "run_jflow", "fails", "dead", "calls", "box", "comments", "stage_and_branch"):
         locals()[name] = getattr(tl.LocalMode, name)
     last, pr_open, next = tlearn.GitHub.last, tlearn.GitHub.pr_open, tlearn.GitHub.next
 
@@ -423,12 +415,9 @@ class GitHub(unittest.TestCase):
         self.ok("sync", "#32")
         self.assertEqual(self.last(pull)["for_step"], "check")
         self.assertEqual(self.comments(pull), ["jflow:record"] * 3)
-        show = self.ok("show", "#32")
-        self.assertEqual(show.split("==> run.jsonl <==", 1)[1].count('"step": "retrieval"'), 4)
+        self.assertEqual(self.ok("show", "#32").split("==> run.jsonl <==", 1)[1].count('"step": "retrieval"'), 4)
         self.assertNotIn("retrieval", self.ok("show", "#32", "--spec"))
-        s = self.load()
-        s["private"] = False
-        self.save(s)
+        self.save(dict(self.load(), private=False))
         self.git(self.repo, "config", "jflow.confirmPublicWrites", "true")
         self.saved.unlink()
         self.assertIn("--confirmed", self.fails("recall", "#32", "--step", "build", "--query", "q", "--config", self.cfg))
@@ -476,23 +465,34 @@ class GitHub(unittest.TestCase):
         pull = self.pr_open()
         self.ok("stage", "#32")
         know = ("--config", config(self.tmp / "k.json", serve(self.tmp, dict(PUBLIC, layer="factory"), MEMORY, PRIVATE)))
-        revs = [e["rev"] for e in json.loads(self.ok("recall", "#32", "--step", "build", "--query", "qqq", "--json", *know, local=True))["entries"]]
-        batch = ["recall", "#32", "--step", "build"]
-        for rev, what in zip(revs, ("used:row:1", "no_change", "superseded")):
-            batch += ["--decide", f"{rev}:{what}"]
-        build = ("record", "#32", "build", *tlearn.MODEL, *know)
+        look = ("recall", "#32", "--step", "build", "--query", "qqq", "--json", *know)
+        revs = [e["rev"] for e in json.loads(self.ok(*look, local=True))["entries"]]
+        batch = [*look[:4], *(x for r, d in zip(revs, ("used:row:1", "no_change", "superseded")) for x in ("--decide", f"{r}:{d}"))]
+        build, note = ("record", "#32", "build", *tlearn.MODEL, *know), ("note", "#32", "--file", self.file("n.md", "same note\n"))
+        self.ok(*note, local=True)
         err = self.run_jflow(*build, local=True).stderr
         self.assertRegex(err, r"^jflow: 3 recalled entries [^\n]* '#32' --step build --decide 'REV:no_change\|[^\n]*\n$")
         self.ok(*batch, local=True)
-        for fault in ("fail_post", "lose_post"):  # the sync stops inside the batch, then the step or a live session retries
-            self.save(dict({k: v for k, v in self.load().items() if k != "fail_post"}, posts=0, **{fault: 4 if fault == "fail_post" else 1}))
+        for fault, post in (("fail_post", 5), ("lose_post", 1)):  # the sync stops inside the batch, then the step or a live session retries
+            self.save({**self.load(), "posts": 0, "fail_post": None, fault: post})
             self.fails("sync", "#32")
             for local in (True, False):
                 self.assertEqual(len(self.ok(*batch, local=local).splitlines()), 3)
                 self.assertEqual(self.run_jflow(*build, local=True).stderr, "")
-        self.ok("sync", "#32")
+        self.ok(*note, local=True)  # queued again after the sync that sent it: a second note
+        self.assertEqual(self.ok("show", "#32", local=True).count("same note"), 2)
+        snap, outbox, learn = self.box() / "snapshot.json", self.box() / "outbox.jsonl", ("learn", "#32", "--event", "inline", *tlearn.LESSON)
+        kept, left = snap.read_text(), outbox.read_text()
+        for command, text, queue in ((learn, kept, ""), (batch, "[]", left), (look, "{}", left),
+                                     (("usage", "#32", "--step", "build", "--lane", "x"), "", left), (learn, "{broken", left)):
+            [p.write_text(x) for p, x in ((snap, text), (outbox, queue))]  # first: all that the snapshot kept was sent or discarded
+            self.assertRegex(self.fails(*command, local=True), r"^no [^\n]*snapshot in [^\n]*: run jflow.py stage [^\n]*\n$")
+            self.assertEqual(outbox.read_text(), queue)
+        for command, local in ((("sync", "#32"), False), (("stage", "#32"), False), (learn, True), (("sync", "#32"), False)):
+            self.ok(*command, local=local)
+        self.assertEqual([p.name for p in self.box().iterdir()], ["outbox.jsonl"])
         bodies = json.dumps(self.load()["comments"][str(pull)])
-        self.assertEqual([bodies.count(f'\\"rev\\": \\"{r}\\", \\"decision') for r in revs], [1, 1, 1])
+        self.assertEqual([bodies.count(x) for x in (*(f'\\"rev\\": \\"{r}\\", \\"decision' for r in revs), "stale key", "same note")], [1, 1, 1, 1, 2])
         self.assertEqual([w for w in (*LEAKS, "memory/") if w in bodies + err], [])
 
 
