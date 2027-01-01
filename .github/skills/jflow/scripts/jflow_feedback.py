@@ -71,18 +71,14 @@ def save(hub, run, record):  # on the pull request, or on the issue before one e
 
 def local_events(hub, save=False):
     """The staged and queued events. A sync that stops part way has dropped what it sent from the outbox, and the
-    snapshot does not show it yet: queued.json keeps those bodies until the next stage, so a retry sees them."""
-    path, stage = hub.box.dir / "queued.json", (hub.box.dir / "snapshot.json").stat().st_mtime_ns
+    snapshot does not show it yet: this stage's queued file keeps those bodies, so a retry sees them."""
+    path = hub.box.dir / f"queued-{(hub.box.dir / 'snapshot.json').stat().st_mtime_ns}.json"
     now = [c["body"] for c in hub.box.comments([])]
-    try:
-        at, old = json.loads(path.read_text("utf-8"))
-    except (OSError, ValueError):
-        at, old = None, []
-    old = old if at == stage and hub.box.items() else []  # an emptied outbox was discarded, not sent
+    old = json.loads(path.read_text("utf-8")) if path.is_file() and hub.box.items() else []  # an empty outbox was discarded
     sent = next(k for k in range(len(old) + 1) if old[k:] == now[:len(old) - k])  # sync drops from the front
     bodies = old[:sent] + now
     if save:
-        path.write_text(json.dumps([stage, bodies]), "utf-8")
+        path.write_text(json.dumps(bodies), "utf-8")
     return hub.parse_raw_events(hub.snap["comments"] + [{"created_at": "9", "id": i, "body": b} for i, b in enumerate(bodies)])
 
 
@@ -109,12 +105,17 @@ def lookups(records, *steps):
             and (not steps or r.get("for_step") in steps) for e in r.get("entries", ())]
 
 
+def attempt(records, step):
+    """The attempt that a decision for step belongs to now, and the place it follows: a new spec or check starts afresh."""
+    spec, check = newest(records, "spec"), newest(records, "check")
+    n = sum(r.get("step") == "spec" for r in records) if step in ("spec", "build") else records[check]["n"] if check >= 0 else 0
+    return f"{step}-{n}", max(spec, check) if step == "check" else spec
+
+
 def decisions(records):
     """{(attempt, rev): (place, record)}, latest per key, since the newest spec and, for check, the newest check."""
-    spec, check = newest(records, "spec"), newest(records, "check")
-    return {(r["attempt"], r["rev"]): (i, r) for i, r in enumerate(records)
-            if r.get("step") == "retrieval" and r.get("status") == "feedback"
-            and i > (max(spec, check) if r["for_step"] == "check" else spec)}
+    return {(r["attempt"], r["rev"]): (i, r) for i, r in enumerate(records) if r.get("step") == "retrieval"
+            and r.get("status") == "feedback" and i > attempt(records, r["for_step"])[1]}
 
 
 def claim(made, rev):
@@ -124,18 +125,21 @@ def claim(made, rev):
     return i if r.get("decision") == "used" else -1
 
 
-def attempt(records, step):
-    """The step's attempt now, and the place its lookups follow: for check, any earlier check and the work it judges."""
-    spec, check = newest(records, "spec"), newest(records, "check")
-    if step in ("spec", "build"):  # a rerun of spec starts new attempts
-        return f"{step}-{sum(r.get('step') == 'spec' for r in records)}", spec
-    return (f"{step}-{records[check]['n'] if check >= 0 else 0}",
-            max(spec, check) if step == "fix" else newest(records[:max(check, 0)], "check", *WORK))
+def unanswered(records):
+    """Each (attempt, rev) that an ok lookup showed since the newest spec and that its own attempt has not decided on."""
+    told, out = {(r["attempt"], r["rev"]): i for i, r in enumerate(records) if r.get("status") == "feedback"}, []
+    for i, r in enumerate(records):
+        step, end = r.get("for_step"), next((j for j in range(i, len(records)) if records[j].get("step") in ("check", *WORK)), i)
+        past = records[:end + 1 if records[end].get("step") == step else i]  # spec and check look up before their record
+        name, since = attempt(past, step)
+        if newest(records, "spec") < len(past) and (step != "check" or newest(past, "check") > newest(past, *WORK)):
+            out += [(name, e["rev"]) for e in lookups([r]) if "rev" in e and told.get((name, e["rev"]), -1) <= since]
+    return list(dict.fromkeys(out))
 
 
 def reread(records, rev, claimed):
-    """True when this check's own lookup showed rev after the claim."""
-    start = max(claimed, attempt(records, "check")[1])
+    """True when this check's own lookup showed rev: after the claim, any earlier check and the work it judges."""
+    start = max(claimed, newest(records[:newest(records, "check")], "check", *WORK))
     return any(e.get("rev") == rev for e in lookups(records[start + 1:], "check"))
 
 
@@ -152,10 +156,8 @@ def pointer(value, repo, spec, receipts):
 
 def parse(a):
     """[(rev, decision, evidence)] from --decide in either form. A refusal never echoes a value."""
-    if a.rev is None and a.evidence is None:
-        items = [(*d.split(":", 2), None)[:3] for d in a.decide]
-    else:
-        items = [(a.rev, d, a.evidence) for d in a.decide] if len(a.decide) == 1 else [()]
+    one = (a.rev, a.evidence) != (None, None)  # with --rev a second --decide names the same revision: refused below
+    items = [(a.rev, d, a.evidence) if one else (*d.split(":", 2), None)[:3] for d in a.decide]
     if any(len(x) != 3 or not x[0] or x[1] not in DECISIONS for x in items) or len({x[0] for x in items}) < len(items):
         raise SystemExit("recall: give --decide REV:DECISION[:EVIDENCE] once per revision, or one --decide DECISION with"
                          f" --rev and --evidence. DECISION is {', '.join(DECISIONS)}")
@@ -196,8 +198,7 @@ def remind(a, repo, hub, run):
         records = Hub.records(local_events(hub) if hub.box.local else hub.events) if hub else load(None, run)[0]
         step, check = a.step if a.cmd == "record" else "check", newest(records, "check")
         due = step in ("build", "fix") if a.cmd == "record" else not (a.json or a.ask) and newest(records, *STEPS) == check >= 0
-        (name, start), made = attempt(records, step), decisions(records)
-        n = len({e["rev"] for e in lookups(records[start + 1:], step) if "rev" in e and (name, e["rev"]) not in made})
+        n = [name for name, _ in unanswered(records)].count(attempt(records, step)[0])
         if due and n and seats(hub.real if hub else repo, a.config).get("knowledge"):
             print(f"jflow: {n} recalled entr{'y has' if n == 1 else 'ies have'} no decision for {step}. Answer in one call, with"
                   f" --decide once per entry: jflow.py recall {shlex.quote(hub.slug if hub else a.slug)} --step {step} --decide"
@@ -211,7 +212,8 @@ def status(a, repo, hub, run):
     made, known = decisions(records), (load_map(map_path(repo, hub, a.slug)) or {"revs": {}})["revs"]
     out = []
     for rev, ref in dict.fromkeys((e.get("rev"), e.get("ref")) for e in lookups(records)):
-        for r in [r for (_, v), (_, r) in made.items() if v == rev] or [{}]:
+        silent = [{"attempt": name} for name, v in unanswered(records) if v == rev]  # one row per missing answer
+        for r in [r for (_, v), (_, r) in made.items() if v == rev] + silent or [{}]:
             out.append({"rev": rev, **known.get(rev, dict(dict.fromkeys(KEPT), ref=ref)), "attempt": r.get("attempt"),
                         "decision": r.get("decision"), "evidence": r.get("evidence"), "credit": 0,
                         "state": r.get("decision", "unknown") if rev in known else "unknown"})

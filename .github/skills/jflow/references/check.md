@@ -112,8 +112,7 @@ BLOCKED row lacks and stop: `next` and the human decide the rest, the check cap 
 Never plan how to unblock a row or argue for more checks. For UNREACHABLE, the human deletes the code or says what reaches it. With only
 WAITING rows left, say the gate is clear.
 After `record check`, before the commit, read `recall <slug> --status` and answer all entries your recall showed in one call:
-`recall <slug> --step check --decide REV:no_change|rejected_outdated|superseded|confirmed:E`, a `--decide` each. `no_change`: considered, work unchanged, or an unconfirmed `used` claim, maker right or not. `confirmed`: a claim whose effect is in the
-checked output and evidence E, awarding nothing.
+`recall <slug> --step check --decide REV:no_change|rejected_outdated|superseded|confirmed:E`, a `--decide` each. `no_change`: considered, work unchanged, or an unconfirmed `used` claim, maker right or not. `confirmed`: a claim whose effect is in the checked output and evidence E, awarding nothing.
 
 ## Issue and pull request mode
 

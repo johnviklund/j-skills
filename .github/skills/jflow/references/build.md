@@ -13,8 +13,7 @@ touches>"`: up to 1,500 tokens of lessons and memory pages, never research. Plan
 work, except for an **Ask first** item: write your approach in about ten lines under `## Approach`
 in `notes.md`, commit only that, and stop. `next` waits for a `Yes: approach` line, then sends
 `build` back to this session.
-Before `record`, answer all recalled entries (factory lessons, repo memory) in one call, a `--decide` each: `jflow.py recall <slug> --step build|fix --decide REV:no_change|rejected_outdated|superseded|used:E`. `no_change`: considered, work unchanged.
-`used` needs E: `row:N`, `check-N#D` or `commit:SHA`.
+Before `record`, answer all recalled entries (factory lessons, repo memory) in one call, a `--decide` each: `jflow.py recall <slug> --step build|fix --decide REV:no_change|rejected_outdated|superseded|used:E`. `no_change`: considered, work unchanged. `used` needs E: `row:N`, `check-N#D` or `commit:SHA`.
 
 Reuse or extend tests first, including on fixes. One case can cover several rows or bugs.
 Add a case only for a distinct uncovered failure. Show bugs fail then pass when feasible.
