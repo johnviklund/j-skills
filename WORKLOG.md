@@ -6,9 +6,10 @@ that; entries only point at commits. Cap: keep roughly the 15 most recent entrie
 oldest when appending would exceed that.
 
 ## 2027-01-01 · #79 · Answer every recalled entry in one call, and tell no change from no answer · claude-opus-5-6
-- `jflow.py recall --decide` repeats as `REV:DECISION[:EVIDENCE]`, checks every item before it writes, and skips what is already on record, also after an interrupted sync. `no_change` replaces `retrieved_only` and leaves an earlier `used` claim standing. `recall --status` shows each entry's layer and one `unknown` row per step attempt that gave no answer. `record build|fix` and a plain `next` after a check print one reminder line from the same list of missing answers.
-- Commits: e4a8b46, 5dc3737
-- jflow: 3 sessions · 1 fix rounds · 5 rows · 0 accepted · check clean · net code +60 · tests +80 · docs -1
+- `jflow.py recall --decide` repeats as `REV:DECISION[:EVIDENCE]`, checks every item before it writes, and skips what is already on record. `no_change` replaces `retrieved_only` and leaves an earlier `used` claim standing. `recall --status` shows each entry's layer and one `unknown` row per step attempt that gave no answer. `record build|fix` and a plain `next` after a check print one reminder line from the same list of missing answers.
+- Interrupted sync: before `sync` sends anything it saves the queued comments in `snapshot.json`, so local `show`, `next` and `recall` still see what was sent and a retry posts nothing twice. A missing, damaged or outdated snapshot stops a local command before it queues anything and names `stage`; it never stops `sync`. A finished sync leaves only the empty outbox.
+- Commits: e4a8b46, 5dc3737, 735be94
+- jflow: 5 rows · 0 accepted · net code +59 · tests +80 · docs +0
 
 ## 2026-12-30 · #62 · Record what each step did with a recalled lesson, as evidence that awards no credit · claude-opus-5-6
 - `jflow.py recall --decide` logs one decision per attempt and lesson revision, with a pointer to a Proof row, a defect or a commit. A check may record `confirmed` only after a maker's `used` claim and its own later lookup of that revision. `recall --status` shows the decisions and reports credit 0, `not_evaluated`: evaluating finished runs is johnviklund/hq#385. `record check` stores a SHA-256 fingerprint of the receipt's bytes, with CRLF read as LF and one final newline ignored. Public lookup records hold opaque IDs instead of refs, the query and the person; the map behind the IDs stays in `<git-common-dir>/jflow-recall/`.
