@@ -29,9 +29,9 @@ def add_args(sub):
     p.add_argument("slug", type=record_value)
     p.add_argument("--step", choices=tuple(BUDGETS))
     p.add_argument("--query", type=record_value)
-    p.add_argument("--decide", choices=feedback.DECISIONS, help="log what this step did with the lesson --rev names")
-    p.add_argument("--rev", help="with --decide: the lesson's rev from a lookup in this run")
-    p.add_argument("--evidence", help="with --decide: row:N, check-N#D or commit:SHA; used and confirmed need it")
+    p.add_argument("--decide", action="append", help="this step's answer, once per entry: REV:DECISION[:EVIDENCE]")
+    p.add_argument("--rev", help="with one --decide DECISION: the rev from a lookup in this run")
+    p.add_argument("--evidence", help="with --rev: row:N, check-N#D or commit:SHA; used and confirmed need it")
     p.add_argument("--status", action="store_true", help="print the decisions on each lesson; no credit is awarded")
     p.add_argument("--person", type=record_value, help="spec only: whose preferences to read")
     p.add_argument("--budget", type=int, help="the token budget, instead of the step's default")
@@ -88,8 +88,8 @@ def fit(entries, budget):
 
 def run(a, repo, slug_re):
     if ((a.query is not None) + bool(a.decide) + a.status != 1 or bool(a.step) == a.status
-            or bool(a.rev) != bool(a.decide) or a.evidence is not None and not a.decide):
-        raise SystemExit("recall: give --step with --query, --step with --decide and --rev, or --status alone")
+            or not a.decide and (a.rev, a.evidence) != (None, None)):
+        raise SystemExit("recall: give --step with --query, --step with --decide, or --status alone")
     for name in ("query", "person"):
         v = getattr(a, name)
         if v is not None and (v.splitlines() != [v] or not v.strip()):

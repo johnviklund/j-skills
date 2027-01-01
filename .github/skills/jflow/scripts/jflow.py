@@ -408,7 +408,7 @@ def main(argv=None):
     rec, summ, val, seat, nxt = map(sub.add_parser, ("record", "summary", "validate", "seat", "next"))
     for p in (rec, summ, val, nxt):
         p.add_argument("slug")
-    import jflow_gh, jflow_escaped, jflow_checklist, jflow_learn, jflow_recall, jflow_usage, jflow_suites
+    import jflow_gh, jflow_escaped, jflow_checklist, jflow_feedback, jflow_learn, jflow_recall, jflow_usage, jflow_suites
     jflow_usage.add_args(sub, rec)
     jflow_gh.add_args(sub, rec, summ, val)
     jflow_learn.add_args(sub)
@@ -458,13 +458,7 @@ def main(argv=None):
         if not hub and not (run / "spec.md").is_file():
             raise SystemExit(f"no {run / 'spec.md'}")
         entry = (jflow_learn if a.cmd == "learn" else jflow_usage).entry(a, hub.real if hub else repo, hub.head if hub else git(repo, "rev-parse", "HEAD"))
-        if hub:
-            hub.learn(entry)
-        else:
-            log = run / "run.jsonl"
-            cut = log.is_file() and log.read_bytes()[-1:] not in (b"", b"\n")  # keep the last record whole
-            with log.open("a", encoding="utf-8") as f:
-                f.write("\n" * cut + json.dumps(entry) + "\n")
+        jflow_feedback.save(hub, run, entry)
         print(json.dumps(entry))
         return 0
     if a.cmd == "checklist":
@@ -475,6 +469,7 @@ def main(argv=None):
         n = next_step(repo, run, a, hub)
         hub and hub.tidy(n)
         print(json.dumps(n) if a.json else n["blocker"] if a.ask and n["blocker"] else card(n))
+        jflow_feedback.remind(a, repo, hub, run)
         return 0
     pol = hub.done_policy if hub else done_policy(repo, getattr(a, "config", None)) if a.cmd in ("validate", "record") else None
     if a.cmd == "validate" and a.step == "done":
@@ -530,6 +525,7 @@ def main(argv=None):
     else:
         (run / "run.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept + [entry]), encoding="utf-8")
     print(line(entry["summary"]) if a.step == "done" else json.dumps(entry))
+    jflow_feedback.remind(a, repo, hub, run)
     return 0
 
 

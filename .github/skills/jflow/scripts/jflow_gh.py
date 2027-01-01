@@ -7,6 +7,7 @@ With JFLOW_GH_LOCAL=1 (jflow_local.py) it reads a snapshot that "stage" saved un
 Standard library, Python 3.9+.
 """
 import atexit
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -27,6 +28,7 @@ MARK = re.compile(r"<!-- jflow:(spec|accepted|notes|receipt|record) v1((?: [a-z]
 WRITE = ("admin", "maintain", "write")
 POSTS = {"spec": "spec", "check": "receipt", "accept": "accepted"}
 SHA = re.compile(r"[0-9a-f]{7,40}")
+QUEUED = 10 ** 12  # queued comments get ids from here on, far above GitHub's own
 
 
 def git(repo, *args, **kw):
@@ -156,10 +158,9 @@ class Hub:
         self.box = jflow_local.Box(real, self.ident)
         self.trust, self.me, self.snap, self.pr_open = {}, None, None, False
         if self.box.local:
-            self.snap = snap = self.box.snapshot()
+            self.snap = snap = self.staged()
             self.nwo, self.public, self.default = snap["nwo"], snap["public"], snap.get("default_branch")
             self.issue, self.pr, raw = snap["issue"], snap["pr"], snap["comments"]
-            raw = raw + self.box.comments(raw)
             self.pr = self.pr or (jflow_local.PENDING if self.box.pending_pr() else None)
         else:
             info = self.api("repos/" + (m[1] if m and m.re is URL else "{owner}/{repo}"))
@@ -180,13 +181,7 @@ class Hub:
                 raw += [c for c in self.api(f"repos/{self.nwo}/issues/{number}/comments?per_page=100")
                         if MARK.match((c.get("body") or "").replace("\r\n", "\n"))
                         and self.trusted((c.get("user") or {}).get("login"))]
-        self.raw, events = raw, []
-        for c in raw:
-            body = (c.get("body") or "").replace("\r\n", "\n")
-            mark = MARK.match(body)
-            attrs = dict(x.split("=", 1) for x in mark[2].split())
-            events.append((c["created_at"], c["id"], mark[1], attrs, body[mark.end():], body))
-        events.sort(key=lambda e: e[:2])
+        self.raw, events = raw, self.parse_raw_events(raw)
         nopr = (f"no linked pull request: open a draft PR from branch jflow/{self.issue or '<issue>'}"
                 f" with Closes #{self.issue or '<issue>'} in its body (jflow.py pr {self.slug} create)")
         # show, note, pr, stage, sync, learn, recall and usage need only the comments: no lock, branch or replay, so a merged
@@ -273,8 +268,26 @@ class Hub:
         if self.public and confirm_public_writes(a, self.real) and not a.confirmed:
             raise SystemExit(f"{self.nwo} is public: ask the human before this GitHub write, then pass --confirmed")
 
+    def staged(self):
+        """The snapshot, with the queued comments after the staged ones. sync saves this before it sends any: a retry then
+        still sees what an interrupted sync sent. Those are known by time and body, so a note queued again later counts."""
+        try:
+            snap = self.box.snapshot()
+            old, kept = ([c for c in snap["comments"] if (c["id"] >= QUEUED) == k] for k in (False, True))
+            new = [c for c in self.box.comments(old) if (c["created_at"], c["body"]) not in [(k["created_at"], k["body"]) for k in kept]]
+            if kept and not self.box.items():  # sent in full or discarded: only GitHub knows
+                raise KeyError
+        except (KeyError, TypeError):
+            raise SystemExit(f"no usable snapshot in {self.box.dir}: run jflow.py stage <slug> outside the step first")
+        return dict(snap, comments=old + kept + [dict(c, id=QUEUED + len(kept) + i) for i, c in enumerate(new)])
+
     def dispatch(self, a):
         """note, show, pr, stage or sync."""
+        if a.cmd == "sync" and self.box.items():
+            with contextlib.suppress(SystemExit):  # a missing or damaged snapshot stays as it is and stops no sync
+                text, tmp = json.dumps(self.staged()), self.box.dir / "snapshot.tmp"
+                tmp.write_text(text, "utf-8")
+                os.replace(tmp, self.box.dir / "snapshot.json")
         if a.cmd in ("pr", "stage", "sync"):
             return getattr(jflow_local, a.cmd)(self, a)
         return getattr(self, a.cmd)(a)
@@ -333,7 +346,7 @@ class Hub:
             if it.get("op") == "api" and str(it.get("path", "")).endswith("/comments"):
                 b = (it.get("body") or {}).get("body") or ""
                 if MARK.match(b.replace("\r\n", "\n")):
-                    raw.append({"created_at": max(it.get("at", ""), floor), "id": 10 ** 12 + i, "body": b})
+                    raw.append({"created_at": max(it.get("at", ""), floor), "id": QUEUED + i, "body": b})
         return self.parse_raw_events(raw)
 
     @staticmethod

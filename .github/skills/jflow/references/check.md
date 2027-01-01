@@ -38,8 +38,7 @@ to `done`. Reuse and extend `.jflow/<slug>/drive.py` for driven rows.
 
 Verdicts rest on this session, with one exception: when neither code nor `spec.md` changed since the
 last receipt (`## Accepted` aside), rerun only BLOCKED and WAITING rows, plus every `keep` row once
-`Live done:` is new (live steps change what they stand on). Carry other verdicts over as
-`carried from check-N`. An unrunnable row is BLOCKED even if a weaker check would pass.
+`Live done:` is new. Carry other verdicts over as `carried from check-N`. An unrunnable row is BLOCKED even if a weaker check would pass.
 
 ## 2. Attack
 
@@ -48,8 +47,8 @@ around it. Go for what no row varies: shapes the rows did not try, what runs ups
 begins, and what the output leaves a reader believing after filtering or defaulting. On a later
 check, attack only what changed since the last one.
 
-Run `python3 <skill>/scripts/jflow.py checklist <slug>`. It prints the repo's `RELIABILITY.md`
-items that this diff triggers. Do each item's check; a failed one is a defect like any other.
+Run `jflow.py checklist <slug>`. It prints the repo's `RELIABILITY.md`
+items this diff triggers. Do each check; a failed one is a defect like any other.
 
 Report a defect only with a concrete failing input, one the service, a user or a caller can send,
 and name how it arrives.
@@ -74,8 +73,7 @@ that need a future change to matter. No defects is a valid result.
 
 A **Maybe** is only a suspected defect with a named input you could neither run nor trace. It goes
 to the human; nobody fixes it. Never a Maybe: fix proposals, status notes, repeats of
-a Maybe from an earlier receipt, and reports of what a fix closed. Measured 2026-11-17: 381 Maybes
-in 111 checks, each a stop before done.
+a Maybe from an earlier receipt, and reports of what a fix closed.
 
 ## Write `receipts/check-N.md`
 
@@ -113,7 +111,8 @@ builder in one fix. BLOCKED and UNREACHABLE rows do not: no fix reaches them. Na
 BLOCKED row lacks and stop: `next` and the human decide the rest, the check cap too.
 Never plan how to unblock a row or argue for more checks. For UNREACHABLE, the human deletes the code or says what reaches it. With only
 WAITING rows left, say the gate is clear.
-Optional, after `record check`, before the commit: if your own recall showed a lesson `recall --status` lists as `used` and its effect is in the checked output and evidence E, `recall <slug> --step check --decide confirmed --rev R --evidence E` records evidence, awarding nothing.
+After `record check`, before the commit, read `recall <slug> --status` and answer all entries your recall showed in one call:
+`recall <slug> --step check --decide REV:no_change|rejected_outdated|superseded|confirmed:E`, a `--decide` each. `no_change`: considered, work unchanged, or an unconfirmed `used` claim, maker right or not. `confirmed`: a claim whose effect is in the checked output and evidence E, awarding nothing.
 
 ## Issue and pull request mode
 

@@ -52,8 +52,8 @@ comment's first line, the marker, so never post a jflow comment by hand:
   its `retrieval` record like a learning, and without an issue yet it warns and only prints. For
   spec, the person defaults to the issue's first assignee, which `stage` saves. `show` lists
   lookups under `run.jsonl`; `show --spec` does not.
-- `jflow.py recall <slug> --step S --decide used|rejected_outdated|superseded|retrieved_only|confirmed --rev R [--evidence E]` posts one optional decision on a lesson revision from this run's lookups: spec after `record spec`, check after `record check`. `used` and `confirmed` need `row:N`, `check-N#D` or `commit:SHA`.
-- `jflow.py recall <slug> --status [--json]` posts nothing: it prints each decision as recorded evidence. No credit is evaluated or awarded. Records hold only opaque IDs; what they stand for stays in `<git-common-dir>/jflow-recall/`, and without that file they read as `unknown`.
+- `jflow.py recall <slug> --step S --decide REV:no_change|rejected_outdated|superseded|used:E|confirmed:E`, with `--decide` once per entry, posts one decision on each recalled entry from this run's lookups: spec after `record spec`, check after `record check`. `no_change` means considered, did not change the work. `used` and `confirmed` need E: `row:N`, `check-N#D` or `commit:SHA`. One refused item posts nothing, and a retry posts only what is missing. `--decide DECISION --rev R [--evidence E]` still posts one.
+- `jflow.py recall <slug> --status [--json]` posts nothing: it prints each entry's layer and decision as recorded evidence. Each step attempt that was shown an entry and gave no decision has its own `unknown` row, which does not mean unused. `record build|fix`, and a plain `next` after a check, print one stderr line while entries lack a decision. No credit is evaluated or awarded. Records hold only opaque IDs; what they stand for stays in `<git-common-dir>/jflow-recall/`, and without that file they read as `unknown`.
 - `jflow.py usage <slug> --step S` posts a `step: "usage"` record like a learning: on the pull
   request, or on the issue before one exists. [Usage](#usage) lists its options. `show` lists usage
   under `run.jsonl`; `show --spec` does not.
@@ -158,14 +158,15 @@ plain slug. The handshake has three parts:
 2. The step runs with `JFLOW_GH_LOCAL=1`. `show`, `next`, `validate`, `summary`, `checklist`,
    `note`, `record`, `learn`, `recall`, `usage` and `pr` read the snapshot plus the queued writes, append new writes to
    `outbox.jsonl`, and never run `gh` or `git push`. A `pr create` counts as the linked pull
-   request until GitHub numbers it. Without a snapshot they stop and name `stage`. Under
+   request until GitHub numbers it. Without a usable snapshot they stop, queue nothing and name `stage`. Under
    `JFLOW_GH_LOCAL=1`, `note` refuses wait-point `Yes:` directives and `record spec` is refused.
 3. After the step, the host runs `jflow.py sync <slug>` with live access (optionally passing
    `--expected-sha`, `--expected-branch`, `--expected-nwo`, `--expected-issue`,
    `--expected-remote-sha`, and `--allow-pushed-sha` from host-side provenance). It validates the
    checkout, explicit commit SHA, remote ref and candidate-tree proof before sending any queued
    write, pushes `<sha>:refs/heads/jflow/<issue>` after a `gitleaks` scan, and drops each item once
-   GitHub has it so retries send only the rest. When the host sets `JFLOW_TRUSTED_DECISIONS` outside
+   GitHub has it so retries send only the rest. Before the first write it saves the queued comments in
+   `snapshot.json`, so a local retry also sees what an interrupted sync sent. When the host sets `JFLOW_TRUSTED_DECISIONS` outside
    `JFLOW_GH_LOCAL=1`, `jflow.py next` honors only decisions bound in that trusted ledger.
 
 `stage` and `sync` refuse to run under `JFLOW_GH_LOCAL=1`. Without it, `next` and `stage` refuse

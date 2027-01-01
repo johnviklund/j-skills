@@ -5,6 +5,12 @@ Not a source of truth and not an archive — canonical docs and the git history 
 that; entries only point at commits. Cap: keep roughly the 15 most recent entries; delete the
 oldest when appending would exceed that.
 
+## 2027-01-01 · #79 · Answer every recalled entry in one call, and tell no change from no answer · claude-opus-5-6
+- `jflow.py recall --decide` repeats as `REV:DECISION[:EVIDENCE]`, checks every item before it writes, and skips what is already on record. `no_change` replaces `retrieved_only` and leaves an earlier `used` claim standing. `recall --status` shows each entry's layer and one `unknown` row per step attempt that gave no answer. `record build|fix` and a plain `next` after a check print one reminder line from the same list of missing answers.
+- Interrupted sync: before `sync` sends anything it saves the queued comments in `snapshot.json`, so local `show`, `next` and `recall` still see what was sent and a retry posts nothing twice. A missing, damaged or outdated snapshot stops a local command before it queues anything and names `stage`; it never stops `sync`. A finished sync leaves only the empty outbox.
+- Commits: e4a8b46, 5dc3737, 735be94
+- jflow: 5 rows · 0 accepted · net code +59 · tests +80 · docs +0
+
 ## 2026-12-30 · #62 · Record what each step did with a recalled lesson, as evidence that awards no credit · claude-opus-5-6
 - `jflow.py recall --decide` logs one decision per attempt and lesson revision, with a pointer to a Proof row, a defect or a commit. A check may record `confirmed` only after a maker's `used` claim and its own later lookup of that revision. `recall --status` shows the decisions and reports credit 0, `not_evaluated`: evaluating finished runs is johnviklund/hq#385. `record check` stores a SHA-256 fingerprint of the receipt's bytes, with CRLF read as LF and one final newline ignored. Public lookup records hold opaque IDs instead of refs, the query and the person; the map behind the IDs stays in `<git-common-dir>/jflow-recall/`.
 - Commits: 7d95776, ca92ead, 67e7c85, 81667c7, 231107e, ea481b9, 011dd72
@@ -74,8 +80,3 @@ oldest when appending would exceed that.
 - New `jflow.py learn <slug> --event fix|accepted|correction|inline` writes one `step: "learning"` record of at most 1 KB with the symptom, cause and fix. File mode appends it to `run.jsonl`. GitHub mode posts it as a `jflow:record` comment, on the issue before a pull request exists, and queues it under `JFLOW_GH_LOCAL=1`. `record fix` warns when no learning follows the newest check. jflow.py parse errors no longer echo secret-like values. The build, done and github references say when to save one; a clean run needs none. The goal is to save lessons when they happen, so nothing has to re-read session transcripts to find them. Reading the records in the brain repo is a follow-up.
 - Commits: 0d34272 6fb96d0 and this done commit
 - jflow: 4 sessions · 1 fix rounds · 7 rows · 0 accepted · check 3 defects · net code +82 · tests +183 · docs +20
-
-## 2026-12-01 · #35 checkup-github-mode-todos · checkup routes follow-ups to `todo` Backlog issues in GitHub mode · claude-opus-5-5
-- `skill-trials.py` gains `--github` and reads `jflow.mode` of the first evidence repo, printing `removal candidate → todo Backlog issue` in GitHub mode. The memory, seats, workspace and report references split file mode from GitHub mode: pending tickets are checked with read-only `gh issue view`, pay-down items become `todo` issues, and `TODO.md` checks are skipped. This finishes the one-queue move #29 started. File mode keeps `TODO.md`.
-- Commits: 4364657 and this done commit
-- jflow: 3 sessions · 0 fix rounds · 8 rows · 0 accepted · check clean · net code +14 · tests +25 · docs +10
