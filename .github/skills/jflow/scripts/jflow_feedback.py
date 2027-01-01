@@ -1,4 +1,4 @@
-"""jflow.py recall --decide and --status: what each step did with a recalled lesson.
+"""jflow.py recall --decide and --status: what each step did with each recalled lesson or memory page.
 
 Records hold opaque IDs; the key and what each ID stands for stay in <git-common-dir>/jflow-recall/.
 Decisions are recorded evidence for a later evaluation: nothing here evaluates or awards credit. Python 3.9+.
@@ -9,15 +9,17 @@ import hmac
 import json
 import os
 import re
+import shlex
 import sys
 import tempfile
 from pathlib import Path
 
 import jflow_safety as safety
 from jflow_gh import Hub, git
+from jflow_seats import STEPS, seats
 
-DECISIONS = ("used", "rejected_outdated", "superseded", "retrieved_only", "confirmed")
-NOTE = "retrieved_only and unknown mean that no use was reported, never that a lesson went unused"
+DECISIONS = ("no_change", "used", "rejected_outdated", "superseded", "confirmed")  # no_change: considered, work unchanged
+NOTE = "no_change is an answer, unknown a missing one: both mean that no use was reported, never that a lesson went unused"
 KEPT = {"ref": str, "kind": str, "layer": str, "cut": bool}  # what the local map holds for each revision
 WORK = ("spec", "build", "fix")  # a check recorded before the newest of these judged older work
 
@@ -59,17 +61,35 @@ def mint(path, shown):
 
 def save(hub, run, record):  # on the pull request, or on the issue before one exists
     if hub:
-        return hub.learn(record)
+        hub.learn(record)
+        return hub.box.local and local_events(hub, save=True)
     run.mkdir(parents=True, exist_ok=True)
     with (run / "run.jsonl").open("a+", encoding="utf-8") as f:
         f.seek(0)
         f.write("\n" * (f.read()[-1:] not in ("", "\n")) + json.dumps(record) + "\n")  # keep the last record whole
 
 
+def local_events(hub, save=False):
+    """The staged and queued events. A sync that stops part way has dropped what it sent from the outbox, and the
+    snapshot does not show it yet: queued.json keeps those bodies until the next stage, so a retry sees them."""
+    path, stage = hub.box.dir / "queued.json", (hub.box.dir / "snapshot.json").stat().st_mtime_ns
+    now = [c["body"] for c in hub.box.comments([])]
+    try:
+        at, old = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        at, old = None, []
+    old = old if at == stage and hub.box.items() else []  # an emptied outbox was discarded, not sent
+    sent = next(k for k in range(len(old) + 1) if old[k:] == now[:len(old) - k])  # sync drops from the front
+    bodies = old[:sent] + now
+    if save:
+        path.write_text(json.dumps([stage, bodies]), "utf-8")
+    return hub.parse_raw_events(hub.snap["comments"] + [{"created_at": "9", "id": i, "body": b} for i, b in enumerate(bodies)])
+
+
 def load(hub, run):
     """The run's records, spec and receipts by number."""
     if hub:
-        events = hub.current_events()
+        events = local_events(hub) if hub.box.local else hub.current_events(hub.box.items())
         return (Hub.records(events), ([e[4] for e in events if e[2] == "spec"] or [""])[-1],
                 {e[3].get("n"): e[4] for e in events if e[2] == "receipt"})
     log, spec = run / "run.jsonl", run / "spec.md"
@@ -98,14 +118,24 @@ def decisions(records):
 
 
 def claim(made, rev):
-    """The place of the makers' latest decision on rev when it is used, else -1."""
-    i, r = max((x for (_, v), x in made.items() if v == rev and x[1]["for_step"] != "check"), default=(-1, {}))
+    """The place of the makers' latest decision on rev when it is used, else -1. no_change leaves an earlier claim."""
+    i, r = max((x for (_, v), x in made.items() if v == rev and x[1]["for_step"] != "check"
+                and x[1]["decision"] != "no_change"), default=(-1, {}))
     return i if r.get("decision") == "used" else -1
 
 
+def attempt(records, step):
+    """The step's attempt now, and the place its lookups follow: for check, any earlier check and the work it judges."""
+    spec, check = newest(records, "spec"), newest(records, "check")
+    if step in ("spec", "build"):  # a rerun of spec starts new attempts
+        return f"{step}-{sum(r.get('step') == 'spec' for r in records)}", spec
+    return (f"{step}-{records[check]['n'] if check >= 0 else 0}",
+            max(spec, check) if step == "fix" else newest(records[:max(check, 0)], "check", *WORK))
+
+
 def reread(records, rev, claimed):
-    """True when this check's own lookup showed rev: after the claim, any earlier check and the work it judges."""
-    start = max(claimed, newest(records[:newest(records, "check")], "check", *WORK))
+    """True when this check's own lookup showed rev after the claim."""
+    start = max(claimed, attempt(records, "check")[1])
     return any(e.get("rev") == rev for e in lookups(records[start + 1:], "check"))
 
 
@@ -120,28 +150,60 @@ def pointer(value, repo, spec, receipts):
     return f"commit:{sha}" if sha and base and sha in git(repo, "rev-list", f"{base}..HEAD").split() else None
 
 
+def parse(a):
+    """[(rev, decision, evidence)] from --decide in either form. A refusal never echoes a value."""
+    if a.rev is None and a.evidence is None:
+        items = [(*d.split(":", 2), None)[:3] for d in a.decide]
+    else:
+        items = [(a.rev, d, a.evidence) for d in a.decide] if len(a.decide) == 1 else [()]
+    if any(len(x) != 3 or not x[0] or x[1] not in DECISIONS for x in items) or len({x[0] for x in items}) < len(items):
+        raise SystemExit("recall: give --decide REV:DECISION[:EVIDENCE] once per revision, or one --decide DECISION with"
+                         f" --rev and --evidence. DECISION is {', '.join(DECISIONS)}")
+    return items
+
+
 def decide(a, repo, hub, run):
-    records, spec, receipts = load(hub, run)
-    made, check = decisions(records), newest(records, "check")
-    if a.rev not in {e["rev"] for e in lookups(records) if "rev" in e}:  # never echo a refused value
-        raise SystemExit("recall: --rev names no lesson that a lookup in this run showed")
-    if a.step == "check" and check <= newest(records, *WORK):
+    items, (records, spec, receipts) = parse(a), load(hub, run)
+    made, shown = decisions(records), {e["rev"] for e in lookups(records) if "rev" in e}
+    if a.step == "check" and newest(records, "check") <= newest(records, *WORK):
         raise SystemExit("recall: a check decision needs a check record first: run record check")
-    evidence = a.evidence and pointer(a.evidence, repo, spec, receipts)
-    if not evidence and (a.evidence is not None or a.decide in ("used", "confirmed")):
-        raise SystemExit("recall: --evidence must name this run's row:N, check-N#D or commit:SHA after Base")
-    claimed = claim(made, a.rev)
-    if a.decide == "confirmed" and not (a.step == "check" and claimed >= 0 and reread(records, a.rev, claimed)):
-        raise SystemExit("recall: confirmed needs --step check, a maker's used claim, then this check's lookup of --rev")
-    specs = sum(r.get("step") == "spec" for r in records)  # a rerun of spec starts new attempts
-    n = specs if a.step in ("spec", "build") else records[check]["n"] if check >= 0 else 0
-    record = {"v": 1, "step": "retrieval", "status": "feedback", "for_step": a.step, "attempt": f"{a.step}-{n}",
-              "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "sha": git(repo, "rev-parse", "HEAD"),
-              "rev": a.rev, "decision": a.decide, "evidence": evidence, "entries": []}
-    _, old = made.get((record["attempt"], a.rev), (-1, {}))
-    if (old.get("decision"), old.get("evidence")) != (a.decide, evidence):  # else a retry: already on record
-        save(hub, run, record)
-    print(json.dumps(record))
+    out = []
+    for i, (rev, decision, evidence) in enumerate(items, 1):  # every item passes before any is saved
+        if rev not in shown:
+            raise SystemExit(f"recall: item {i}: --rev names no entry that a lookup in this run showed")
+        pointed = evidence and pointer(evidence, repo, spec, receipts)
+        if not pointed and (evidence is not None or decision in ("used", "confirmed")):
+            raise SystemExit(f"recall: item {i}: --evidence must name this run's row:N, check-N#D or commit:SHA after Base")
+        claimed = claim(made, rev)
+        if decision == "confirmed" and not (a.step == "check" and claimed >= 0 and reread(records, rev, claimed)):
+            raise SystemExit(f"recall: item {i}: confirmed needs --step check, a maker's used claim, then this check's lookup")
+        record = {"v": 1, "step": "retrieval", "status": "feedback", "for_step": a.step, "attempt": attempt(records, a.step)[0],
+                  "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "sha": git(repo, "rev-parse", "HEAD"),
+                  "rev": rev, "decision": decision, "evidence": pointed, "entries": []}
+        _, old = made.get((record["attempt"], rev), (-1, {}))
+        out.append((record, (old.get("decision"), old.get("evidence")) != (decision, pointed)))  # else a retry: on record
+    if hub and not hub.box.local and hub.box.items() and any(new for _, new in out):  # sync would post the older ones later
+        raise SystemExit("recall: unsynced jflow writes: run jflow.py sync first")
+    for record, new in out:
+        new and save(hub, run, record)
+        print(json.dumps(record))
+
+
+def remind(a, repo, hub, run):
+    """One stderr line at record build or fix, and at a plain next after a check, while an entry that the step's lookups
+    showed has no decision. It never fails the command."""
+    try:
+        records = Hub.records(local_events(hub) if hub.box.local else hub.events) if hub else load(None, run)[0]
+        step, check = a.step if a.cmd == "record" else "check", newest(records, "check")
+        due = step in ("build", "fix") if a.cmd == "record" else not (a.json or a.ask) and newest(records, *STEPS) == check >= 0
+        (name, start), made = attempt(records, step), decisions(records)
+        n = len({e["rev"] for e in lookups(records[start + 1:], step) if "rev" in e and (name, e["rev"]) not in made})
+        if due and n and seats(hub.real if hub else repo, a.config).get("knowledge"):
+            print(f"jflow: {n} recalled entr{'y has' if n == 1 else 'ies have'} no decision for {step}. Answer in one call, with"
+                  f" --decide once per entry: jflow.py recall {shlex.quote(hub.slug if hub else a.slug)} --step {step} --decide"
+                  f" 'REV:no_change|rejected_outdated|superseded|{'confirmed' if step == 'check' else 'used'}:E'", file=sys.stderr)
+    except (Exception, SystemExit):
+        pass
 
 
 def status(a, repo, hub, run):
@@ -152,10 +214,10 @@ def status(a, repo, hub, run):
         for r in [r for (_, v), (_, r) in made.items() if v == rev] or [{}]:
             out.append({"rev": rev, **known.get(rev, dict(dict.fromkeys(KEPT), ref=ref)), "attempt": r.get("attempt"),
                         "decision": r.get("decision"), "evidence": r.get("evidence"), "credit": 0,
-                        "state": r.get("decision", "retrieved_only") if rev in known else "unknown"})
+                        "state": r.get("decision", "unknown") if rev in known else "unknown"})
     if a.json:
         return print(json.dumps({"slug": a.slug, "credit": 0, "credit_status": "not_evaluated", "note": NOTE, "lessons": out}))
     print(f"Lesson feedback for {a.slug}: no credit is evaluated or awarded. {NOTE}.")
     for x in out:
         end = "recorded evidence, no credit awarded" if x["decision"] == "confirmed" else None
-        print(" · ".join(filter(None, dict.fromkeys((x["rev"], x["ref"], x["attempt"], x["state"], x["evidence"], end)))))
+        print(" · ".join(filter(None, dict.fromkeys((x["rev"], x["layer"], x["ref"], x["attempt"], x["state"], x["evidence"], end)))))

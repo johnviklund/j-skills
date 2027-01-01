@@ -52,6 +52,7 @@ def config(path, knowledge):
 PRIVATE = {"ref": "/srv/zed/notes/zebra.md", "kind": "lesson", "layer": "zed-vault", "title": "Zebra title",
            "text": "Zebra text " * 40, "rev": "forged", "cut": "forged"}
 PUBLIC = {"ref": "docs/a.md", "kind": "lesson", "layer": "repo", "title": "A", "text": "plain " * 100}
+MEMORY = {"ref": "memory/m.md", "kind": "memory", "layer": "repo", "title": "M", "text": "plain"}
 LEAKS = ("ebra", "zed", "forged", "docs/a.md", "plain plain", "qqq", "ppp")
 
 
@@ -251,7 +252,7 @@ class FileMode(unittest.TestCase):
             serve(self.repo, dict(PUBLIC, **change))
             seen.update(self.look())
         self.assertRegex(" ".join(seen), r"^(lrev-[0-9a-f]{16} ?){5}$")
-        self.assertEqual({x["state"] for x in self.lessons()}, {"retrieved_only"})
+        self.assertEqual({x["state"] for x in self.lessons()}, {"unknown"})
         for step, what, *evidence in (("check", "used", "row:1"), ("build", "used"), ("build", "confirmed", "row:1")):
             self.decide(step, what, whole, *evidence, ok=False)  # the first has no check record yet
         self.receipt(1, "BROKEN", "- 1. app.py: input -> crash -> ok. Evidence: run, boom")
@@ -266,7 +267,7 @@ class FileMode(unittest.TestCase):
         self.assertEqual([(r["step"], r["attempt"], r["evidence"], r["entries"]) for r in self.log() if "rev" in r],
                          [("retrieval", "build-0", e, []) for e in ("row:1", "check-1#1", "commit:" + head)])
         self.assertIn("never that a lesson went unused", self.main("recall", "demo", "--status")[0])
-        for step, what in (("fix", "superseded"), ("build", "rejected_outdated"), ("build", "retrieved_only")):
+        for step, what in (("fix", "superseded"), ("build", "rejected_outdated"), ("build", "no_change")):
             self.decide(step, what, whole)
             self.assertIn((step, what), [(str(x["attempt"])[:-2], x["state"]) for x in self.lessons()])
         text = (log := self.run_dir / "run.jsonl").read_text()
@@ -287,11 +288,61 @@ class FileMode(unittest.TestCase):
             path.chmod(0o600)
             self.assertEqual(path.read_text(), text)
 
+    def test_batch_decisions_layer_status_and_reminders(self):  # rows 1 and 3 of #79
+        config(self.repo / ".jflow/config.json", serve(self.repo, dict(PUBLIC, layer="factory"), MEMORY, PRIVATE))
+        (self.run_dir / "receipts/.keep").touch()
+        lesson, page, private = self.look()
+        self.commit("build")
+        good, log = f"{lesson}:used:row:1", self.run_dir / "run.jsonl"
+
+        def batch(step, *items, ok=True):
+            before, flags = log.read_text(), [x for i in items for x in (i.split("=") if i[:2] == "--" else ("--decide", i))]
+            out, err = self.main("recall", "demo", "--step", step, *flags, ok=ok)
+            self.assertEqual(len(out.splitlines()), ok * len(items))
+            self.assertTrue(ok or log.read_text() == before and not re.search("lrev-|zebra", err), err)
+
+        def nudges(count, step, *args):
+            err = self.main(*args)[1]  # ends with the exit code
+            self.assertRegex(err, rf"^jflow: {count} recalled entr[^\n]* demo --step {step} --decide 'REV:no_change\|[^\n]*\n0$" if count else "^0$")
+            self.assertNotRegex(err, "lrev-|memory/|ebra|zed")
+
+        nudges(3, "build", "record", "demo", "build", *tlearn.MODEL)
+        for bad in (["zebra"], [page], [f"{lesson}:no_change"], ["zebra:no_change"], [f"{page}:used"], [f"{page}:used:"],
+                    [f"{page}:no_change:zebra"], [f"{page}:confirmed:row:1"], [f"{page}:retrieved_only"], ["--rev=" + page]):
+            with self.subTest(bad=bad):
+                batch("build", good, *bad, ok=False)
+        batch("build", good)  # a partly posted batch, then the whole one twice
+        nudges(2, "build", "record", "demo", "build", *tlearn.MODEL)
+        for _ in range(2):
+            batch("build", good, f"{page}:no_change", f"{private}:superseded")
+        self.assertEqual([(r["attempt"], r["rev"], r["decision"]) for r in self.log() if "rev" in r],
+                         [("build-0", *x) for x in ((lesson, "used"), (page, "no_change"), (private, "superseded"))])
+        nudges(0, "build", "record", "demo", "build", *tlearn.MODEL)
+        self.look("check")
+        self.receipt(1, "PROVED", "- none")
+        nudges(0, "check", "record", "demo", "check", *tlearn.MODEL)
+        nudges(3, "check", "next", "demo")
+        for quiet in (["--json"], ["--ask"], ["--config", config(self.repo.parent / "off.json", None)]):
+            nudges(0, "check", "next", "demo", *quiet)
+        with mock.patch("jflow_feedback.attempt", side_effect=RuntimeError):
+            nudges(0, "check", "next", "demo")
+        batch("check", f"{lesson}:confirmed:row:1", f"{page}:rejected_outdated")
+        self.assertEqual([(x["layer"], x["state"]) for x in self.lessons()], [
+            ("factory", "used"), ("factory", "confirmed"), ("repo", "no_change"), ("repo", "rejected_outdated"), ("zed-vault", "superseded")])
+        self.assertIn(f"{page} · repo · memory/m.md · build-0 · no_change\n", self.main("recall", "demo", "--status")[0])
+        nudges(1, "check", "next", "demo")
+        batch("check", f"{private}:no_change")
+        nudges(0, "check", "next", "demo")
+        self.look("fix")
+        self.main("learn", "demo", "--event", "fix", *tlearn.LESSON)
+        nudges(3, "fix", "record", "demo", "fix", *tlearn.MODEL)
+
     # Row 2 of #62. Each letter is one command, run in order from a fresh build commit.
     def test_a_confirmation_needs_its_own_lookup_and_awards_nothing(self):
         head, rev, other = self.begin()
         receipt, log = self.run_dir / "receipts/check-1.md", self.run_dir / "run.jsonl"
-        says = {"U": ("build", "used"), "u": ("check", "used"), "r": ("check", "retrieved_only")}
+        says = {"U": ("build", "used"), "u": ("check", "used"), "r": ("check", "no_change"),
+                "n": ("build", "no_change"), "f": ("fix", "no_change"), "s": ("fix", "superseded")}
         steps = {"S": "spec", "F": "fix", "D": "done", "1": "check", "2": "check", "b": "check"}
 
         def act(op):
@@ -304,7 +355,7 @@ class FileMode(unittest.TestCase):
                 self.receipt(1 + (op == "2"), *found)
             if op in steps:
                 self.main("record", "demo", steps[op], *tlearn.MODEL)
-            elif op in "UurKxo":  # x and o are refused, and o names another lesson
+            elif op in "UurnfsKxo":  # x and o are refused, and o names another lesson
                 self.decide(*says.get(op, ("check", "confirmed")), other if op == "o" else rev, evidence, ok=op not in "xo")
             else:  # z leaves an older check record
                 {"L": lambda: self.look("check", "--budget", "200"),
@@ -312,8 +363,9 @@ class FileMode(unittest.TestCase):
                  "z": lambda: log.write_text(re.sub(r', "receipt_sha256": "[0-9a-f]{64}"', "", log.read_text()))}[op]()
 
         for states, runs in (
-                ("used", "UL1ND UL1K2 U1x LU1x UL12x UL1o 1uLx U1LF1x U1LF2x U1FLx UL1SULx"), ("retrieved_only", "UL1KS USL1x"),
-                ("used retrieved_only", "UL1Kr"), ("used confirmed", "cUL1K bUL2K UL1K UL1zKND UL1KND")):
+                ("used", "UL1ND UL1K2 U1x LU1x UL12x UL1o 1uLx U1LF1x U1LF2x U1FLx UL1SULx"), ("unknown", "UL1KS USL1x"),
+                ("no_change", "UnL1x"), ("used no_change confirmed", "UfL1K"), ("used superseded", "UsL1x"),
+                ("used no_change", "UL1Kr"), ("used confirmed", "cUL1K bUL2K UL1K UL1zKND UL1KND")):
             for ops in runs.split():
                 evidence = {"c": "commit:" + head, "b": "check-1#1"}.get(ops[0], "row:1")
                 with self.subTest(ops=ops):
@@ -414,6 +466,29 @@ class GitHub(unittest.TestCase):
             shown = view(self, lambda *form: self.ok("recall", url, "--status", *form, local=now))
             self.assertEqual([x["state"] for x in shown], ["used", "confirmed"])
         self.assertEqual([w for w in LEAKS if w in json.dumps(self.load()["comments"]) + before], [])
+
+    def test_staged_batch_decisions_sync_once_and_remind_neutrally(self):  # rows 2 and 3 of #79
+        pull = self.pr_open()
+        self.ok("stage", "#32")
+        know = ("--config", config(self.tmp / "k.json", serve(self.tmp, dict(PUBLIC, layer="factory"), MEMORY, PRIVATE)))
+        revs = [e["rev"] for e in json.loads(self.ok("recall", "#32", "--step", "build", "--query", "qqq", "--json", *know, local=True))["entries"]]
+        batch = ["recall", "#32", "--step", "build"]
+        for rev, what in zip(revs, ("used:row:1", "no_change", "superseded")):
+            batch += ["--decide", f"{rev}:{what}"]
+        build = ("record", "#32", "build", *tlearn.MODEL, *know)
+        err = self.run_jflow(*build, local=True).stderr
+        self.assertRegex(err, r"^jflow: 3 recalled entries [^\n]* '#32' --step build --decide 'REV:no_change\|[^\n]*\n$")
+        self.ok(*batch, local=True)
+        for fault in ("fail_post", "lose_post"):  # the sync stops inside the batch, then the step or a live session retries
+            self.save(dict({k: v for k, v in self.load().items() if k != "fail_post"}, posts=0, **{fault: 4 if fault == "fail_post" else 1}))
+            self.fails("sync", "#32")
+            for local in (True, False):
+                self.assertEqual(len(self.ok(*batch, local=local).splitlines()), 3)
+                self.assertEqual(self.run_jflow(*build, local=True).stderr, "")
+        self.ok("sync", "#32")
+        bodies = json.dumps(self.load()["comments"][str(pull)])
+        self.assertEqual([bodies.count(f'\\"rev\\": \\"{r}\\", \\"decision') for r in revs], [1, 1, 1])
+        self.assertEqual([w for w in (*LEAKS, "memory/") if w in bodies + err], [])
 
 
 if __name__ == "__main__":

@@ -13,7 +13,8 @@ touches>"`: up to 1,500 tokens of lessons and memory pages, never research. Plan
 work, except for an **Ask first** item: write your approach in about ten lines under `## Approach`
 in `notes.md`, commit only that, and stop. `next` waits for a `Yes: approach` line, then sends
 `build` back to this session.
-Optional: log what a recalled lesson did with `jflow.py recall <slug> --step build|fix --decide used|rejected_outdated|superseded --rev R --evidence row:N|check-N#D|commit:SHA`.
+Before `record`, answer all recalled entries (factory lessons, repo memory) in one call, a `--decide` each: `jflow.py recall <slug> --step build|fix --decide REV:no_change|rejected_outdated|superseded|used:E`. `no_change`: considered, work unchanged.
+`used` needs E: `row:N`, `check-N#D` or `commit:SHA`.
 
 Reuse or extend tests first, including on fixes. One case can cover several rows or bugs.
 Add a case only for a distinct uncovered failure. Show bugs fail then pass when feasible.
@@ -65,8 +66,8 @@ Print the closing card.
 
 Recall as in Build ([restricted.md](restricted.md)).
 A receipt comes back with BROKEN rows or defects. With `knowledge` configured, first run
-`jflow.py recall <slug> --step fix --query "<the defect in a few words>"`, same scope as build. Fix the cause, in one design when several
-items share it. Rerun the failing row or input and Build's fast static checks.
+`jflow.py recall <slug> --step fix --query "<the defect in a few words>"`, same scope as build; answer as in Build.
+Fix the cause, in one design when several items share it. Rerun the failing row or input and Build's fast static checks.
 When the input does not fail, answer with the
 command and its output and leave the code as it is. For each defect you resolved, save its lesson
 with `jflow.py learn <slug> --event fix --symptom S --cause C --fix F --ref check-N#D`: one line each,

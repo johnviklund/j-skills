@@ -52,8 +52,8 @@ comment's first line, the marker, so never post a jflow comment by hand:
   its `retrieval` record like a learning, and without an issue yet it warns and only prints. For
   spec, the person defaults to the issue's first assignee, which `stage` saves. `show` lists
   lookups under `run.jsonl`; `show --spec` does not.
-- `jflow.py recall <slug> --step S --decide used|rejected_outdated|superseded|retrieved_only|confirmed --rev R [--evidence E]` posts one optional decision on a lesson revision from this run's lookups: spec after `record spec`, check after `record check`. `used` and `confirmed` need `row:N`, `check-N#D` or `commit:SHA`.
-- `jflow.py recall <slug> --status [--json]` posts nothing: it prints each decision as recorded evidence. No credit is evaluated or awarded. Records hold only opaque IDs; what they stand for stays in `<git-common-dir>/jflow-recall/`, and without that file they read as `unknown`.
+- `jflow.py recall <slug> --step S --decide REV:no_change|rejected_outdated|superseded|used:E|confirmed:E`, with `--decide` once per entry, posts one decision on each recalled entry from this run's lookups: spec after `record spec`, check after `record check`. `no_change` means considered, did not change the work. `used` and `confirmed` need E: `row:N`, `check-N#D` or `commit:SHA`. One refused item posts nothing, and a retry posts only what is missing. `--decide DECISION --rev R [--evidence E]` still posts one.
+- `jflow.py recall <slug> --status [--json]` posts nothing: it prints each entry's layer and decision as recorded evidence. An entry with no decision reads as `unknown`, which does not mean unused. `record build|fix`, and a plain `next` after a check, print one stderr line while entries lack a decision. No credit is evaluated or awarded. Records hold only opaque IDs; what they stand for stays in `<git-common-dir>/jflow-recall/`, and without that file they read as `unknown`.
 - `jflow.py usage <slug> --step S` posts a `step: "usage"` record like a learning: on the pull
   request, or on the issue before one exists. [Usage](#usage) lists its options. `show` lists usage
   under `run.jsonl`; `show --spec` does not.
